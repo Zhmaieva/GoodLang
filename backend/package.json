@@ -1,11 +1,11 @@
 {
   "name": "language",
   "version": "1.0.0",
-  "main": "core/сore.js",
+  "main": "core/core.js",
   "type": "module",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node core/сore.js"
+    "start": "node core/core.js"
   },
   "keywords": [],
   "author": "",

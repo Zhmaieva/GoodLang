@@ -5,8 +5,10 @@
   "main": "index.js",
   "scripts": {
     "sync:web": "node scripts/bundle-web.mjs",
+    "sync:web:local": "node scripts/bundle-web.mjs --local",
     "prestart": "npm run sync:web",
     "start": "expo start",
+    "start:local": "npm run sync:web:local && expo start",
     "preandroid": "npm run sync:web",
     "android": "expo run:android",
     "preios": "npm run sync:web",

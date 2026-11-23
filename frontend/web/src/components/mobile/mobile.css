@@ -57,6 +57,7 @@
     .gl-exercise-prompt { flex: 0 0 auto; max-height: 210px; overflow-y: auto; overscroll-behavior: contain; padding: 16px; border: 1px solid #e6e1f2; border-radius: 18px; background: #efedf8; }
     .gl-exercise-prompt > p { margin: 0 0 10px; color: #74648f; font-size: 12px; line-height: 1.4; }
     .gl-exercise-sentence { color: #302b40; font-size: 21px; font-weight: 550; line-height: 1.4; letter-spacing: -.3px; overflow-wrap: anywhere; }
+    .gl-exercise-prompt > .gl-exercise-grammar { margin: 12px 0 0; font-size: 13px; }
     .gl-exercise-loading { color: var(--gl-muted); font-size: 16px; padding: 12px 0; }
     .gl-exercise-answer { display: flex; flex: 1 1 auto; min-height: 0; flex-direction: column; }
     .gl-exercise-answer-label { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; min-height: 32px; margin-bottom: 8px; color: #625c71; font-size: 13px; }
@@ -162,6 +163,7 @@
 .gl-settings-value > svg { flex-shrink: 0; }
 .gl-settings-row[href] { text-decoration: none; }
 .gl-settings-value > [role="group"] > button { max-width: 100%; padding-right: 10px !important; padding-left: 10px !important; font-size: 13px !important; }
+.gl-feedback-source { margin: 0 0 20px; font-size: 17px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .gl-feedback-answer { margin: 0 0 20px; color: #65636b; font-size: 21px; line-height: 1.5; }
 .gl-feedback-answer mark { border-radius: 5px; background: #eeebfa; color: #7866cc; font-weight: 600; padding: 1px 3px; }
 .gl-feedback-explanation { color: #7a788f; font-size: 15px; line-height: 1.6; margin: 12px 0; white-space: pre-wrap; }

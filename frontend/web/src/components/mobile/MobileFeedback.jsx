@@ -30,13 +30,17 @@ function CorrectedAnswer({ answer, original }) {
     return after.map((word, index) => <span key={index}>{index > 0 ? " " : ""}{unchanged.has(index) ? word : <mark>{word}</mark>}</span>);
 }
 
-export default function MobileFeedback({ isCorrect, answer, userAnswer, naturalAnswer, explanation, vocabularyFeedback, pending, disabled, grammarRule, onContinue }) {
+export default function MobileFeedback({ isCorrect, sourceSentence, answer, userAnswer, naturalAnswer, explanation, vocabularyFeedback, pending, disabled, grammarRule, onContinue }) {
     const [open, setOpen] = useState(true);
     const [ruleOpen, setRuleOpen] = useState(false);
     return <>
         {!open && <button className="gl-text-button gl-result-reopen" onClick={() => setOpen(true)}>{t("Переглянути результат", "View feedback")}</button>}
         <MobileSheet open={open && !ruleOpen} onClose={() => setOpen(false)} title={pending ? t("Перевіряємо відповідь…", "Checking your answer…") : isCorrect ? t("Правильно!", "Correct!") : t("Майже! Є що покращити", "Almost there!")}
             footer={<button className="gl-primary" disabled={disabled || pending} onClick={onContinue}>{t("Далі", "Continue")}<ArrowRight size={21} /></button>}>
+            {sourceSentence && <>
+                <p className="gl-eyebrow">{t("Оригінальне речення", "Original sentence")}</p>
+                <p className="gl-feedback-source" dir="auto">{sourceSentence}</p>
+            </>}
             {answer && <>
                 <p className="gl-eyebrow">{isCorrect ? t("Ваша відповідь", "Your answer") : t("Правильний варіант", "Correct answer")}</p>
                 <p className="gl-feedback-answer"><CorrectedAnswer answer={answer} original={userAnswer} /></p>

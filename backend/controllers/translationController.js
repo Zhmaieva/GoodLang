@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import {
     clearText,
     evaluateAndCoach,
     evaluateGapAndCoach,
+    evaluateTranslationPractice,
     generateGapSample,
     generateTranslationSample,
     OPENAI_EVALUATION_MODEL,
@@ -10,7 +12,7 @@ import {
     preEvaluate,
     quickEvaluateAnswer,
     randomRule
-} from "../core/сore.js";
+} from "../core/core.js";
 import { authMiddleware } from "../middleware/authMiddleware.js";
 import {
     checkTranslationLimit,
@@ -24,6 +26,35 @@ import {getAccountById} from "../database/repositories/accountsRepository.js";
 const name = "translations";
 const PROJECT_RULES = Object.freeze(Object.values(GrammarRule));
 const PROJECT_RULE_SET = new Set(PROJECT_RULES);
+const PRACTICE_LEVELS = new Set(["A1", "A2", "B1", "B2"]);
+const PRACTICE_REASONS = new Set(["review", "consolidate", "new"]);
+
+function parsePractice(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const { id, rule, target, reason, focus = "grammar" } = value;
+    if (!["grammar", "word"].includes(focus)) return null;
+    if (focus === "grammar" && !PROJECT_RULE_SET.has(rule)) return null;
+    if (focus === "word" && (typeof target?.word !== "string"
+        || !/^[a-z]+(?:[ '-][a-z]+)*$/i.test(target.word) || target.word.length > 60
+        || typeof target.meaning !== "string" || !target.meaning.trim() || target.meaning.length > 160)) return null;
+
+    const strings = (items, count) => Array.isArray(items)
+        ? items.filter((item) => typeof item === "string" && item.length <= 300).slice(0, count)
+        : [];
+    const word = focus === "word" ? target.word.toLowerCase() : null;
+    const meaning = focus === "word" ? target.meaning.trim() : null;
+    return {
+        id: typeof id === "string" ? id.slice(0, 80) : "",
+        focus,
+        rule: focus === "grammar" ? rule : null,
+        target: focus === "word"
+            ? { id: `${word}:${meaning}`, word, meaning, level: PRACTICE_LEVELS.has(target.level) ? target.level : "A1" } : null,
+        recentSentences: strings(value.recentSentences, 5),
+        examples: strings(value.examples, 2),
+        context: typeof value.context === "string" ? value.context.slice(0, 160) : "",
+        reason: PRACTICE_REASONS.has(reason) ? reason : "review",
+    };
+}
 
 const RULE_TO_LEVEL = (() => {
     const map = Object.create(null);
@@ -127,9 +158,11 @@ async function buildRuntimeTask({
                                     model,
                                     avoidSentence,
                                     vocabularyWord,
+                                    practice,
                                 }) {
     const requestedRules = uniqueValidRules(targetRules);
-    const rulesForSample = requestedRules.length ? requestedRules : [randomRule(level ?? "A1")];
+    const rulesForSample = practice?.focus === "word" ? []
+        : requestedRules.length ? requestedRules : [randomRule(level ?? "A1")];
 
     if (taskType === 1) {
         const sample = await generateGapSample({
@@ -150,15 +183,26 @@ async function buildRuntimeTask({
         };
     }
 
-    const sample = await generateTranslationSample({
+    const generationOptions = {
         targetRules: rulesForSample,
-        allRules: PROJECT_RULES,
         level,
         targetLocale: userLocale,
         model,
         avoidSentence,
         vocabularyWord,
-    });
+        practice,
+    };
+    // The personalized client retries without advancing the exercise focus.
+    const maxAttempts = practice ? 1 : 3;
+    let sample;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        try {
+            sample = await generateTranslationSample(generationOptions);
+            break;
+        } catch (error) {
+            if (error.code !== "AI_PRACTICE_PAIR" || attempt === maxAttempts) throw error;
+        }
+    }
 
     return {
         taskType: 0,
@@ -166,6 +210,12 @@ async function buildRuntimeTask({
         textToTranslate: sample.text,
         textToTranslateOriginal: sample.text,
         hint: sample.hint,
+        ...(practice && {
+            exercise: {
+                id: randomUUID(), focus: practice.focus, rule: sample.rules[0] ?? null, target: practice.target,
+                reason: practice.reason, examples: sample.en, context: sample.context, level,
+            },
+        }),
         options: undefined,
     };
 }
@@ -173,6 +223,9 @@ async function buildRuntimeTask({
 export const translationsController = {
     mapRoutes: function (app) {
         app.get(`/${name}/`, authMiddleware, async (req, res, next) => {
+            return this.handleTranslationRequest(req, res, next);
+        });
+        app.post(`/${name}/practice`, authMiddleware, async (req, res, next) => {
             return this.handleTranslationRequest(req, res, next);
         });
         app.get(`/${name}/quick`, authMiddleware, async (req, res, next) => {
@@ -249,10 +302,10 @@ export const translationsController = {
                 userLocale = 'uk-UA',
                 avoidSentence = "",
                 vocabularyWord = "",
-        } = req.query;
+                practice,
+            } = req.method === "POST" ? req.body ?? {} : req.query;
 
-        const taskType = Number(task_type) || 0;
-        const runtimeModel = await selectRuntimeModelForAccount(accountId);
+            const taskType = Number(task_type) || 0;
             const useSameTaskType =
                 String(use_same_task_type).toLowerCase() === "true" ||
                 String(use_same_task_type) === "1";
@@ -260,19 +313,26 @@ export const translationsController = {
             // --- нормалізація rules ---
             const rulesArr = normalizeRulesInput(rules);
             const currentSkip = parseSkip(skip);
+            const practiceData = req.method === "POST" && taskType === 0 ? parsePractice(practice) : null;
+            if (req.method === "POST" && (!practiceData || (practiceData.focus === "grammar"
+                ? practiceData.rule !== rulesArr[0] : rulesArr.length > 0))) {
+                return res.status(400).json({ message: "Invalid exercise targets." });
+            }
+            const runtimeModel = textToTranslate && practiceData ? null : await selectRuntimeModelForAccount(accountId);
 
             // --- якщо textToTranslate немає — віддаємо новий приклад ---
             if (!textToTranslate) {
                 const task = await buildRuntimeTask({
                     taskType,
                     targetRules: rulesArr,
-                    level: level ?? "A1",
+                    level: PRACTICE_LEVELS.has(level) ? level : getRuleLevel(rulesArr[0]) ?? "A1",
                     userLocale,
                     model: runtimeModel,
                     avoidSentence,
-                    vocabularyWord: vocabularyWord && String(vocabularyWord).toLowerCase() !== "null"
+                    practice: practiceData,
+                    vocabularyWord: practiceData?.target?.word ?? (vocabularyWord && String(vocabularyWord).toLowerCase() !== "null"
                         ? String(vocabularyWord).trim()
-                        : null,
+                        : null),
                 });
 
                 const { allowed, waitTimeSeconds } = skipCoach
@@ -284,6 +344,7 @@ export const translationsController = {
                     rules: task.rules,
                     textToTranslate: task.textToTranslate,
                     textToTranslateOriginal: task.textToTranslateOriginal,
+                    exercise: task.exercise,
                     isAnswerCorrect: false,
                     correctAnswer: "",
                     tipIfWrong: "",
@@ -317,7 +378,29 @@ export const translationsController = {
             // -------------------------------
             let result;
 
-            if (taskType === 1) {
+            if (practiceData) {
+                if (!practiceData.id || typeof translation !== "string" || !translation.trim()
+                    || typeof textToTranslate !== "string" || textToTranslate.length > 300) {
+                    return res.status(400).json({ message: "Invalid exercise targets." });
+                }
+                const assessment = await evaluateTranslationPractice({
+                    exercise: practiceData, source: textToTranslate, userEnglish: translation ?? "", locale: userLocale,
+                });
+                if (!skipCoach && assessment.meaning !== "uncertain") {
+                    const { allowed, waitTimeSeconds } = await checkTranslationLimit(accountId, false);
+                    if (!allowed) return res.status(429).json({ waitTimeSeconds, message: "Free translation limit reached." });
+                    await recordTranslationUsage(accountId, taskType);
+                    try {
+                        const account = await getAccountById(accountId);
+                        if (account && account.status !== "free" && practiceData.focus === "grammar") {
+                            await answerNextMarathonTaskByRuleId(accountId, practiceData.rule);
+                        }
+                    } catch (error) {
+                        console.error("Could not update marathon progress after assessment:", error.message);
+                    }
+                }
+                return res.json({ assessment, allowed: true, waitTimeSeconds: 0, skip: currentSkip + 1 });
+            } else if (taskType === 1) {
                 const optionList = parseOptionsInput(options);
 
                 result = await evaluateGapAndCoach({
@@ -477,6 +560,7 @@ export const translationsController = {
                 waitTimeSeconds: 0,
             });
         } catch (e) {
+            if (e?.code === "AI_PRACTICE_PAIR") return res.status(422).json({ code: e.code, message: e.message });
             if (!skipCoach) console.log(e);
             next(e);
         }

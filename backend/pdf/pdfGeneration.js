@@ -8,7 +8,7 @@ import { PDFDocument } from "pdf-lib";
 import { ALL_RULES_SAMPLES } from "../core/allRulesSamples.js";
 import { RULE_LABELS } from "../core/rules.js";
 import * as RulePages from "../core/rulePages.js";
-import {shuffleBySeed} from "../core/сore.js";
+import {shuffleBySeed} from "../core/core.js";
 import {buildRuleIntroHtml} from "./buildRuleInfo.js";
 import {ALL_GAPS_SAMPLES} from "../core/allGapsSamples.js";
 import {applyFontFamilyTemplate} from "../../shared/fontFamily.js";

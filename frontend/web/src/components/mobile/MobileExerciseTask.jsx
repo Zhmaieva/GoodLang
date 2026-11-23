@@ -4,6 +4,7 @@ import MobileSheet from "./MobileSheet.jsx";
 import { mobileCopy as t } from "./mobileCopy.js";
 
 export default function MobileExerciseTask({ taskText, answer, setAnswer, textareaRef, onKeyDown,
+    grammarInstruction, exerciseContext, exerciseActions, onHint,
     isInputDisabled, taskType, gapOptions, gapSelected, setGapSelected, loading,
     checking, buttonText, onMainButtonClick, actionDisabled, hint, hintContent }) {
     const answerId = useId();
@@ -23,7 +24,12 @@ export default function MobileExerciseTask({ taskText, answer, setAnswer, textar
         <section className="gl-exercise-prompt" ref={promptRef} aria-label={t("Завдання", "Exercise")} tabIndex={0}>
             <p>{taskType === "gap" ? t("Доповніть речення", "Complete the sentence") : t("Перекладіть англійською", "Translate into English")}</p>
             {loading ? <div className="gl-exercise-loading" role="status">{t("Готуємо завдання…", "Preparing your exercise…")}</div>
-                : <div className="gl-exercise-sentence" dangerouslySetInnerHTML={{ __html: taskText }} />}
+                : taskType === "gap" ? <div className="gl-exercise-sentence" dangerouslySetInnerHTML={{ __html: taskText }} />
+                    : <>
+                        {exerciseContext && <p dir="auto">{exerciseContext}</p>}
+                        <div className="gl-exercise-sentence" dir="auto">{taskText}</div>
+                    </>}
+            {!loading && grammarInstruction && <p className="gl-exercise-grammar">{grammarInstruction}</p>}
         </section>
 
         <section className="gl-exercise-answer">
@@ -41,11 +47,12 @@ export default function MobileExerciseTask({ taskText, answer, setAnswer, textar
         </section>
 
         <div className="gl-exercise-actions">
-            {hint && !loading && <button type="button" className="gl-exercise-hint-button" onPointerDown={keepAnswerFocused} onClick={() => { closeKeyboard(); setHintOpen(true); }}><Lightbulb size={20} aria-hidden="true" />{t("Підказка", "Hint")}</button>}
+            {hint && !loading && <button type="button" className="gl-exercise-hint-button" onPointerDown={keepAnswerFocused} onClick={() => { closeKeyboard(); onHint?.(); setHintOpen(true); }}><Lightbulb size={20} aria-hidden="true" />{t("Підказка", "Hint")}</button>}
             <button type="button" className="gl-primary" onPointerDown={keepAnswerFocused} onClick={onMainButtonClick} disabled={actionDisabled}>
                 {loading ? t("Завантажуємо…", "Loading…") : checking ? t("Перевіряємо…", "Checking…") : buttonText}
             </button>
         </div>
+        {exerciseActions}
 
         <MobileSheet open={hintOpen} title={t("Підказка", "Hint")} onClose={() => setHintOpen(false)}
             footer={<button className="gl-primary" onClick={() => setHintOpen(false)}>{t("До завдання", "Back to exercise")}</button>}>

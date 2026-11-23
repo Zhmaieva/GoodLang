@@ -9,6 +9,7 @@ import {filesController} from "./controllers/filesController.js";
 import {marathonsController} from "./controllers/marathonsController.js";
 import {vocabularyController} from "./controllers/vocabularyController.js";
 import {legalController} from "./controllers/legalController.js";
+import {errorHandler} from "./middleware/errorHandler.js";
 
 const args = process.argv;
 const portIndex = args.indexOf('-p');
@@ -50,11 +51,7 @@ app.use(async (req, res) => {
 });
 
 // Global error handler (Catches all unhandled exceptions)
-app.use(async (err, req, res, next) => {
-    console.error(err.stack);  // Log the error stack for debugging (optional)
-    console.log(`REQUEST FAILED: ${req.url}`);
-    res.status(500).json({ message: 'Something went wrong, please try again later.' });
-});
+app.use(errorHandler);
 
 app.listen(port, () => {
     console.log(`Server is running on port ${port}`);

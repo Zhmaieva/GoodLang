@@ -166,7 +166,7 @@ function GoodLangApp() {
 
     return (
         <KeyboardAvoidingView style={styles.root} behavior="padding" enabled={practiceScreen && Platform.OS === "ios"}>
-            <View style={[styles.root, practiceScreen && {paddingTop: safeAreaInsets.top}]}>
+            <View style={[styles.root, {paddingTop: safeAreaInsets.top}]}>
                 <StatusBar style="dark" backgroundColor={APP_BACKGROUND_COLOR} />
                 <View style={styles.root} onLayout={(event) => syncEmbeddedViewport(event.nativeEvent.layout)}>
                     {!html ? (

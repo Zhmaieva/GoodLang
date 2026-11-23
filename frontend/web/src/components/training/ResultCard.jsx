@@ -143,6 +143,7 @@ function pickRuleFromExplanation({ explanationText, rules = [], weakRules = [] }
 export default function ResultCard({
     theme,
     hint,
+    sourceSentence,
     userAnswer = "",
     correctAnswer,
     naturalAnswer = "",
@@ -523,7 +524,7 @@ export default function ResultCard({
     );
 
     if (isMobile && !hasNeutralMessage) {
-        return <MobileFeedback isCorrect={isCorrect} answer={answerToShow} userAnswer={userAnswer}
+        return <MobileFeedback isCorrect={isCorrect} sourceSentence={sourceSentence} answer={answerToShow} userAnswer={userAnswer}
             naturalAnswer={hasNaturalAnswer ? naturalAnswerText : ""} explanation={renderInlineMarkdown(explanationText)}
             vocabularyFeedback={vocabularyFeedback} pending={isQuickFeedbackPending} disabled={isContinueDisabled}
             grammarRule={grammarRuleToOpen} onContinue={onContinue} />;
@@ -548,6 +549,13 @@ export default function ResultCard({
                             <p style={styles.subtitle}>Nice work! You expressed the idea well.</p>
                         ) : null}
                     </div>
+
+                    {sourceSentence && (
+                        <div style={styles.panel()}>
+                            <p style={styles.label()}>Original sentence</p>
+                            <p dir="auto" style={{ ...styles.answerText, overflowWrap: "anywhere" }}>{sourceSentence}</p>
+                        </div>
+                    )}
 
                     {isIncorrect && userAnswer ? (
                         <div style={styles.panel({ tone: "danger", delay: 40 })}>

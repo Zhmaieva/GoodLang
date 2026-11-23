@@ -4,6 +4,11 @@ const taskCache = new Map();
 const pendingFetches = new Map();
 const STORAGE_PREFIX = "trainer_task_cache:";
 
+export function isTrainingTask(task) {
+    return Boolean(task?.textToTranslate && (task.exercise?.focus === "word"
+        ? task.exercise.target?.word : task.rules?.length > 0));
+}
+
 function emitCacheUpdate() {
     emit("trainingTaskCacheUpdate", { pendingKeys: getPendingTrainingTaskKeys() });
 }
@@ -17,7 +22,7 @@ export function buildTrainingTaskCacheKey({
                                               locale = "",
                                           }) {
     const parts = [
-        "trainer-task",
+        "trainer-task-v6",
         `scope:${scope || "level"}`,
         `level:${level || ""}`,
         `rule:${ruleId || ""}`,
@@ -40,7 +45,7 @@ export function getCachedTrainingTask(key) {
         if (!raw) return null;
 
         const parsed = JSON.parse(raw);
-        if (!parsed?.textToTranslate || !(parsed.rules?.length > 0)) return null;
+        if (!isTrainingTask(parsed)) return null;
 
         taskCache.set(key, parsed);
         return parsed;
@@ -50,7 +55,7 @@ export function getCachedTrainingTask(key) {
 }
 
 export function setCachedTrainingTask(key, task) {
-    if (!key || !task?.textToTranslate || !(task.rules?.length > 0)) return null;
+    if (!key || !isTrainingTask(task)) return null;
     taskCache.set(key, task);
 
     try {

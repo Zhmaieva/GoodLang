@@ -1,0 +1,56 @@
+.translation-practice-result {
+    display: grid;
+    gap: 12px;
+    color: var(--text);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.translation-practice-result h2,
+.translation-practice-result p,
+.translation-practice-result dl,
+.translation-practice-result dd {
+    margin: 0;
+}
+
+.translation-practice-original,
+.translation-practice-result dl {
+    display: grid;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px 16px;
+}
+
+.translation-practice-result dl > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+}
+
+.translation-practice-result dd {
+    font-weight: 600;
+}
+
+.translation-practice-result details p {
+    margin-top: 6px;
+}
+
+.translation-practice-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.translation-practice-actions button {
+    background: var(--text);
+    border: 0;
+    border-radius: 12px;
+    color: var(--surface);
+    cursor: pointer;
+    padding: 12px 18px;
+    font: inherit;
+}

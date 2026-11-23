@@ -73,6 +73,26 @@ test("embedded route restoration rejects external and non-web URLs", () => {
     assert.equal(getEmbeddedPath("https://goodlang.app/profile?tab=language#settings"), "/profile?tab=language#settings");
 });
 
+test("all embedded routes leave the status-bar inset to the native wrapper", () => {
+    for (const path of ["/trainer", "/analytics", "/vocabulary", "/profile"]) {
+        const properties = new Map();
+        const context = {isNativeApp: true, safeAreaInsets: {top: 47, bottom: 34}};
+        const html = addNativeContext("<head></head>", context, path);
+        const bootstrap = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+        const nativeWindow = {history: {replaceState() {}}};
+        vm.runInNewContext(bootstrap, {
+            window: nativeWindow,
+            document: {documentElement: {
+                classList: {add() {}},
+                style: {setProperty: (key, value) => properties.set(key, value)},
+            }},
+        });
+        assert.equal(properties.get("--native-safe-top"), "0px", path);
+        assert.equal(properties.get("--native-safe-bottom"), "34px", path);
+        assert.equal(nativeWindow.__GOODLANG_NATIVE__.safeAreaInsets.top, 47);
+    }
+});
+
 test("route text cannot break out of the bootstrap script", () => {
     const html = addNativeContext("<head></head>", {safeAreaInsets: {top: 0, bottom: 0}}, "/trainer?text=</script><script>bad()</script>");
     assert.equal((html.match(/<script>/g) || []).length, 1);

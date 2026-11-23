@@ -1,4 +1,4 @@
-import { translateVocabularyWords } from "./сore.js";
+import { translateVocabularyWords } from "./core.js";
 
 const TRACKED_PARTS_OF_SPEECH = Object.freeze([
     "noun",

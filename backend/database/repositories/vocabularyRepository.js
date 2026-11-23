@@ -30,7 +30,8 @@ function toVocabularyItem(doc) {
     const isAlwaysCorrect = attempts > 0 && mistakeCount === 0 && correctCount === attempts;
 
     return {
-        id: doc.word,
+        id: doc.senseId ?? doc.word,
+        senseId: doc.senseId ?? null,
         word: doc.word,
         meaning: doc.translations?.uk ?? doc.meaning ?? "",
         translations: doc.translations ?? {},
@@ -77,7 +78,7 @@ export async function upsertVocabularyCandidates(userId, candidates = [], update
             setFields.meaning = candidate.meaning;
         }
 
-        bulk.find({ userId, word: candidate.word })
+        bulk.find({ userId, word: candidate.word, senseId: null })
             .upsert()
             .updateOne({
                 $set: setFields,
@@ -98,7 +99,7 @@ export async function upsertVocabularyCandidates(userId, candidates = [], update
     for (const candidate of normalized) {
         const isCorrect = candidate.isCorrect === true;
         await db.collection(COLLECTION).updateOne(
-            { userId, word: candidate.word },
+            { userId, word: candidate.word, senseId: null },
             isCorrect
                 ? { $inc: { correctStreak: 1 } }
                 : { $set: { correctStreak: 0 } }
@@ -134,9 +135,11 @@ export async function upsertLocalVocabularyRecords(userId, records = [], updated
         const safeLastPracticeAt = Number.isNaN(parsedLastPracticeAt.getTime())
             ? updatedOn
             : parsedLastPracticeAt;
-        bulk.find({ userId, word }).upsert().updateOne({
+        const senseId = typeof record.senseId === "string" ? record.senseId : null;
+        bulk.find({ userId, word, senseId }).upsert().updateOne({
             $set: {
-                userId, word, level: record.level ?? null, levelSource: record.levelSource ?? null,
+                userId, word, senseId, ...(record.meaning && { meaning: record.meaning }),
+                level: record.level ?? null, levelSource: record.levelSource ?? null,
                 translations: record.translations ?? {}, example: record.example ?? "",
                 attempts: Math.max(0, Number(record.attempts) || 0),
                 correctCount: Math.max(0, Number(record.correctCount) || 0),

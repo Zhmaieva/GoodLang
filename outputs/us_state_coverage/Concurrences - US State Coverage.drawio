@@ -1,0 +1,382 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="Fora" id="fora">
+    <mxGraphModel dx="1875" dy="1346" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="legend" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;" value="&lt;b&gt;Declared fora, ten priority jurisdictions&lt;/b&gt;&lt;br/&gt;Green: courts marked in scope by Carolina on 5 Oct (EU, FR, UK, US). Yellow: listed by her but unmarked, to add soon after (BE, ES, IT, PT, DE, NL).&lt;br/&gt;Dashed border: declared by us, not yet reviewed by her (today&#39;s private-enforcement courts; DOJ beside the FTC; US Supreme Court as a court). ● bold: the collection holds this forum&#39;s documents. Arrow: reviewed → reviewer. Source: concurrences.yaml at 989a4762da." vertex="1">
+          <mxGeometry height="100" width="1400" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" parent="1" style="swimlane;fontStyle=1;fontSize=14;fillColor=#d5e8d4;strokeColor=#82b366;startSize=36;rounded=1;" value="European Union" vertex="1">
+          <mxGeometry height="356" width="436" y="120" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" parent="c2" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=2;" value="&lt;b&gt;● Court of Justice (of the European Union)&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 3 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="46" as="geometry" />
+        </mxCell>
+        <mxCell id="c4" parent="c2" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=2;" value="&lt;b&gt;● General Court of the European Union (formerly Court of First Instance)&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 2 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="146" as="geometry" />
+        </mxCell>
+        <mxCell id="c5" parent="c2" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=2;" value="&lt;b&gt;● Advocate General of the Court of Justice&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 2 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="226" y="146" as="geometry" />
+        </mxCell>
+        <mxCell id="c6" parent="c2" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=2;" value="&lt;b&gt;● European Commission (Directorate-General for Competition, DG COMP)&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 1 · authority&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="246" as="geometry" />
+        </mxCell>
+        <mxCell id="c7" edge="1" parent="c2" source="c6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c8" edge="1" parent="c2" source="c4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c9" parent="1" style="swimlane;fontStyle=1;fontSize=14;fillColor=#d5e8d4;strokeColor=#82b366;startSize=36;rounded=1;" value="France" vertex="1">
+          <mxGeometry height="456" width="436" x="476" y="120" as="geometry" />
+        </mxCell>
+        <mxCell id="c10" parent="c9" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=1;" value="Conseil constitutionnel&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 4 · constitutional court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="46" as="geometry" />
+        </mxCell>
+        <mxCell id="c11" parent="c9" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=2;" value="&lt;b&gt;● Cour de cassation&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 3 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="146" as="geometry" />
+        </mxCell>
+        <mxCell id="c12" parent="c9" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=2;" value="&lt;b&gt;● Cour d&amp;#x27;appel de Paris (Paris Court of Appeal)&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 2 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="246" as="geometry" />
+        </mxCell>
+        <mxCell id="c13" parent="c9" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=1;" value="Conseil d&amp;#x27;État&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 2 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="226" y="246" as="geometry" />
+        </mxCell>
+        <mxCell id="c14" parent="c9" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=2;" value="&lt;b&gt;● Autorité de la concurrence&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 1 · authority&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="346" as="geometry" />
+        </mxCell>
+        <mxCell id="c15" parent="c9" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=1;dashed=1;dashPattern=6 4;" value="Tribunaux de commerce et tribunaux judiciaires (specialised first-i…&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 1 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="226" y="346" as="geometry" />
+        </mxCell>
+        <mxCell id="c16" edge="1" parent="c9" source="c14" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c17" edge="1" parent="c9" source="c15" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c18" edge="1" parent="c9" source="c12" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c19" edge="1" parent="c9" source="c14" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c20" parent="1" style="swimlane;fontStyle=1;fontSize=14;fillColor=#d5e8d4;strokeColor=#82b366;startSize=36;rounded=1;" value="United Kingdom" vertex="1">
+          <mxGeometry height="456" width="230" x="952" y="120" as="geometry" />
+        </mxCell>
+        <mxCell id="c21" parent="c20" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=2;" value="&lt;b&gt;● Supreme Court of the United Kingdom&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 4 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="46" as="geometry" />
+        </mxCell>
+        <mxCell id="c22" parent="c20" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=2;" value="&lt;b&gt;● Court of Appeal (England &amp;amp; Wales) — Court of Session in Scotland; C…&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 3 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="146" as="geometry" />
+        </mxCell>
+        <mxCell id="c23" parent="c20" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=2;" value="&lt;b&gt;● Competition Appeal Tribunal (CAT)&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 2 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="246" as="geometry" />
+        </mxCell>
+        <mxCell id="c24" parent="c20" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=2;" value="&lt;b&gt;● Competition and Markets Authority (CMA)&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 1 · authority&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="346" as="geometry" />
+        </mxCell>
+        <mxCell id="c25" edge="1" parent="c20" source="c24" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c23">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c26" edge="1" parent="c20" source="c23" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c22">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c27" edge="1" parent="c20" source="c22" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c21">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c28" parent="1" style="swimlane;fontStyle=1;fontSize=14;fillColor=#d5e8d4;strokeColor=#82b366;startSize=36;rounded=1;" value="United States" vertex="1">
+          <mxGeometry height="456" width="436" x="1222" y="120" as="geometry" />
+        </mxCell>
+        <mxCell id="c29" parent="c28" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=2;dashed=1;dashPattern=6 4;" value="&lt;b&gt;● Supreme Court of the United States&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 4 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="46" as="geometry" />
+        </mxCell>
+        <mxCell id="c30" parent="c28" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=2;" value="&lt;b&gt;● United States Courts of Appeals&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 3 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="146" as="geometry" />
+        </mxCell>
+        <mxCell id="c31" parent="c28" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=1;" value="United States District Courts&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 2 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="246" as="geometry" />
+        </mxCell>
+        <mxCell id="c32" parent="c28" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=1;" value="Federal Trade Commission (FTC)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 1 · authority&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="346" as="geometry" />
+        </mxCell>
+        <mxCell id="c33" parent="c28" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=1;dashed=1;dashPattern=6 4;" value="Department of Justice, Antitrust Division (DOJ)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 1 · authority&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="226" y="346" as="geometry" />
+        </mxCell>
+        <mxCell id="c34" edge="1" parent="c28" source="c33" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c31">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c35" edge="1" parent="c28" source="c31" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c30">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c36" edge="1" parent="c28" source="c32" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c30">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c37" edge="1" parent="c28" source="c30" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c29">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c38" parent="1" style="swimlane;fontStyle=1;fontSize=14;fillColor=#fff2cc;strokeColor=#d6b656;startSize=36;rounded=1;" value="Belgium" vertex="1">
+          <mxGeometry height="456" width="436" y="656" as="geometry" />
+        </mxCell>
+        <mxCell id="c39" parent="c38" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;" value="Cour constitutionnelle / Grondwettelijk Hof&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 4 · constitutional court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="46" as="geometry" />
+        </mxCell>
+        <mxCell id="c40" parent="c38" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;" value="Cour de cassation / Hof van Cassatie&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 3 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="146" as="geometry" />
+        </mxCell>
+        <mxCell id="c41" parent="c38" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;dashed=1;dashPattern=6 4;" value="Conseil d&amp;#x27;État / Raad van State&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 3 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="226" y="146" as="geometry" />
+        </mxCell>
+        <mxCell id="c42" parent="c38" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;" value="Cour des marchés (Marktenhof) – Brussels Court of Appeal&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 2 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="246" as="geometry" />
+        </mxCell>
+        <mxCell id="c43" parent="c38" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=2;" value="&lt;b&gt;● Autorité belge de la Concurrence / Belgische Mededingingsautoriteit…&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 1 · authority&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="346" as="geometry" />
+        </mxCell>
+        <mxCell id="c44" edge="1" parent="c38" source="c43" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c42">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c45" edge="1" parent="c38" source="c42" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c40">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c46" parent="1" style="swimlane;fontStyle=1;fontSize=14;fillColor=#fff2cc;strokeColor=#d6b656;startSize=36;rounded=1;" value="Spain" vertex="1">
+          <mxGeometry height="456" width="436" x="476" y="656" as="geometry" />
+        </mxCell>
+        <mxCell id="c47" parent="c46" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;" value="Tribunal Constitucional&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 4 · constitutional court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="46" as="geometry" />
+        </mxCell>
+        <mxCell id="c48" parent="c46" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;" value="Tribunal Supremo (Sala Tercera, de lo Contencioso-Administrativo)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 3 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="146" as="geometry" />
+        </mxCell>
+        <mxCell id="c49" parent="c46" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;" value="Audiencia Nacional (Sala de lo Contencioso-Administrativo)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 2 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="246" as="geometry" />
+        </mxCell>
+        <mxCell id="c50" parent="c46" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;" value="Comisión Nacional de los Mercados y la Competencia (CNMC)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 1 · authority&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="346" as="geometry" />
+        </mxCell>
+        <mxCell id="c51" parent="c46" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;dashed=1;dashPattern=6 4;" value="Juzgados de lo Mercantil (Commercial Courts)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 1 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="226" y="346" as="geometry" />
+        </mxCell>
+        <mxCell id="c52" edge="1" parent="c46" source="c50" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c49">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c53" edge="1" parent="c46" source="c49" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c48">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c54" parent="1" style="swimlane;fontStyle=1;fontSize=14;fillColor=#fff2cc;strokeColor=#d6b656;startSize=36;rounded=1;" value="Italy" vertex="1">
+          <mxGeometry height="456" width="436" x="952" y="656" as="geometry" />
+        </mxCell>
+        <mxCell id="c55" parent="c54" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;" value="Corte Costituzionale&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 4 · constitutional court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="46" as="geometry" />
+        </mxCell>
+        <mxCell id="c56" parent="c54" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;" value="Consiglio di Stato&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 3 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="146" as="geometry" />
+        </mxCell>
+        <mxCell id="c57" parent="c54" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;dashed=1;dashPattern=6 4;" value="Corte di Cassazione&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 3 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="226" y="146" as="geometry" />
+        </mxCell>
+        <mxCell id="c58" parent="c54" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;" value="Tribunale Amministrativo Regionale per il Lazio (TAR Lazio)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 2 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="246" as="geometry" />
+        </mxCell>
+        <mxCell id="c59" parent="c54" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;" value="Autorità Garante della Concorrenza e del Mercato (AGCM)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 1 · authority&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="346" as="geometry" />
+        </mxCell>
+        <mxCell id="c60" parent="c54" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;dashed=1;dashPattern=6 4;" value="Tribunali delle imprese (specialised business sections)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 1 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="226" y="346" as="geometry" />
+        </mxCell>
+        <mxCell id="c61" edge="1" parent="c54" source="c59" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c58">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c62" edge="1" parent="c54" source="c58" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c56">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c63" parent="1" style="swimlane;fontStyle=1;fontSize=14;fillColor=#fff2cc;strokeColor=#d6b656;startSize=36;rounded=1;" value="Portugal" vertex="1">
+          <mxGeometry height="556" width="230" x="1428" y="656" as="geometry" />
+        </mxCell>
+        <mxCell id="c64" parent="c63" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;" value="Tribunal Constitucional&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 5 · constitutional court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="46" as="geometry" />
+        </mxCell>
+        <mxCell id="c65" parent="c63" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;dashed=1;dashPattern=6 4;" value="Supremo Tribunal de Justiça (Supreme Court of Justice)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 4 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="146" as="geometry" />
+        </mxCell>
+        <mxCell id="c66" parent="c63" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;" value="Tribunal da Relação de Lisboa (Lisbon Court of Appeal)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 3 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="246" as="geometry" />
+        </mxCell>
+        <mxCell id="c67" parent="c63" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;" value="Tribunal da Concorrência, Regulação e Supervisão (TCRS)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 2 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="346" as="geometry" />
+        </mxCell>
+        <mxCell id="c68" parent="c63" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;" value="Autoridade da Concorrência (AdC)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 1 · authority&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="446" as="geometry" />
+        </mxCell>
+        <mxCell id="c69" edge="1" parent="c63" source="c68" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c67">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c70" edge="1" parent="c63" source="c67" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c66">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c71" edge="1" parent="c63" source="c66" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c65">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c72" parent="1" style="swimlane;fontStyle=1;fontSize=14;fillColor=#fff2cc;strokeColor=#d6b656;startSize=36;rounded=1;" value="Germany" vertex="1">
+          <mxGeometry height="456" width="436" x="1698" y="656" as="geometry" />
+        </mxCell>
+        <mxCell id="c73" parent="c72" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;" value="Bundesverfassungsgericht (Federal Constitutional Court)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 4 · constitutional court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="46" as="geometry" />
+        </mxCell>
+        <mxCell id="c74" parent="c72" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=2;" value="&lt;b&gt;● Bundesgerichtshof (BGH – Federal Court of Justice)&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 3 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="146" as="geometry" />
+        </mxCell>
+        <mxCell id="c75" parent="c72" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;" value="Oberlandesgericht Düsseldorf (Higher Regional Court of Düsseldorf)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 2 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="246" as="geometry" />
+        </mxCell>
+        <mxCell id="c76" parent="c72" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;dashed=1;dashPattern=6 4;" value="Oberlandesgerichte (Higher Regional Courts, civil cartel senates)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 2 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="226" y="246" as="geometry" />
+        </mxCell>
+        <mxCell id="c77" parent="c72" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;" value="Bundeskartellamt (Federal Cartel Office)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 1 · authority&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="346" as="geometry" />
+        </mxCell>
+        <mxCell id="c78" parent="c72" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;dashed=1;dashPattern=6 4;" value="Landgerichte (Regional Courts, cartel damages and SEP/FRAND chambers)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 1 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="226" y="346" as="geometry" />
+        </mxCell>
+        <mxCell id="c79" edge="1" parent="c72" source="c77" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c75">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c80" edge="1" parent="c72" source="c78" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c76">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c81" edge="1" parent="c72" source="c75" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c74">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c82" edge="1" parent="c72" source="c76" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c74">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="321" y="178" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c83" parent="1" style="swimlane;fontStyle=1;fontSize=14;fillColor=#fff2cc;strokeColor=#d6b656;startSize=36;rounded=1;" value="Netherlands" vertex="1">
+          <mxGeometry height="356" width="642" y="1272" as="geometry" />
+        </mxCell>
+        <mxCell id="c84" parent="c83" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;" value="College van Beroep voor het bedrijfsleven (CBb – Trade and Industry…&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 3 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="46" as="geometry" />
+        </mxCell>
+        <mxCell id="c85" parent="c83" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;dashed=1;dashPattern=6 4;" value="Hoge Raad (Supreme Court of the Netherlands)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 3 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="226" y="46" as="geometry" />
+        </mxCell>
+        <mxCell id="c86" parent="c83" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;dashed=1;dashPattern=6 4;" value="Raad van State (Council of State, Administrative Jurisdiction Divis…&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 3 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="432" y="46" as="geometry" />
+        </mxCell>
+        <mxCell id="c87" parent="c83" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;" value="Rechtbank Rotterdam (District Court of Rotterdam)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 2 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="146" as="geometry" />
+        </mxCell>
+        <mxCell id="c88" parent="c83" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;dashed=1;dashPattern=6 4;" value="Gerechtshoven (Courts of Appeal, incl. Amsterdam)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 2 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="226" y="146" as="geometry" />
+        </mxCell>
+        <mxCell id="c89" parent="c83" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=2;" value="&lt;b&gt;● Autoriteit Consument &amp;amp; Markt (ACM – Authority for Consumers and Mar…&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 1 · authority&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="20" y="246" as="geometry" />
+        </mxCell>
+        <mxCell id="c90" parent="c83" style="rounded=1;whiteSpace=wrap;html=1;fontSize=10;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=1;dashed=1;dashPattern=6 4;" value="Rechtbanken (District Courts, civil: Amsterdam and others)&lt;br/&gt;&lt;font style=&quot;font-size:9px&quot;&gt;rank 1 · court&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="190" x="226" y="246" as="geometry" />
+        </mxCell>
+        <mxCell id="c91" edge="1" parent="c83" source="c89" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c87">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c92" edge="1" parent="c83" source="c87" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c84">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c93" edge="1" parent="c83" source="c90" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c88">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c94" edge="1" parent="c83" source="c88" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;fontSize=9;" target="c85">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="usstate-coverage" parent="1" value="US State Sources" style="swimlane;fontStyle=1;fontSize=14;fillColor=#dae8fc;strokeColor=#6c8ebf;startSize=36;rounded=1;" vertex="1">
+          <mxGeometry x="1698" y="120" width="664" height="456" as="geometry" />
+        </mxCell>
+        <mxCell id="usstate-batch-1" parent="usstate-coverage" value="&lt;b&gt;Batch 1 · Candidate sources&lt;/b&gt;&lt;br/&gt;&lt;span style='font-size:9px;color:#475569'&gt;Source selection and access to validate&lt;/span&gt;" style="rounded=1;html=1;whiteSpace=wrap;align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fillColor=#edf3fb;strokeColor=none;" vertex="1">
+          <mxGeometry x="20" y="46" width="624" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="usstate-col-state" parent="usstate-coverage" value="State" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontStyle=1;fontSize=10;spacingLeft=9;fontColor=#334155;" vertex="1">
+          <mxGeometry x="20" y="87" width="112" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="usstate-col-statutes" parent="usstate-coverage" value="Statutes" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontStyle=1;fontSize=10;spacingLeft=9;fontColor=#334155;" vertex="1">
+          <mxGeometry x="142" y="87" width="226" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="usstate-col-attorney-general-sources" parent="usstate-coverage" value="Attorney General sources" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontStyle=1;fontSize=10;spacingLeft=9;fontColor=#334155;" vertex="1">
+          <mxGeometry x="378" y="87" width="266" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="usstate-california" parent="usstate-coverage" value="California" style="rounded=1;html=1;whiteSpace=wrap;align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fontStyle=1;fillColor=#f8fafc;strokeColor=#e0e7ef;" vertex="1">
+          <mxGeometry x="20" y="112" width="112" height="44" as="geometry" />
+        </mxCell>
+        <object id="usstate-california-statutes" label="&lt;b&gt;California Legislative Information&lt;/b&gt;&lt;br/&gt;&lt;span style='font-size:9px;color:#475569'&gt;Downloadable Data Files&lt;/span&gt;" link="https://downloads.leginfo.legislature.ca.gov/">
+          <mxCell parent="usstate-coverage" style="rounded=1;html=1;whiteSpace=wrap;align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fontColor=#1155cc;fillColor=#ffffff;strokeColor=#9aafca;" vertex="1">
+            <mxGeometry x="142" y="112" width="226" height="44" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="usstate-california-ag" label="&lt;b&gt;California Attorney General&lt;/b&gt;&lt;br/&gt;&lt;span style='font-size:9px;color:#475569'&gt;Antitrust &amp;amp; Business Competition&lt;/span&gt;" link="https://www.oag.ca.gov/antitrust">
+          <mxCell parent="usstate-coverage" style="rounded=1;html=1;whiteSpace=wrap;align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fontColor=#1155cc;fillColor=#ffffff;strokeColor=#9aafca;" vertex="1">
+            <mxGeometry x="378" y="112" width="266" height="44" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell id="usstate-new-york" parent="usstate-coverage" value="New York" style="rounded=1;html=1;whiteSpace=wrap;align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fontStyle=1;fillColor=#f8fafc;strokeColor=#e0e7ef;" vertex="1">
+          <mxGeometry x="20" y="164" width="112" height="44" as="geometry" />
+        </mxCell>
+        <object id="usstate-new-york-statutes" label="&lt;b&gt;NY Senate · Open Legislation&lt;/b&gt;&lt;br/&gt;&lt;span style='font-size:9px;color:#475569'&gt;General Business Law · Article 22&lt;/span&gt;" link="https://www.nysenate.gov/legislation/laws/GBS/A22">
+          <mxCell parent="usstate-coverage" style="rounded=1;html=1;whiteSpace=wrap;align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fontColor=#1155cc;fillColor=#ffffff;strokeColor=#9aafca;" vertex="1">
+            <mxGeometry x="142" y="164" width="226" height="44" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="usstate-new-york-ag" label="&lt;b&gt;NY Attorney General&lt;/b&gt;&lt;br/&gt;&lt;span style='font-size:9px;color:#475569'&gt;Advocacy and Enforcement Actions · Antitrust&lt;/span&gt;" link="https://ag.ny.gov/libraries-documents/advocacy-and-enforcement-actions">
+          <mxCell parent="usstate-coverage" style="rounded=1;html=1;whiteSpace=wrap;align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fontColor=#1155cc;fillColor=#ffffff;strokeColor=#9aafca;" vertex="1">
+            <mxGeometry x="378" y="164" width="266" height="44" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell id="usstate-texas" parent="usstate-coverage" value="Texas" style="rounded=1;html=1;whiteSpace=wrap;align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fontStyle=1;fillColor=#f8fafc;strokeColor=#e0e7ef;" vertex="1">
+          <mxGeometry x="20" y="216" width="112" height="44" as="geometry" />
+        </mxCell>
+        <object id="usstate-texas-statutes" label="&lt;b&gt;Texas Constitution and Statutes&lt;/b&gt;&lt;br/&gt;&lt;span style='font-size:9px;color:#475569'&gt;Business &amp;amp; Commerce Code · Chapter 15&lt;/span&gt;" link="https://statutes.capitol.texas.gov/?artSec=15.50&amp;chapter=BC.15&amp;code=BC&amp;tab=1">
+          <mxCell parent="usstate-coverage" style="rounded=1;html=1;whiteSpace=wrap;align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fontColor=#1155cc;fillColor=#ffffff;strokeColor=#9aafca;" vertex="1">
+            <mxGeometry x="142" y="216" width="226" height="44" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell id="usstate-texas-ag" parent="usstate-coverage" value="&lt;b&gt;Texas Attorney General&lt;/b&gt;&lt;br/&gt;&lt;span style='font-size:9px;color:#475569'&gt;Antitrust case source to confirm&lt;/span&gt;" style="rounded=1;html=1;whiteSpace=wrap;align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fontColor=#475569;fillColor=#f8fafc;strokeColor=#e0e7ef;" vertex="1">
+          <mxGeometry x="378" y="216" width="266" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="usstate-washington" parent="usstate-coverage" value="Washington" style="rounded=1;html=1;whiteSpace=wrap;align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fontStyle=1;fillColor=#f8fafc;strokeColor=#e0e7ef;" vertex="1">
+          <mxGeometry x="20" y="268" width="112" height="44" as="geometry" />
+        </mxCell>
+        <object id="usstate-washington-statutes" label="&lt;b&gt;Washington State Legislature&lt;/b&gt;&lt;br/&gt;&lt;span style='font-size:9px;color:#475569'&gt;Revised Code of Washington · Chapter 19.86&lt;/span&gt;" link="https://app.leg.wa.gov/rcw/default.aspx?cite=19.86&amp;full=true">
+          <mxCell parent="usstate-coverage" style="rounded=1;html=1;whiteSpace=wrap;align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fontColor=#1155cc;fillColor=#ffffff;strokeColor=#9aafca;" vertex="1">
+            <mxGeometry x="142" y="268" width="226" height="44" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="usstate-washington-ag" label="&lt;b&gt;Washington Attorney General&lt;/b&gt;&lt;br/&gt;&lt;span style='font-size:9px;color:#475569'&gt;Premerger guidance · Case source to confirm&lt;/span&gt;" link="https://www.atg.wa.gov/premerger-notifications">
+          <mxCell parent="usstate-coverage" style="rounded=1;html=1;whiteSpace=wrap;align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fontColor=#1155cc;fillColor=#ffffff;strokeColor=#9aafca;" vertex="1">
+            <mxGeometry x="378" y="268" width="266" height="44" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell id="usstate-illinois" parent="usstate-coverage" value="Illinois" style="rounded=1;html=1;whiteSpace=wrap;align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fontStyle=1;fillColor=#f8fafc;strokeColor=#e0e7ef;" vertex="1">
+          <mxGeometry x="20" y="320" width="112" height="44" as="geometry" />
+        </mxCell>
+        <object id="usstate-illinois-statutes" label="&lt;b&gt;Illinois General Assembly · ILCS&lt;/b&gt;&lt;br/&gt;&lt;span style='font-size:9px;color:#475569'&gt;Illinois Antitrust Act · Access to verify&lt;/span&gt;" link="https://ilga.gov/Legislation/ILCS/Articles?ActID=2020&amp;ChapterID=57">
+          <mxCell parent="usstate-coverage" style="rounded=1;html=1;whiteSpace=wrap;align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fontColor=#1155cc;fillColor=#ffffff;strokeColor=#9aafca;" vertex="1">
+            <mxGeometry x="142" y="320" width="226" height="44" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="usstate-illinois-ag" label="&lt;b&gt;Illinois Attorney General&lt;/b&gt;&lt;br/&gt;&lt;span style='font-size:9px;color:#475569'&gt;Health Care Antitrust&lt;/span&gt;" link="https://illinoisattorneygeneral.gov/Consumer-Protection/Health-Care/Antitrust-Health-Care/">
+          <mxCell parent="usstate-coverage" style="rounded=1;html=1;whiteSpace=wrap;align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fontColor=#1155cc;fillColor=#ffffff;strokeColor=#9aafca;" vertex="1">
+            <mxGeometry x="378" y="320" width="266" height="44" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell id="usstate-batch-2" parent="usstate-coverage" value="&lt;b&gt;Batch 2 · If time allows · Sources to confirm&lt;/b&gt;&lt;br/&gt;&lt;span style='font-size:10px;color:#475569'&gt;Massachusetts · Pennsylvania · Florida · New Jersey · Colorado&lt;/span&gt;" style="rounded=1;html=1;whiteSpace=wrap;align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fillColor=#edf3fb;strokeColor=none;" vertex="1">
+          <mxGeometry x="20" y="374" width="624" height="44" as="geometry" />
+        </mxCell>
+        <object id="usstate-sources" label="Full source inventory and validation status ↗" link="https://docs.google.com/spreadsheets/d/15s5IAD79qVDb3MBUNt9NmLEsgsj5TcAxm4xl0068TLI/edit?ouid=102682991055330869524">
+          <mxCell parent="usstate-coverage" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;align=center;fontSize=10;fontStyle=4;fontColor=#1155cc;" vertex="1">
+            <mxGeometry x="20" y="427" width="624" height="20" as="geometry" />
+          </mxCell>
+        </object>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

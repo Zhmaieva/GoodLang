@@ -18,7 +18,9 @@ export function addNativeContext(html, context, path = "/") {
             window.history.replaceState(null, "", ${serialize(getEmbeddedPath(path))});
             var root = document.documentElement;
             root.classList.add("goodlang-native");
-            root.style.setProperty("--native-safe-top", "${context.safeAreaInsets.top}px");
+            // The wrapper owns the status-bar inset on every route. Keeping
+            // it outside the WebView avoids resizing it during tab changes.
+            root.style.setProperty("--native-safe-top", "0px");
             root.style.setProperty("--native-safe-bottom", "${context.safeAreaInsets.bottom}px");
         })();
     </script>`;

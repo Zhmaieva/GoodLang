@@ -155,11 +155,12 @@ function toVocabularyItem(record, locale = record.displayLocale) {
         || null;
 
     return {
-        id: `local-${word}`,
+        id: `local-${record.senseId ?? word}`,
+        senseId: record.senseId || null,
         word,
         meaning: record.translations?.[displayLocale]
             || record.translations?.[String(displayLocale).split("-")[0]]
-            || record.translations?.uk || "",
+            || record.translations?.uk || record.meaning || "",
         translations: record.translations || {},
         level: record.level || "-",
         status,
@@ -263,9 +264,12 @@ export function saveLocalVocabularyEvaluation({ words = [], translations = {}, l
         if (evaluation?.isRealEnglishWord !== true) continue;
         const word = normalizeWord(evaluation?.word);
         if (!word) continue;
-        const existing = current[word] ?? {
+        const senseId = typeof evaluation.senseId === "string" ? evaluation.senseId : null;
+        const key = senseId ?? word;
+        const existing = current[key] ?? {
             word, attempts: 0, correctCount: 0, mistakeCount: 0, correctStreak: 0,
             translations: {}, createdAt: now,
+            ...(senseId && { senseId, meaning: evaluation.meaning }),
         };
         const correct = evaluation?.correct === true;
         existing.attempts += 1;
@@ -288,7 +292,7 @@ export function saveLocalVocabularyEvaluation({ words = [], translations = {}, l
         existing.displayLocale = String(locale || "uk-UA");
         existing.translations = { ...existing.translations, ...(translations[word] ? { [existing.displayLocale]: translations[word] } : {}) };
         if (!correct) existing.lastMistakeAt = now;
-        current[word] = existing;
+        current[key] = existing;
     }
     writeMap(current);
     return getLocalVocabularyWords();
@@ -359,7 +363,7 @@ export function mergeVocabularyWords(remoteWords = [], locale = "uk-UA") {
     const merged = new Map();
 
     for (const word of Array.isArray(remoteWords) ? remoteWords : []) {
-        const key = normalizeWord(word?.word || word?.id);
+        const key = word?.senseId || normalizeWord(word?.word || word?.id);
         if (key && (word?.displayStatus || word?.status)) {
         merged.set(key, {
             ...word,
@@ -371,7 +375,7 @@ export function mergeVocabularyWords(remoteWords = [], locale = "uk-UA") {
     }
 
     for (const word of getLocalVocabularyWords(locale)) {
-        const key = normalizeWord(word.word);
+        const key = word.senseId || normalizeWord(word.word);
         if (!key) continue;
 
         const existing = merged.get(key) || {};

@@ -1,6 +1,8 @@
 // console.js (Node 18+, console app)
 import "../config/env.js";
 import OpenAI from "openai";
+import {getOpenAIClient} from "./openaiClient.js";
+import {recordTranslationRejection} from "./translationRejections.js";
 import {GrammarRule, LEVEL_RULES, RULE_LABELS} from "./rules.js";
 import {ALL_RULES_SAMPLES} from "./allRulesSamples.js";
 
@@ -345,83 +347,94 @@ export function preEvaluate({
     };
 }
 
-export async function generateTranslationSample({
-                                                    targetRules = [],
-                                                    allRules = ALL_PROJECT_RULES,
-                                                    level = null,
-                                                    targetLocale = "uk-UA",
-                                                    model = OPENAI_RUNTIME_MODEL,
-                                                    avoidSentence = "",
-                                                    vocabularyWord = null,
-                                                }) {
-    const requestedRules = normalizeRuleList(targetRules);
-    if (!requestedRules.length) throw new Error("targetRules required");
+async function checkTranslationSample({ locale, text, context, en, focus, rule, target }) {
+    const response = await getOpenAIClient().responses.create(buildJsonResponseRequest({
+        model: OPENAI_RUNTIME_MODEL,
+        reasoningEffort: "medium",
+        input: [
+            {
+                role: "system",
+                content: [{
+                    type: "input_text",
+                    text: `Review a translation exercise. First judge the source on its own, with only the learner's context.
+It must sound like ordinary native speech as written. Reject wording that needs repair to sound natural,
+even if grammatical and understandable: calques, forced phrasing, or material ambiguity. Do not reject
+merely for a stylistic preference. Then check that every English example is natural and conveys the same
+meaning, without adding, removing, or changing an idea. Both languages may use different constructions.
+${focus === "word" ? "Check the English examples use the target word in its specified sense; there is no target grammar."
+    : "Check the English examples use the target grammar; no particular vocabulary is required."}
+Judge only. Return JSON with a short "reason" followed by "verdict" set to "ok" or "reject".`,
+                }],
+            },
+            {
+                role: "user",
+                content: [{ type: "input_text", text: JSON.stringify({ locale, text, context, en,
+                    ...(focus === "word" ? { target } : { rule: RULE_LABELS[rule] ?? rule }),
+                }) }],
+            },
+        ],
+    }));
+    const { verdict, reason } = parseJsonObject(response.output_text);
+    if (verdict === "ok") return true;
+    await recordTranslationRejection({
+        locale, text, context, en, focus,
+        ...(focus === "word" ? { target } : { rule }),
+        verdict: verdict === "reject" ? "reject" : "invalid",
+        reason: typeof reason === "string" && reason.trim() ? reason.trim() : "Quality check returned no reason.",
+    });
+    return false;
+}
 
-    const allowedRules = normalizeRuleList(allRules, ALL_PROJECT_RULES);
-    const primaryRule = requestedRules[0];
+export async function generateTranslationSample({
+    targetRules = [],
+    level = null,
+    targetLocale = "uk-UA",
+    model = OPENAI_RUNTIME_MODEL,
+    avoidSentence = "",
+    vocabularyWord = null,
+    practice = null,
+}) {
+    const focus = practice?.focus === "word" ? "word" : "grammar";
+    const primaryRule = focus === "grammar" ? normalizeRuleList(targetRules)[0] : null;
+    const target = focus === "word"
+        ? { word: practice.target?.word || vocabularyWord, meaning: practice.target?.meaning } : null;
+    if (focus === "grammar" && !primaryRule) throw new Error("targetRules required");
+    if (focus === "word" && !target?.word) throw new Error("target word required");
+
     const sourceLocale = !targetLocale || String(targetLocale).toLowerCase() === "null"
         ? "uk-UA"
         : String(targetLocale).trim();
-    const languageProfile = getGenerationLanguageProfile(level);
-    const diversityBrief = getGenerationDiversityBrief(level);
 
     const systemPrompt = `
-You generate ESL grammar translation practice samples.
-Return JSON only.
-
-Schema:
-{
-  "rules": string[],
-  "text": string,
-  "en": string[],
-  "hint": string
-}
-
-Rules:
-- Create exactly one natural sentence in SOURCE_LOCALE for a learner to translate into English.
-- The English answer must require PRIMARY_RULE.
-- If REQUESTED_RULES contains more than one rule, include as many requested rules as naturally possible without making the sentence awkward.
-- "rules" must contain only IDs from PROJECT_RULES, with PRIMARY_RULE first.
-- "rules" should include every PROJECT_RULE needed to judge the correct English answer.
-- "en" must contain 2 to 4 acceptable English translations.
-- "hint" must be a short hint in SOURCE_LOCALE about the grammar pattern, without giving away the full answer.
-- Follow LANGUAGE_PROFILE closely. It controls vocabulary range, context maturity, collocations, and idiomaticity; CEFR_LEVEL still controls overall learner accessibility.
-- Follow SENTENCE_LENGTH_GUIDANCE strictly. Short, simple syntax is more important than adding detail or variety.
-- Vocabulary difficulty must not replace or weaken PRIMARY_RULE: every accepted English answer must still demonstrate the requested grammar rule.
-- For intermediate and advanced profiles, add difficulty through one useful word or collocation, not through extra clauses or sentence length.
-- The SOURCE_LOCALE sentence must express enough meaning to justify any advanced word, collocation, phrasal verb, or idiomatic English rendering in "en".
-- Follow DIVERSITY_BRIEF as a light creative constraint without mentioning it. Vary the situation or subject, but do not combine multiple suggested structures in one sentence.
-- Avoid generic placeholder names and overused scenarios unless DIVERSITY_BRIEF specifically requires them.
-- VOCABULARY_WORD, when provided, is a neutral English dictionary base form.
-- Express the meaning of VOCABULARY_WORD naturally in the SOURCE_LOCALE sentence. Never place the English VOCABULARY_WORD itself in the SOURCE_LOCALE sentence.
-- Use VOCABULARY_WORD in every expected English translation, but fit it naturally to the sentence and required grammar rules. Conjugate verbs, pluralize nouns, or use a possessive form when the sentence requires it; do not force the supplied base form to appear unchanged.
-- If PREVIOUS_SENTENCE_TO_AVOID is provided, create a clearly different follow-up sentence:
-  - Do not reuse the same subject/person/entity.
-  - Do not reuse the same object/topic/entity.
-  - Do not reuse the same main verb/action, including close inflections of it.
-  - Keep the grammar rule, but change the situation completely.
-- Do not invent rule IDs. Do not include explanations outside JSON.
+Create one translation exercise with one target.
+${focus === "word"
+    ? "The English answer must use TARGET_WORD in TARGET_MEANING, inflected naturally. Use simple surrounding grammar; do not impose a grammar target."
+    : "The English answer must demonstrate TARGET_GRAMMAR. Choose ordinary vocabulary freely; there is no target word. The learner separately sees the grammar instruction."}
+Think of an everyday situation for that target. First express its meaning as a short, ordinary conversational
+turn in SOURCE_LANGUAGE, then give an English translation satisfying the target. Each version must sound
+natural independently; they may use different constructions. Do not transfer English word order or phrasing
+into the source, or add ability, emphasis, reasons, or other meaning just to fit the target.
+Use vocabulary appropriate for LEVEL. One everyday idea is enough; keep it as short as its meaning allows,
+with no minimum length. Add another clause only when the target needs it. If a situation forces awkward
+wording, choose another situation; return {"incompatible":true} if no natural exercise is possible.
+Do not closely repeat PREVIOUS_SENTENCE or RECENT_SENTENCES. If needed, add one short situation as
+"context" in SOURCE_LANGUAGE to clarify meaning. Keep instructions, grammar labels, and untranslated
+English out of the source. The source need not rule out other valid English translations.
+Return JSON only: {"text":string,"en":string[],"context"?:string}.
+"text" is the source. "en" contains one natural translation meeting the single target; add a second only
+if equally natural and equivalent in meaning.
 `;
 
     const userPrompt = `
-PRIMARY_RULE: ${primaryRule}
-REQUESTED_RULES: ${JSON.stringify(requestedRules)}
-SOURCE_LOCALE: ${sourceLocale}
-CEFR_LEVEL: ${level || "(not specified)"}
-LANGUAGE_PROFILE:
-${languageProfile}
-SENTENCE_LENGTH_GUIDANCE:
-${getSentenceLengthGuidance(level)}
-DIVERSITY_BRIEF_${diversityBrief.id}:
-${diversityBrief.text}
-PREVIOUS_SENTENCE_TO_AVOID: ${avoidSentence ? JSON.stringify(String(avoidSentence)) : "(none)"}
-VOCABULARY_WORD: ${vocabularyWord ? JSON.stringify(String(vocabularyWord)) : "(none)"}
-
-PROJECT_RULES:
-${formatRulesForPrompt(allowedRules)}
+${focus === "word" ? `TARGET_WORD: ${JSON.stringify(target.word)}
+TARGET_MEANING: ${JSON.stringify(target.meaning)}` : `TARGET_GRAMMAR: ${primaryRule} — ${RULE_LABELS[primaryRule] ?? primaryRule}`}
+SOURCE_LANGUAGE: ${sourceLocale}
+LEVEL: ${level || "(not specified)"}
+PREVIOUS_SENTENCE: ${avoidSentence ? JSON.stringify(String(avoidSentence)) : "(none)"}
+${practice ? `RECENT_SENTENCES: ${JSON.stringify(practice.recentSentences)}` : ""}
 `;
 
-    const resp = await client.responses.create(buildJsonResponseRequest({
+    const resp = await getOpenAIClient().responses.create(buildJsonResponseRequest({
         model,
         temperature: 0.45,
         input: [
@@ -431,17 +444,113 @@ ${formatRulesForPrompt(allowedRules)}
     }));
 
     const parsed = parseJsonObject(resp.output_text);
-    const rules = normalizeGeneratedRules(parsed.rules, requestedRules, allowedRules);
+    if (parsed.incompatible === true) {
+        throw Object.assign(new Error("No natural exercise was found for this target."), { code: "AI_PRACTICE_PAIR" });
+    }
     const text = String(parsed.text ?? "").trim();
     const enRaw = Array.isArray(parsed.en) ? parsed.en : [parsed.en];
-    const en = enRaw.map((x) => String(x ?? "").trim()).filter(Boolean).slice(0, 4);
-    const hint = String(parsed.hint ?? "").trim();
+    const en = enRaw.map((x) => String(x ?? "").trim()).filter(Boolean).slice(0, 2);
 
-    if (!text || !en.length || !rules.includes(primaryRule)) {
+    if (!text || !en.length) {
         throw new Error("MODEL_RETURNED_INVALID_TRANSLATION_SAMPLE");
     }
 
-    return { rules, text, en, hint };
+    if (practice) {
+        const normalizeSentence = (value) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+        if (practice.recentSentences.some((sentence) => normalizeSentence(sentence) === normalizeSentence(text))) {
+            throw Object.assign(new Error("The exercise repeats a recent sentence."), { code: "AI_PRACTICE_PAIR" });
+        }
+    }
+
+    const context = practice ? String(parsed.context ?? "").trim().slice(0, 160) : "";
+    if (!(await checkTranslationSample({ locale: sourceLocale, text, context, en, focus, rule: primaryRule, target }))) {
+        throw Object.assign(new Error("The exercise did not pass the translation quality check."), { code: "AI_PRACTICE_PAIR" });
+    }
+    return { rules: primaryRule ? [primaryRule] : [], text, en, hint: "", ...(practice && { context }) };
+}
+
+const PRACTICE_OUTCOMES = new Set(["correct", "incorrect", "untested", "uncertain"]);
+
+export async function evaluateTranslationPractice({ exercise, userEnglish, source, locale = "uk-UA" }) {
+    const focus = exercise.focus === "word" ? "word" : "grammar";
+    const activeKey = focus === "word" ? "word" : "grammar";
+    const input = {
+        focus,
+        source,
+        context: exercise.context,
+        answer: userEnglish,
+        ...(focus === "word"
+            ? { target: { word: exercise.target.word, meaning: exercise.target.meaning } }
+            : { rule: RULE_LABELS[exercise.rule] ?? exercise.rule }),
+        examples: exercise.examples,
+        locale,
+    };
+    const resp = await getOpenAIClient().responses.create(buildJsonResponseRequest({
+        model: OPENAI_EVALUATION_MODEL,
+        reasoningEffort: "medium",
+        input: [{
+            role: "system",
+            content: [{
+                type: "input_text",
+                text: `Assess meaning and the single target identified by focus. Use correct, incorrect, untested, or uncertain.
+${focus === "word" ? "Assess only the target word in the given sense; return grammar as untested. There is no required grammar construction."
+    : "Assess only the target grammar; return word as untested. There is no required vocabulary word."}
+Accept accurate natural alternatives, including British and American variants. A valid alternative construction
+or synonym preserves correct meaning but leaves the unused target untested. Examples are suggestions, not
+the only valid answers. Distinguish an actual failed attempt ("I have lose") from an accurate alternative
+("I lost" when the source permits Past Simple). A tense or inflection error alone does not make word choice wrong.
+Minor spelling slips do not count as wrong meaning or target usage. Use uncertain when the source or answer
+is ambiguous; do not blame the learner for the exercise. Changed time references, meaning, or broken grammar
+that prevents an acceptable translation are not correct meaning.
+When meaning is correct, an incorrect target requires a quoted malformed or misused fragment from the answer,
+with evidence {kind:"attempt_error",fragment:string}; otherwise use {kind:"alternative"|"none",fragment:string}.
+Give concise feedback in the requested locale about actual errors or an untested active target only.
+Give correctAnswer only when meaning is incorrect. An optional naturalAnswer may improve an already correct
+translation, but must not merely substitute the target. Optionally report up to two incidental vocabulary
+errors in otherWords: real English lemmas/phrases and intended senses, kind "spelling" or "word_fit".
+Do not infer an error from absence alone or repeat the active word target in otherWords.
+Return JSON with meaning, grammar, word, feedback, correctAnswer, naturalAnswer, grammarEvidence, wordEvidence and
+otherWords as [{word, meaning, kind}].`,
+            }],
+        }, {
+            role: "user",
+            content: [{ type: "input_text", text: JSON.stringify(input) }],
+        }],
+    }));
+    const parsed = parseJsonObject(resp.output_text);
+    const outcome = (value) => PRACTICE_OUTCOMES.has(value) ? value : "uncertain";
+    const reportedMeaning = outcome(parsed.meaning);
+    const meaning = reportedMeaning === "untested" ? "uncertain" : reportedMeaning;
+    const targetOutcome = (key) => {
+        if (key !== activeKey) return "untested";
+        if (meaning === "uncertain") return "uncertain";
+        const value = outcome(parsed[key]);
+        if (meaning !== "correct" || value !== "incorrect") return value;
+        const { kind, fragment } = parsed[`${key}Evidence`] ?? {};
+        return kind === "attempt_error" && typeof fragment === "string"
+            && fragment.trim() && userEnglish.toLowerCase().includes(fragment.trim().toLowerCase())
+            ? "incorrect" : "untested";
+    };
+    const grammar = targetOutcome("grammar");
+    const word = targetOutcome("word");
+    const inconsistentFeedback = parsed[activeKey] === "incorrect"
+        && (activeKey === "grammar" ? grammar : word) === "untested";
+    const otherWords = (Array.isArray(parsed.otherWords) ? parsed.otherWords : []).filter((item) =>
+        typeof item?.word === "string" && item.word.length <= 60 && /^[a-z]+(?:[ '-][a-z]+)*$/i.test(item.word)
+        && item.word.toLowerCase() !== exercise.target?.word?.toLowerCase()
+        && typeof item.meaning === "string" && item.meaning.trim() && item.meaning.length <= 160
+        && ["spelling", "word_fit"].includes(item.kind)
+    ).slice(0, 2).map(({ word, meaning, kind }) => ({ word: word.toLowerCase(), meaning: meaning.trim(), kind }));
+    return {
+        meaning,
+        grammar,
+        word,
+        otherWords: meaning === "uncertain" ? [] : otherWords,
+        feedback: inconsistentFeedback ? "" : neutralizeTutorTip(parsed.feedback, locale),
+        correctAnswer: meaning === "incorrect" ? String(parsed.correctAnswer || exercise.examples[0] || "").trim() : "",
+        naturalAnswer: meaning === "correct" && (activeKey === "grammar" ? grammar : word) !== "untested"
+            ? String(parsed.naturalAnswer ?? "").trim() : "",
+    };
 }
 
 export async function generateGapSample({
@@ -508,7 +617,7 @@ PROJECT_RULES:
 ${formatRulesForPrompt(allowedRules)}
 `;
 
-    const resp = await client.responses.create(buildJsonResponseRequest({
+    const resp = await getOpenAIClient().responses.create(buildJsonResponseRequest({
         model,
         temperature: 0.45,
         input: [
@@ -565,18 +674,25 @@ TEXT_TO_TRANSLATE: ${textToTranslate}
 HINT: ${hint}
 
 TASKS:
+The learner is explicitly instructed to use the first rule in RULES_TO_SCORE_IN_ORDER.
+The answer must actually demonstrate that target construction, not merely avoid grammatical errors.
+If an accurate translation uses a different construction, mark the exercise incomplete (answer_is_correct=false),
+explain that the meaning is correct but the requested construction is needed, and provide a correct_answer
+using that construction. Do not call an otherwise grammatical translation ungrammatical.
+Accept natural synonyms; there is no requirement to guess a hidden vocabulary word.
+
 1) Evaluate if LEARNER_ENGLISH is correct according to English rules and, if when HINT is present, first and foremost according to HINT and also referring to RULES_TO_SCORE_IN_ORDER[0] as the target rule, and if it communicates the meaning of TEXT_TO_TRANSLATE. Mark it incorrect for a grammar violation, materially changed meaning, or an unintelligible answer. Do not mark it incorrect only for a minor spelling or vocabulary issue that does not obscure the meaning or the requested grammar. Never evaluate correctness of TEXT_TO_TRANSLATE itself.
 2) Focus this evaluation on grammar, the requested rule, and whether the meaning is understandable. Do not analyze, enumerate, or explain spelling, vocabulary, or word-choice mistakes; the separate vocabulary evaluator handles those details. If a lexical mistake does not prevent understanding or obscure the requested grammar, do not make it the focus of the result.
 3) If wrong, give a helpful human tip in TARGET_LANGUAGE. Keep the tip focused on grammar and the requested rule. Use gender-neutral, impersonal wording. For Ukrainian, avoid gendered past-tense verbs and direct forms such as "побудував", "побудувала", "виправив", "виправила", "зробив", "зробила"; prefer impersonal forms like "побудовано", "варто виправити", "потрібно використати". Do not say that the whole sentence should sound a certain way, because the correct answer is shown separately.
 4) Also, give correct translation from TARGET_LANGUAGE to English.
 5) If LEARNER_ENGLISH is grammatically correct and communicates the meaning well, but a native speaker would probably choose a more natural or idiomatic phrasing, return that phrasing in natural_answer. Do not use natural_answer for actual grammar corrections; those belong in correct_answer when answer_is_correct is false. Return null if LEARNER_ENGLISH is incorrect, already natural, or if the natural version would be almost identical. Do not use natural_answer to discuss vocabulary mistakes.
 6) Check LEARNER_ENGLISH against PROJECT_GRAMMAR_RULES and return every violated grammar rule ID in violated_rules. Use only IDs from PROJECT_GRAMMAR_RULES. This list is the canonical project-wide rule list, not only the rules attached to this sentence.
-7) For each rule in RULES_TO_SCORE_IN_ORDER, score only that rule: use 0 when it is violated and 1 when it is satisfied. Do not reduce a rule score for spelling, vocabulary, or word-choice issues unless they make the grammar rule impossible to evaluate.
+7) For each rule in RULES_TO_SCORE_IN_ORDER, score only that rule: use 0 when it is violated or the explicitly requested construction is missing, and 1 when it is satisfied. Do not reduce a rule score for spelling, vocabulary, or word-choice issues unless they make the grammar rule impossible to evaluate.
 
 LEARNER_ENGLISH: ${userEnglish || "(none)"}
 `;
 
-    const resp = await client.responses.create(buildJsonResponseRequest({
+    const resp = await getOpenAIClient().responses.create(buildJsonResponseRequest({
         model,
         temperature: 0.2,
         reasoningEffort: "medium",
@@ -634,13 +750,14 @@ Return true only if LEARNER_CHOICE is the correct option for the sentence.
         : `
 TASK_TYPE: TRANSLATION_TO_ENGLISH
 RULES: ${JSON.stringify(scoreRules)}
+TARGET_GRAMMAR: ${RULE_LABELS[scoreRules[0]] ?? scoreRules[0] ?? "(none)"}
 SOURCE_TEXT: ${textToTranslate}
 LEARNER_ENGLISH: ${userEnglish || "(none)"}
 
-Return true only if LEARNER_ENGLISH is an accurate English translation of SOURCE_TEXT and satisfies the listed grammar rules.
+Return true only if LEARNER_ENGLISH is an accurate English translation of SOURCE_TEXT and actually uses TARGET_GRAMMAR, which the learner is explicitly instructed to use. An accurate translation using another construction is false. Accept natural synonyms; no hidden vocabulary word is required.
 `;
 
-    const resp = await client.responses.create(buildJsonResponseRequest({
+    const resp = await getOpenAIClient().responses.create(buildJsonResponseRequest({
         model: OPENAI_QUICK_CHECK_MODEL,
         temperature: 0,
         input: [
@@ -724,7 +841,7 @@ INSTRUCTIONS:
 6) Return one score for each rule in RULES_TO_SCORE_IN_ORDER, in order: 1 when the rule is satisfied, 0 when it is violated.
 `;
 
-        const resp = await client.responses.create(buildJsonResponseRequest({
+        const resp = await getOpenAIClient().responses.create(buildJsonResponseRequest({
             model,
             temperature: 0.2,
             reasoningEffort: "medium",
@@ -778,7 +895,7 @@ INSTRUCTIONS:
 5) Also if you use English words, explaining the mistake, specify TARGET_LANGUAGE translations next to them
 `;
 
-    const resp = await client.responses.create(buildJsonResponseRequest({
+    const resp = await getOpenAIClient().responses.create(buildJsonResponseRequest({
         model,
         temperature: 0.2,
         reasoningEffort: "medium",
@@ -851,7 +968,7 @@ TEXT:
 ${safeValue}
 `;
 
-    const resp = await client.responses.create(buildJsonResponseRequest({
+    const resp = await getOpenAIClient().responses.create(buildJsonResponseRequest({
         temperature: 0.2,
         input: [
             { role: "system", content: [{ type: "input_text", text: systemPrompt }] },
@@ -950,7 +1067,7 @@ WORDS:
 ${JSON.stringify(uniqueWords)}
 `;
 
-    const resp = await client.responses.create(buildJsonResponseRequest({
+    const resp = await getOpenAIClient().responses.create(buildJsonResponseRequest({
         model: OPENAI_QUICK_CHECK_MODEL,
         temperature: 0,
         input: [
@@ -984,7 +1101,7 @@ export async function translateVocabularyWordsForLocales({
     const languageList = requestedLocales
         .map((locale) => `${locale}: ${getLanguageNameFromLocale(locale)}`)
         .join(", ");
-    const resp = await client.responses.create(buildJsonResponseRequest({
+    const resp = await getOpenAIClient().responses.create(buildJsonResponseRequest({
         model: OPENAI_QUICK_CHECK_MODEL,
         temperature: 0,
         input: [
@@ -1099,7 +1216,7 @@ ${String(userAnswer)}
 VOCABULARY WORDS TO CHECK:
 ${JSON.stringify(words)}
 `;
-    const resp = await client.responses.create(buildJsonResponseRequest({
+    const resp = await getOpenAIClient().responses.create(buildJsonResponseRequest({
         model,
         temperature: 0,
         input: [
@@ -1142,7 +1259,7 @@ ${JSON.stringify(words)}
         };
     }
 
-    const feedbackResponse = await client.responses.create(buildJsonResponseRequest({
+    const feedbackResponse = await getOpenAIClient().responses.create(buildJsonResponseRequest({
         model,
         temperature: 0,
         input: [

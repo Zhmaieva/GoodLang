@@ -2,13 +2,20 @@ import {spawnSync} from "node:child_process";
 import {existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync} from "node:fs";
 import {dirname, extname, relative, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
+import {networkInterfaces} from "node:os";
+import {resolveNativeApiTarget} from "./native-api-target.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const reactRoot = resolve(scriptDir, "..");
 const webRoot = resolve(reactRoot, "../web");
 const buildDir = resolve(reactRoot, ".web-build");
 const outputFile = resolve(reactRoot, "src/generated/webBundle.js");
-const apiBaseUrl = process.env.GOODLANG_API_BASE_URL || "https://api.goodlang.app";
+const apiBaseUrl = resolveNativeApiTarget({
+    override: process.env.GOODLANG_API_BASE_URL,
+    local: process.argv.includes("--local"),
+    interfaces: networkInterfaces(),
+});
+console.log(`Native API target: ${new URL(apiBaseUrl).origin}`);
 
 const build = spawnSync(
     "npm",

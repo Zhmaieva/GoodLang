@@ -25,6 +25,14 @@ Local `.env` files and their variants are ignored by Git; commit only the empty
 `.env.example` templates. Rotate the exposed OpenAI key and update
 `backend/.env`: moving it does not remove it from existing Git history.
 
+## Translation practice
+
+Translation practice alternates between a grammar target and a vocabulary target.
+Only displaying a new exercise advances the sequence; retries and background generation do not.
+Rejected translation exercises and the model's reason are saved as JSON lines in
+`backend/logs/rejected-translations.jsonl` (override with `TRANSLATION_REJECTION_LOG_PATH`).
+This log is ignored by Git and contains generated exercises, not learner answers.
+
 ## Server commands
 
 sudo -i -u postgres psql

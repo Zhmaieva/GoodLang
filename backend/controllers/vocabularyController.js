@@ -8,7 +8,7 @@ import {
     SUPPORTED_VOCABULARY_LOCALES,
     translateVocabularyWords,
     translateVocabularyWordsForLocales,
-} from "../core/сore.js";
+} from "../core/core.js";
 import {
     checkTranslationLimit,
     getTranslationCallCountSince,

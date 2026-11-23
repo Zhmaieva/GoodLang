@@ -243,15 +243,25 @@ export async function callDataSyncApi(payload) {
 }
 
 export async function callTranslateAPI(params, { signal } = {}) {
-    const qs = new URLSearchParams(params);
-    const url = `${API_BASE}/translations?${qs.toString()}`;
+    const isPractice = Boolean(params.practice);
+    const url = isPractice
+        ? `${API_BASE}/translations/practice`
+        : `${API_BASE}/translations?${new URLSearchParams(params)}`;
 
     const res = await apiFetch(url, {
         signal,
+        ...(isPractice && { method: "POST", body: JSON.stringify(params) }),
         headers: {
+            ...(isPractice && { "Content-Type": "application/json" }),
             'Authorization': `Bearer ${await getToken()}` // add Authorization header
         }
     });
+
+    if (isPractice && res.status === 404) {
+        throw Object.assign(new Error("This server does not support translation practice."), {
+            code: "PRACTICE_UNAVAILABLE",
+        });
+    }
 
     const data = await res.json();
     if (!res.ok) {
@@ -261,7 +271,7 @@ export async function callTranslateAPI(params, { signal } = {}) {
         if (data?.waitTimeSeconds) {
             return  { ...data, isSuccess: false };
         }
-        throw new Error("Server error: " + res.status);
+        throw Object.assign(new Error(data?.message || "Server error: " + res.status), {code: data?.code});
     }
     return  { ...data, isSuccess: true };
 }

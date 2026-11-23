@@ -1,0 +1,264 @@
+import assert from "node:assert/strict";
+import test, {after} from "node:test";
+import {mkdtemp, readFile, rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+
+// Capture SDK requests without sending paid requests or exposing credentials.
+const requests = [];
+const replies = [];
+const originalFetch = globalThis.fetch;
+const originalApiKey = process.env.OPENAI_API_KEY;
+const originalLogPath = process.env.TRANSLATION_REJECTION_LOG_PATH;
+const logDirectory = await mkdtemp(join(tmpdir(), "goodlang-rejections-"));
+process.env.TRANSLATION_REJECTION_LOG_PATH = join(logDirectory, "rejected.jsonl");
+process.env.OPENAI_API_KEY = "unit-test-key";
+after(async () => {
+    globalThis.fetch = originalFetch;
+    if (originalApiKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = originalApiKey;
+    if (originalLogPath === undefined) delete process.env.TRANSLATION_REJECTION_LOG_PATH;
+    else process.env.TRANSLATION_REJECTION_LOG_PATH = originalLogPath;
+    await rm(logDirectory, {recursive: true, force: true});
+});
+globalThis.fetch = async (_url, options) => {
+    requests.push(JSON.parse(options.body));
+    assert.ok(replies.length, "Unexpected model request");
+    return new Response(JSON.stringify({
+        id: "resp_test", object: "response", status: "completed",
+        output: [{type: "message", role: "assistant", status: "completed", content: [{
+            type: "output_text", text: JSON.stringify(replies.shift()), annotations: [],
+        }]}],
+    }), {headers: {"content-type": "application/json"}});
+};
+const {generateTranslationSample, evaluateAndCoach, quickEvaluateAnswer} = await import("../core/core.js");
+
+function lastPrompt(offset = -1) {
+    return requests.at(offset).input.map((item) => item.content[0].text).join("\n");
+}
+
+test("grammar generation has one rule and ignores a supplied vocabulary word", async () => {
+    replies.push({text: " Я загубив гаманець. ", en: [" I've lost my wallet. "], rules: ["PAST_SIMPLE"], hint: "Use lose"}, { verdict: "ok" });
+    const sample = await generateTranslationSample({
+        targetRules: ["PRESENT_PERFECT", "PAST_SIMPLE"],
+        vocabularyWord: "lose", level: "B1", targetLocale: "uk-UA",
+        avoidSentence: "Я загубив ключі.",
+    });
+    assert.deepEqual(sample, {
+        rules: ["PRESENT_PERFECT"], text: "Я загубив гаманець.",
+        en: ["I've lost my wallet."], hint: "",
+    });
+    assert.match(lastPrompt(-2), /TARGET_GRAMMAR: PRESENT_PERFECT/);
+    assert.doesNotMatch(lastPrompt(-2), /TARGET_WORD:|TARGET_MEANING:/);
+    assert.match(lastPrompt(-2), /PREVIOUS_SENTENCE: "Я загубив ключі\."/);
+    assert.doesNotMatch(lastPrompt(-2), /PAST_SIMPLE|DIVERSITY_BRIEF|PROJECT_RULES|LANGUAGE_PROFILE/);
+});
+
+test("generation tolerates an absent word and locale and rejects an unusable response", async () => {
+    replies.push({text: "Можна позичити зарядку?", en: "Can I borrow a charger?"}, { verdict: "ok" });
+    const sample = await generateTranslationSample({targetRules: ["CAN_CANT"], targetLocale: "null"});
+    assert.deepEqual(sample.en, ["Can I borrow a charger?"]);
+    assert.match(lastPrompt(-2), /SOURCE_LANGUAGE: uk-UA/);
+    assert.doesNotMatch(lastPrompt(-2), /TARGET_WORD:/);
+    replies.push({text: "Я чекаю."});
+    await assert.rejects(generateTranslationSample({targetRules: ["PRESENT_CONT_NOW"]}), /INVALID_TRANSLATION_SAMPLE/);
+    const count = requests.length;
+    await assert.rejects(generateTranslationSample({targetRules: []}), /targetRules required/);
+    assert.equal(requests.length, count);
+});
+
+test("quick and detailed checks receive the explicit construction requirement", async () => {
+    replies.push({answer_is_correct: false});
+    assert.deepEqual(await quickEvaluateAnswer({
+        rules: ["PRESENT_PERFECT"], textToTranslate: "Я загубив гаманець.", userEnglish: "I lost my wallet.",
+    }), {answer_is_correct: false});
+    assert.match(lastPrompt(), /TARGET_GRAMMAR: Present Perfect/);
+    assert.match(lastPrompt(), /actually uses TARGET_GRAMMAR/);
+    replies.push({
+        answer_is_correct: false, correct_answer: "I've lost my wallet.", natural_answer: null,
+        tip_if_wrong: "Зміст передано правильно. Потрібно використати Present Perfect.",
+        scores: [0], violated_rules: ["PRESENT_PERFECT"],
+    });
+    const result = await evaluateAndCoach({
+        rules: ["PRESENT_PERFECT"], textToTranslate: "Я загубив гаманець.", userEnglish: "I lost my wallet.",
+    });
+    assert.equal(result.answer_is_correct, false);
+    assert.deepEqual(result.scores, [0]);
+    assert.match(lastPrompt(), /Do not call an otherwise grammatical translation ungrammatical/);
+    assert.match(lastPrompt(), /no requirement to guess a hidden vocabulary word/);
+});
+
+test("personalized exercises keep the selected sense and reject repeated sentences", async () => {
+    const target = { word: "lose", meaning: "be unable to find something you had" };
+    const practice = { focus: "word", target, recentSentences: ["Я загубив ключі!"] };
+    const input = {
+        targetRules: ["PRESENT_PERFECT"], vocabularyWord: target.word,
+        level: "B1", practice,
+    };
+
+    replies.push({ text: "Я загубив маминого собаку.", en: ["I've lost my mum's dog."] }, { verdict: "ok" });
+    const sample = await generateTranslationSample(input);
+    assert.deepEqual(sample.rules, []);
+    assert.equal(sample.text, "Я загубив маминого собаку.");
+    assert.match(lastPrompt(-2), /TARGET_MEANING: "be unable to find something you had"/);
+    assert.doesNotMatch(lastPrompt(-2), /TARGET_GRAMMAR:|PRESENT_PERFECT/);
+    assert.match(lastPrompt(-2), /LEVEL: B1/);
+
+    replies.push({ text: "Я загубив ключі.", en: ["I've lost my keys."] });
+    await assert.rejects(generateTranslationSample(input), { code: "AI_PRACTICE_PAIR" });
+    replies.push({ incompatible: true });
+    await assert.rejects(generateTranslationSample(input), { code: "AI_PRACTICE_PAIR" });
+});
+
+test("quality check sees the exact learner context and every English example", async () => {
+    const practice = { focus: "word", target: { word: "book", meaning: "a work you read" }, recentSentences: [] };
+    const input = { targetRules: ["COMPARATIVES"], vocabularyWord: "book", practice };
+    const pair = {
+        text: "Ця книжка товстіша за ту.",
+        context: "Ви порівнюєте дві книжки на полиці.",
+        en: ["This book is thicker than that one.", "This book is longer than that one."],
+    };
+    replies.push(pair, { verdict: "reject", reason: "Thicker and longer convey different properties." });
+    await assert.rejects(generateTranslationSample(input), { code: "AI_PRACTICE_PAIR" });
+    assert.deepEqual(JSON.parse(requests.at(-1).input[1].content[0].text), {
+        locale: "uk-UA", ...pair, target: practice.target,
+    });
+    const entries = (await readFile(process.env.TRANSLATION_REJECTION_LOG_PATH, "utf8")).trim().split("\n").map(JSON.parse);
+    const rejected = entries.at(-1);
+    assert.equal(rejected.text, pair.text);
+    assert.deepEqual(rejected.en, pair.en);
+    assert.equal(rejected.reason, "Thicker and longer convey different properties.");
+    assert.equal(rejected.focus, "word");
+    replies.push(pair, {});
+    await assert.rejects(generateTranslationSample(input), { code: "AI_PRACTICE_PAIR" });
+});
+
+test("grammar checking ignores vocabulary targets and preserves accurate alternatives", async () => {
+    const { evaluateTranslationPractice } = await import("../core/core.js");
+    const input = {
+        exercise: {
+            focus: "grammar",
+            rule: "PRESENT_PERFECT",
+            target: { word: "book", meaning: "reserve a place or service in advance" },
+            examples: ["I've booked a table."],
+        },
+        source: "Я забронював столик.",
+        userEnglish: "I reserved a table.",
+    };
+    replies.push({ meaning: "correct", grammar: "untested", word: "untested" });
+    const result = await evaluateTranslationPractice(input);
+    assert.equal(result.meaning, "correct");
+    assert.equal(result.grammar, "untested");
+    assert.equal(result.word, "untested");
+    assert.equal(JSON.parse(requests.at(-1).input[1].content[0].text).target, undefined);
+
+    replies.push({ meaning: "correct", grammar: "incorrect", word: "untested",
+        grammarEvidence: { kind: "alternative", fragment: "I reserved" },
+        feedback: "The answer needs Present Perfect.", naturalAnswer: "I've booked a table." });
+    const alternative = await evaluateTranslationPractice(input);
+    assert.equal(alternative.grammar, "untested");
+    assert.equal(alternative.feedback, "");
+    assert.equal(alternative.naturalAnswer, "");
+
+    replies.push({ grammar: "incorrect", word: "incorrect" });
+    const uncertain = await evaluateTranslationPractice(input);
+    assert.equal(uncertain.meaning, "uncertain");
+    assert.equal(uncertain.grammar, "uncertain");
+    assert.equal(uncertain.word, "untested");
+});
+
+test("word checking has no grammar requirement, even if the caller supplies a rule", async () => {
+    const {evaluateTranslationPractice} = await import("../core/core.js");
+    replies.push({meaning: "correct", grammar: "incorrect", word: "correct"});
+    const result = await evaluateTranslationPractice({
+        exercise: {focus: "word", rule: "PRESENT_PERFECT",
+            target: {word: "book", meaning: "reserve a place"}, examples: ["I've booked a table."]},
+        source: "Я забронював столик.", userEnglish: "I booked a table.",
+    });
+    assert.equal(result.meaning, "correct");
+    assert.equal(result.word, "correct");
+    assert.equal(result.grammar, "untested");
+    const input = JSON.parse(requests.at(-1).input[1].content[0].text);
+    assert.equal(input.rule, undefined);
+    assert.equal(input.target.word, "book");
+});
+
+test("practice route carries the generated targets through checking", async () => {
+    const previousStripeKey = process.env.STRIPE_SECRET_KEY;
+    process.env.STRIPE_SECRET_KEY ||= "sk_test_unit";
+    const { translationsController } = await import("../controllers/translationController.js");
+    const { pool } = await import("../database/pool.js");
+    const query = pool.query;
+    pool.query = async (sql) => {
+        assert.match(String(sql), /SELECT COUNT/);
+        return { rows: [{ count: 0 }] };
+    };
+    const reply = async (body, method = "POST") => {
+        let result;
+        let status = 200;
+        await translationsController.handleTranslationRequest(
+            { method, body, query: body, user: { id: "test-account" } },
+            {
+                status: (code) => {
+                    status = code;
+                    return { json: (data) => { result = data; } };
+                },
+                json: (data) => { result = data; },
+            },
+            (error) => { throw error; },
+            { skipCoach: true },
+        );
+        return { status, ...result };
+    };
+    try {
+        replies.push({text: "Я загубив ключі.", en: ["I've lost my keys."]}, {verdict: "ok"});
+        const grammarTask = await reply({rules: ["PRESENT_PERFECT"], level: "A2",
+            practice: {focus: "grammar", rule: "PRESENT_PERFECT", target: null}});
+        assert.equal(grammarTask.status, 200);
+        assert.equal(grammarTask.exercise.focus, "grammar");
+        assert.equal(grammarTask.exercise.target, null);
+        assert.deepEqual(grammarTask.rules, ["PRESENT_PERFECT"]);
+        replies.push({meaning: "correct", grammar: "correct", word: "incorrect"});
+        const grammarResult = await reply({rules: grammarTask.rules, practice: grammarTask.exercise,
+            textToTranslate: grammarTask.textToTranslate, translation: "I've lost my keys."});
+        assert.equal(grammarResult.assessment.grammar, "correct");
+        assert.equal(grammarResult.assessment.word, "untested");
+        assert.equal((await reply({rules: [], practice: {focus: "grammar", rule: "PRESENT_PERFECT"}})).status, 400);
+        assert.equal((await reply({rules: [], practice: {focus: "word", target: null}})).status, 400);
+
+        const rules = [];
+        const target = { word: "turn on", meaning: "make a light or device start working", level: "A2" };
+        replies.push({ text: "Можеш вимкнути світло?", en: ["Can you turn on the light?"] }, { verdict: "reject" });
+        const rejected = await reply({ rules, level: "A2", practice: { focus: "word", target, reason: "new" } });
+        assert.equal(rejected.status, 422);
+        assert.equal(rejected.code, "AI_PRACTICE_PAIR");
+        assert.equal(rejected.exercise, undefined);
+
+        replies.push({ text: "Можеш увімкнути світло?", en: ["Can you turn on the light?"] }, { verdict: "ok" });
+        const generated = await reply({ rules, level: "A2", practice: { focus: "word", target, reason: "new" } });
+        assert.equal(generated.exercise.rule, null);
+        assert.equal(generated.exercise.focus, "word");
+        assert.deepEqual(generated.rules, []);
+        assert.equal(generated.exercise.target.id, "turn on:make a light or device start working");
+        assert.deepEqual(generated.exercise.examples, ["Can you turn on the light?"]);
+        replies.push({ meaning: "correct", grammar: "correct", word: "untested" });
+        const evaluated = await reply({
+            rules, practice: generated.exercise, textToTranslate: generated.textToTranslate,
+            translation: "Can you switch on the light?",
+        });
+        assert.equal(evaluated.assessment.meaning, "correct");
+        assert.equal(evaluated.assessment.grammar, "untested");
+        assert.equal(evaluated.assessment.word, "untested");
+
+        replies.push(
+            { text: "Ця книжка товстіша за ту.", en: ["This book is longer than that one."] }, { verdict: "reject" },
+            { text: "Ця сумка важча за ту.", en: ["This bag is heavier than that one."] }, { verdict: "ok" },
+        );
+        const retried = await reply({ rules: ["COMPARATIVES"], level: "A2" }, "GET");
+        assert.equal(retried.textToTranslate, "Ця сумка важча за ту.");
+    } finally {
+        pool.query = query;
+        if (previousStripeKey === undefined) delete process.env.STRIPE_SECRET_KEY;
+        else process.env.STRIPE_SECRET_KEY = previousStripeKey;
+    }
+});

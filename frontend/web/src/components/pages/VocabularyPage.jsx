@@ -225,10 +225,11 @@ export default function VocabularyPage({ theme }) {
     const [isMobile, setIsMobile] = useState(
         typeof window !== "undefined" ? window.innerWidth < 915 : false
     );
-    const [words, setWords] = useState([]);
-    const [summary, setSummary] = useState(null);
-    const [vocabularyState, setVocabularyState] = useState("loading");
-    const [loading, setLoading] = useState(true);
+    const [initialWords] = useState(() => getLocalVocabularyWords(localizationService.getLocale() || "uk-UA"));
+    const [words, setWords] = useState(initialWords);
+    const [summary, setSummary] = useState(() => buildLocalVocabularySummary(initialWords));
+    const [vocabularyState, setVocabularyState] = useState(initialWords.length > 0 ? "ready" : "loading");
+    const [loading, setLoading] = useState(initialWords.length === 0);
     const [loadError, setLoadError] = useState("");
     const [filterLevel, setFilterLevel] = useState("all");
     const [statusFilter, setStatusFilter] = useState(() => window.innerWidth < 915 ? "all" : "needsPractice");
@@ -290,7 +291,7 @@ export default function VocabularyPage({ theme }) {
         };
     }, []);
 
-    useEffect(() => loadVocabulary(), [loadVocabulary]);
+    useEffect(() => loadVocabulary({ silent: initialWords.length > 0 }), [loadVocabulary, initialWords]);
 
     useEffect(() => {
         const handleVocabularyUpdated = () => {

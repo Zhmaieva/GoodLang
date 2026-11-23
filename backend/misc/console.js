@@ -1,6 +1,6 @@
 // index.js
 import readline from 'readline';
-import {evaluateAndCoach, randomRule} from '../core/сore.js';
+import {evaluateAndCoach, randomRule} from '../core/core.js';
 import { GrammarRule } from '../core/rules.js';
 
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
