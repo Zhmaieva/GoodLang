@@ -27,17 +27,25 @@ Local `.env` files and their variants are ignored by Git; commit only the empty
 
 ## Translation practice
 
-Translation practice alternates between a grammar target and a vocabulary target.
+Translation practice alternates between grammar and vocabulary only while a known word is due.
+If the vocabulary queue is empty, grammar continues. Vocabulary targets come only from the learner's
+saved words: confirmed mistakes are due immediately. One independent correct use of the same sense in
+a new sentence marks the word "Learned" and schedules one final check 14 days later. A successful final
+check ends the cycle; no further reviews are scheduled unless the learner makes a new word error.
+There is no built-in starter-word pool or early-review fallback.
 Only displaying a new exercise advances the sequence; retries and background generation do not.
-Vocabulary mastery is tracked per word sense: three independent correct uses in different
-sentences, with at least one day before the second and three days before the third.
-Hints, revealed answers, valid synonyms, and uncertain assessments do not advance mastery.
-A word error resets the series. Learned words are reviewed after 7, 14, then 30 days;
-an overdue review does not remove learned status. The shared policy in
+Cached vocabulary exercises are revalidated against the current queue before display.
+An incorrect word use puts the sense in "Needs practice" and restarts this cycle. Correct uses in grammar
+exercises can both learn a word and complete its final review. Early correct uses still increment Attempts
+but do not postpone the review. Overdue reviews retain "Learned" status and remain available until completed.
+Revealed answers, word hints, valid synonyms leaving the word untested, and uncertain assessments do not
+advance the cycle. Unassessed words without mistakes remain "In progress". Old learning histories are
+reinterpreted under this policy without deleting events or resetting attempts. Grammar scheduling is separate.
+The shared policy in
 `shared/vocabularyMastery.mjs` is used by both the client and backend; synchronization
 merges dated practice events instead of replacing another device's history.
 The attempts counter includes confirmed uses of other words in an answer. Independently assessed
-uses of the same sense advance spaced mastery, including during grammar exercises. Legacy word records and newer sense records are
+uses of the same sense advance the learning/review cycle, including during grammar exercises. Legacy word records and newer sense records are
 reconciled by identity or a matching meaning/translation, retaining old counters and deduplicating
 answer IDs. Different word senses remain separate. Missing localized sense translations are
 filled once through the existing translation endpoint, using the sense definition as context.

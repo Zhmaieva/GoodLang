@@ -31,6 +31,11 @@ import {formatVocabularyWord} from "../../../../../shared/vocabularyWords.mjs";
 const WORDS_PER_PAGE = 10;
 
 const STATUS_META = {
+    inProgress: {
+        label: "In progress",
+        color: APP_BORDER_COLOR,
+        textColor: APP_TEXT_COLOR,
+    },
     learned: {
         label: "Learned",
         color: LEARNED_STATUS_COLOR,
@@ -45,7 +50,7 @@ const STATUS_META = {
 
 const STATUS_ORDER = {
     needsPractice: 1,
-    recovered: 2,
+    inProgress: 2,
     learned: 3,
 };
 
@@ -69,7 +74,7 @@ const VOCABULARY_LEVEL_NAMES = {
 
 function getDisplayStatus(word) {
     const status = word?.displayStatus || word?.status;
-    return status === "recovered" ? "needsPractice" : status;
+    return STATUS_META[status] ? status : "inProgress";
 }
 
 function formatLastPractice(value) {
@@ -93,7 +98,7 @@ function getVocabularyLevelName(level) {
 }
 
 function StatusChip({ status }) {
-    const meta = STATUS_META[status] ?? STATUS_META.needsPractice;
+    const meta = STATUS_META[status] ?? STATUS_META.inProgress;
 
     return (
         <span
@@ -493,7 +498,7 @@ export default function VocabularyPage({ theme }) {
 
     const tableGridStyle = {
         display: "grid",
-        gridTemplateColumns: "1.8fr 0.65fr 0.95fr 0.85fr",
+        gridTemplateColumns: "minmax(0, 1.8fr) minmax(72px, 0.55fr) minmax(125px, 0.85fr) minmax(112px, 0.75fr) minmax(132px, 0.85fr)",
         gap: 12,
         alignItems: "center",
         minWidth: 0,
@@ -685,9 +690,10 @@ export default function VocabularyPage({ theme }) {
                                 <div style={tableStyle}>
                                     {!isMobile && (
                                         <div style={tableHeaderStyle}>
-                                            <SortHeader columnKey="level">Word (Level)</SortHeader>
+                                            <SortHeader columnKey="word">Word</SortHeader>
                                             <SortHeader columnKey="attempts">Attempts</SortHeader>
                                             <SortHeader columnKey="lastPractice">Last practice</SortHeader>
+                                            <SortHeader columnKey="level">Level</SortHeader>
                                             <div style={{ justifySelf: "end" }}>
                                                 <SortHeader columnKey="status">Status</SortHeader>
                                             </div>
@@ -716,9 +722,6 @@ export default function VocabularyPage({ theme }) {
                                                                 {item.meaning && (
                                                                     <span style={translationStyle}> / {item.meaning}</span>
                                                                 )}
-                                                            </span>
-                                                            <span style={metaStyle}>
-                                                                Level: {getVocabularyLevelName(item.level)}
                                                             </span>
                                                             <div style={{ marginTop: 8 }}>
                                                                 <StatusChip status={getDisplayStatus(item)} />
@@ -759,10 +762,10 @@ export default function VocabularyPage({ theme }) {
                                                                 <span style={translationStyle}> / {item.meaning}</span>
                                                             )}
                                                         </span>
-                                                        <span style={metaStyle}>Level: {getVocabularyLevelName(item.level)}</span>
                                                     </div>
                                                     <div style={tableDataStyle}>{item.attempts || 0}</div>
                                                     <div style={tableDataStyle}>{lastPractice}</div>
+                                                    <div style={tableDataStyle}>{getVocabularyLevelName(item.level)}</div>
                                                     <div style={{ justifySelf: "end" }}>
                                                         <StatusChip status={getDisplayStatus(item)} />
                                                     </div>

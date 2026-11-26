@@ -913,7 +913,9 @@ export default function Trainer({
             });
             const cachedTaskCandidate = getCachedTrainingTask(cacheKey);
             const cachedTask = cachedTaskCandidate?.allowed === false
-                || (!gapsAvailable && !canUseTranslationExercise(cachedTaskCandidate?.exercise)) ? null : cachedTaskCandidate;
+                || (!gapsAvailable && Number(cachedTaskCandidate?.taskType ?? 0) === 1)
+                || (Number(cachedTaskCandidate?.taskType ?? 0) === 0
+                    && !canUseTranslationExercise(cachedTaskCandidate?.exercise)) ? null : cachedTaskCandidate;
 
             if (cachedTaskCandidate && !cachedTask) {
                 clearCachedTrainingTask(cacheKey);
@@ -1093,6 +1095,7 @@ export default function Trainer({
                 }
                 if (recorded.word || recorded.vocabulary || result.otherWords?.length) emit("vocabularyUpdated");
                 if (freeTraining) emit("marathonProgressUpdateHardRefresh");
+                if (result.meaning !== "uncertain") clearCurrentTaskCache();
                 setAssessment(result);
                 setIsDetailedFeedbackLoading(false);
                 setMode("next");
@@ -1546,18 +1549,18 @@ export default function Trainer({
                 <TaskCard
                     waitTimeSeconds={waitTimeSeconds}
                     hint={
-                        taskType === "gap"
+                        taskType === "gap" || exercise?.focus === "word"
                             ? null
-                            : (exercise ? exercise.target?.word : freeTraining ? taskHint : null)
+                            : (exercise || freeTraining ? taskHint : null)
                     }
                     theme={theme}
                     taskText={renderedTaskText}
                     targetRule={exercise ? exercise.rule : rules[0]}
                     exerciseFocus={exercise?.focus}
                     exerciseContext={exercise?.context}
-                    onHint={exercise ? () => {
-                        assistanceRef.current = "wordHint";
-                        recordTranslationHelp(exercise.id, "wordHint");
+                    onHint={exercise?.focus === "grammar" ? () => {
+                        assistanceRef.current = "grammarHint";
+                        recordTranslationHelp(exercise.id, "grammarHint");
                     } : undefined}
                     onShowExample={exercise && !loading && !locked && !isEvaluating && mode === "check" ? showTranslationExample : undefined}
                     onReplaceExercise={exercise && !loading && !locked && !isEvaluating && mode === "check" ? advanceTranslation : undefined}

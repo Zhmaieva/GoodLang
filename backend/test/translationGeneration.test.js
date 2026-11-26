@@ -93,7 +93,8 @@ test("vocabulary checking omits articles while keeping pronouns and the sentence
 });
 
 test("grammar generation has one rule and ignores a supplied vocabulary word", async () => {
-    replies.push({text: " Я загубив гаманець. ", en: [" I've lost my wallet. "], rules: ["PAST_SIMPLE"], hint: "Use lose"}, { verdict: "ok" });
+    replies.push({text: " Я загубив гаманець. ", en: [" I've lost my wallet. "], rules: ["PAST_SIMPLE"],
+        hint: "  У Present Perfect використовуємо have/has + past participle.  "}, { verdict: "ok" });
     const sample = await generateTranslationSample({
         targetRules: ["PRESENT_PERFECT", "PAST_SIMPLE"],
         vocabularyWord: "lose", level: "B1", targetLocale: "uk-UA",
@@ -101,12 +102,23 @@ test("grammar generation has one rule and ignores a supplied vocabulary word", a
     });
     assert.deepEqual(sample, {
         rules: ["PRESENT_PERFECT"], text: "Я загубив гаманець.",
-        en: ["I've lost my wallet."], hint: "",
+        en: ["I've lost my wallet."], hint: "У Present Perfect використовуємо have/has + past participle.",
     });
     assert.match(lastPrompt(-2), /TARGET_GRAMMAR: PRESENT_PERFECT/);
     assert.doesNotMatch(lastPrompt(-2), /TARGET_WORD:|TARGET_MEANING:/);
     assert.match(lastPrompt(-2), /PREVIOUS_SENTENCE: "Я загубив ключі\."/);
     assert.doesNotMatch(lastPrompt(-2), /PAST_SIMPLE|DIVERSITY_BRIEF|PROJECT_RULES|LANGUAGE_PROFILE/);
+});
+
+test("personalized grammar exercises preserve hints while vocabulary exercises suppress unsolicited hints", async () => {
+    replies.push({text: "Я зараз читаю.", en: ["I'm reading now."], hint: "Для дії, що триває зараз: am/is/are + verb-ing."}, {verdict: "ok"});
+    const grammar = await generateTranslationSample({targetRules: ["PRESENT_CONT_NOW"], targetLocale: "uk-UA",
+        practice: {focus: "grammar", recentSentences: []}});
+    assert.equal(grammar.hint, "Для дії, що триває зараз: am/is/are + verb-ing.");
+    replies.push({text: "Я купив хліб.", en: ["I bought bread."], hint: "The word is bread."}, {verdict: "ok"});
+    const vocabulary = await generateTranslationSample({targetLocale: "uk-UA",
+        practice: {focus: "word", target: {word: "bread", meaning: "food made from flour"}, recentSentences: []}});
+    assert.equal(vocabulary.hint, "");
 });
 
 test("generation tolerates an absent word and locale and rejects an unusable response", async () => {

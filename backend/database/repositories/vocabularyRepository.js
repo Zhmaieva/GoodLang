@@ -28,7 +28,7 @@ export function toVocabularyItem(doc) {
     const attempts = Math.max(0, Number(doc.attempts) || 0);
     const correctCount = Math.max(0, Number(doc.correctCount) || 0);
     const usageHistory = mergeVocabularyHistory(doc.usageHistory);
-    const mastery = getVocabularyMastery({usageHistory});
+    const mastery = getVocabularyMastery({...doc, usageHistory});
     const status = mastery.status;
 
     return {

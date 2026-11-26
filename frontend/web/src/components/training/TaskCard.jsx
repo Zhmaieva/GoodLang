@@ -173,7 +173,7 @@ export default function TaskCard({
     const buttonText = isLockedNow
         ? `Subscribe or wait ${formatTime(secondsLeft)}`
         : mainBtnText;
-    const cleanHint = String(hint ?? "").replace(/^hint:\s*/i, "").trim();
+    const cleanHint = exerciseFocus === "word" ? "" : String(hint ?? "").replace(/^hint:\s*/i, "").trim();
     const grammarLabel = taskType !== "gap" && exerciseFocus !== "word" && RULE_LABELS[targetRule]
         ? RULE_LABELS[targetRule].replace(/\s*\([^)]*\)/g, "").trim()
         : "";

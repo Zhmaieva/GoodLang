@@ -1,0 +1,83 @@
+import {mergeVocabularyHistory} from "./vocabularyMastery.mjs";
+
+export const vocabularyRecordKey = (record) => record.senseId || String(record.word ?? "").trim().toLowerCase();
+const normalized = (value) => String(value ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const number = (value) => Math.max(0, Number(value) || 0);
+const aliases = (record) => [...new Set([vocabularyRecordKey(record), ...(record.identityAliases || [])])].sort();
+const meanings = (record) => new Set([record.definition, record.meaning, ...Object.values(record.translations || {})]
+    .map(normalized).filter((value) => value && value !== normalized(record.word)));
+
+export function findVocabularyRecord(records, probe) {
+    const word = normalized(probe.word);
+    const candidates = records.filter((record) => normalized(record.word) === word);
+    if (probe.senseId) {
+        const exact = candidates.find((record) => aliases(record).includes(probe.senseId));
+        if (exact) return exact;
+    }
+    const values = meanings(probe);
+    const matching = candidates.filter((record) => [...meanings(record)].some((value) => values.has(value)));
+    return matching.length === 1 ? matching[0] : null;
+}
+
+function baselineCounts(record, history) {
+    if (Array.isArray(record.baselineCounts)) return record.baselineCounts;
+    return [{key: vocabularyRecordKey(record),
+        attempts: Math.max(0, number(record.attempts) - history.filter((entry) => typeof entry.correct === "boolean").length),
+        correctCount: Math.max(0, number(record.correctCount) - history.filter((entry) => entry.correct === true).length),
+        mistakeCount: Math.max(0, number(record.mistakeCount ?? record.previousMistakes) - history.filter((entry) => entry.correct === false).length),
+    }];
+}
+
+function mergeRecords(records) {
+    // Prefer a stable, explicit sense ID; the bare word remains an alias for its old statistics.
+    const ordered = [...records].sort((a, b) => Number(Boolean(b.senseId)) - Number(Boolean(a.senseId))
+        || vocabularyRecordKey(a).localeCompare(vocabularyRecordKey(b))
+        || (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0));
+    const base = ordered[0];
+    const history = mergeVocabularyHistory(...ordered.map((record) => record.usageHistory));
+    const baselines = new Map();
+    for (const record of ordered) {
+        for (const counts of baselineCounts(record, mergeVocabularyHistory(record.usageHistory))) {
+            const previous = baselines.get(counts.key) || {};
+            baselines.set(counts.key, {key: counts.key,
+                attempts: Math.max(number(previous.attempts), number(counts.attempts)),
+                correctCount: Math.max(number(previous.correctCount), number(counts.correctCount)),
+                mistakeCount: Math.max(number(previous.mistakeCount), number(counts.mistakeCount)),
+            });
+        }
+    }
+    const baseline = [...baselines.values()].sort((a, b) => a.key.localeCompare(b.key));
+    const count = (key, predicate) => baseline.reduce((sum, entry) => sum + entry[key], 0) + history.filter(predicate).length;
+    const latest = (key) => ordered.map((record) => record[key]).filter((value) => Number.isFinite(new Date(value).getTime()))
+        .sort((a, b) => new Date(b) - new Date(a))[0];
+    return {
+        ...Object.assign({}, ...ordered.slice().reverse()),
+        word: String(base.word).trim().toLowerCase(), senseId: base.senseId || null,
+        definition: base.definition || base.meaning || "",
+        translations: Object.assign({}, ...ordered.slice().reverse().map((record) => record.translations)),
+        identityAliases: [...new Set(ordered.flatMap(aliases))].sort(), baselineCounts: baseline,
+        usageHistory: history,
+        attempts: count("attempts", (entry) => typeof entry.correct === "boolean"),
+        correctCount: count("correctCount", (entry) => entry.correct === true),
+        mistakeCount: count("mistakeCount", (entry) => entry.correct === false),
+        lastPracticeAt: [latest("lastPracticeAt"), history.at(-1)?.occurredAt]
+            .filter(Boolean).sort((a, b) => new Date(b) - new Date(a))[0],
+        updatedAt: latest("updatedAt"),
+        _synced: ordered.some((record) => record._synced === false) ? false : base._synced,
+    };
+}
+
+export function mergeVocabularyRecords(records = []) {
+    const groups = [];
+    // Resolve explicit senses before assigning old records that have no sense identifier.
+    const ordered = records.filter((record) => record?.word).sort((a, b) => Number(Boolean(b.senseId)) - Number(Boolean(a.senseId)));
+    for (const record of ordered) {
+        const sameWord = groups.filter((group) => normalized(group.word) === normalized(record.word));
+        const recordAliases = new Set(aliases(record));
+        const exact = sameWord.find((group) => aliases(group).some((key) => recordAliases.has(key)));
+        const matching = exact || findVocabularyRecord(sameWord, record);
+        if (matching) groups[groups.indexOf(matching)] = mergeRecords([matching, record]);
+        else groups.push(mergeRecords([record]));
+    }
+    return groups;
+}

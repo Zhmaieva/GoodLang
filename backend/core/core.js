@@ -424,9 +424,12 @@ wording, choose another situation; return {"incompatible":true} if no natural ex
 Do not closely repeat PREVIOUS_SENTENCE or RECENT_SENTENCES. If needed, add one short situation as
 "context" in SOURCE_LANGUAGE to clarify meaning. Keep instructions, grammar labels, and untranslated
 English out of the source. The source need not rule out other valid English translations.
-Return JSON only: {"text":string,"en":string[],"context"?:string}.
+Return JSON only: {"text":string,"en":string[],"context"?:string${focus === "grammar" ? ',"hint":string' : ""}}.
 "text" is the source. "en" contains one natural translation meeting the single target; add a second only
 if equally natural and equivalent in meaning.
+${focus === "grammar"
+    ? '"hint" is a short grammar hint in SOURCE_LANGUAGE. Explain the relevant rule or construction for this sentence; a compact English formula is allowed. Do not give the full English translation or vocabulary clues. The hint is shown only when the learner requests it.'
+    : "Do not provide a hint for a vocabulary exercise."}
 `;
 
     const userPrompt = `
@@ -470,7 +473,8 @@ ${practice ? `RECENT_SENTENCES: ${JSON.stringify(practice.recentSentences)}` : "
     if (!(await checkTranslationSample({ locale: sourceLocale, text, context, en, focus, rule: primaryRule, target }))) {
         throw Object.assign(new Error("The exercise did not pass the translation quality check."), { code: "AI_PRACTICE_PAIR" });
     }
-    return { rules: primaryRule ? [primaryRule] : [], text, en, hint: "", ...(practice && { context }) };
+    const hint = focus === "grammar" && typeof parsed.hint === "string" ? parsed.hint.trim().slice(0, 600) : "";
+    return { rules: primaryRule ? [primaryRule] : [], text, en, hint, ...(practice && { context }) };
 }
 
 const PRACTICE_OUTCOMES = new Set(["correct", "incorrect", "untested", "uncertain"]);
