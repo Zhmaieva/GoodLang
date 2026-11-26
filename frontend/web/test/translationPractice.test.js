@@ -12,7 +12,9 @@ beforeEach(() => {
     globalThis.localStorage = {
         getItem: (key) => values.get(key) ?? null,
         setItem: (key, value) => values.set(key, value),
+        removeItem: (key) => values.delete(key),
     };
+    globalThis.window = {localStorage: globalThis.localStorage};
 });
 
 const target = { id: "book:reserve", word: "book", meaning: "reserve", level: "A2" };

@@ -5,6 +5,7 @@ import {getOpenAIClient} from "./openaiClient.js";
 import {recordTranslationRejection} from "./translationRejections.js";
 import {GrammarRule, LEVEL_RULES, RULE_LABELS} from "./rules.js";
 import {ALL_RULES_SAMPLES} from "./allRulesSamples.js";
+import {isVocabularyArticle} from "../../shared/vocabularyWords.mjs";
 
 const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 export const OPENAI_RUNTIME_MODEL = process.env.OPENAI_RUNTIME_MODEL || "gpt-5.4-mini";
@@ -400,6 +401,9 @@ export async function generateTranslationSample({
         ? { word: practice.target?.word || vocabularyWord, meaning: practice.target?.meaning } : null;
     if (focus === "grammar" && !primaryRule) throw new Error("targetRules required");
     if (focus === "word" && !target?.word) throw new Error("target word required");
+    if (focus === "word" && isVocabularyArticle(target.word)) {
+        throw Object.assign(new Error("Articles are practiced through grammar, not vocabulary."), {code: "AI_PRACTICE_PAIR"});
+    }
 
     const sourceLocale = !targetLocale || String(targetLocale).toLowerCase() === "null"
         ? "uk-UA"
@@ -483,6 +487,7 @@ export async function evaluateTranslationPractice({ exercise, userEnglish, sourc
             ? { target: { word: exercise.target.word, meaning: exercise.target.meaning } }
             : { rule: RULE_LABELS[exercise.rule] ?? exercise.rule }),
         examples: exercise.examples,
+        knownVocabulary: exercise.knownVocabulary || [],
         locale,
     };
     const resp = await getOpenAIClient().responses.create(buildJsonResponseRequest({
@@ -502,15 +507,21 @@ the only valid answers. Distinguish an actual failed attempt ("I have lose") fro
 Minor spelling slips do not count as wrong meaning or target usage. Use uncertain when the source or answer
 is ambiguous; do not blame the learner for the exercise. Changed time references, meaning, or broken grammar
 that prevents an acceptable translation are not correct meaning.
-When meaning is correct, an incorrect target requires a quoted malformed or misused fragment from the answer,
+An incorrect target requires a quoted malformed or misused fragment from the answer,
 with evidence {kind:"attempt_error",fragment:string}; otherwise use {kind:"alternative"|"none",fragment:string}.
 Give concise feedback in the requested locale about actual errors or an untested active target only.
 Give correctAnswer only when meaning is incorrect. An optional naturalAnswer may improve an already correct
 translation, but must not merely substitute the target. Optionally report up to two incidental vocabulary
 errors in otherWords: real English lemmas/phrases and intended senses, kind "spelling" or "word_fit".
 Do not infer an error from absence alone or repeat the active word target in otherWords.
+Also list correctly used real headwords actually present in the answer as usedWords:
+{word,meaning,translation,level,fragment}. Give a short English definition in meaning, a short translation
+in the requested locale, its CEFR level, and quote the actual answer fragment (including inflected forms).
+The fragment must be that word or its inflection, never a synonym.
+Include the active word when used correctly. Omit articles, absent words, guesses, and lexical mistakes.
+When a used word has the same meaning as a knownVocabulary entry, reuse its recordId. Do not match different senses.
 Return JSON with meaning, grammar, word, feedback, correctAnswer, naturalAnswer, grammarEvidence, wordEvidence and
-otherWords as [{word, meaning, kind}].`,
+otherWords as [{word, meaning, kind}], and usedWords.`,
             }],
         }, {
             role: "user",
@@ -525,7 +536,8 @@ otherWords as [{word, meaning, kind}].`,
         if (key !== activeKey) return "untested";
         if (meaning === "uncertain") return "uncertain";
         const value = outcome(parsed[key]);
-        if (meaning !== "correct" || value !== "incorrect") return value;
+        if (key === "word" && parsed.wordEvidence?.kind === "alternative") return "untested";
+        if (value !== "incorrect" || (meaning !== "correct" && key !== "word")) return value;
         const { kind, fragment } = parsed[`${key}Evidence`] ?? {};
         return kind === "attempt_error" && typeof fragment === "string"
             && fragment.trim() && userEnglish.toLowerCase().includes(fragment.trim().toLowerCase())
@@ -537,14 +549,33 @@ otherWords as [{word, meaning, kind}].`,
         && (activeKey === "grammar" ? grammar : word) === "untested";
     const otherWords = (Array.isArray(parsed.otherWords) ? parsed.otherWords : []).filter((item) =>
         typeof item?.word === "string" && item.word.length <= 60 && /^[a-z]+(?:[ '-][a-z]+)*$/i.test(item.word)
+        && !isVocabularyArticle(item.word)
         && item.word.toLowerCase() !== exercise.target?.word?.toLowerCase()
         && typeof item.meaning === "string" && item.meaning.trim() && item.meaning.length <= 160
         && ["spelling", "word_fit"].includes(item.kind)
     ).slice(0, 2).map(({ word, meaning, kind }) => ({ word: word.toLowerCase(), meaning: meaning.trim(), kind }));
+    const usedWords = [];
+    for (const item of Array.isArray(parsed.usedWords) ? parsed.usedWords : []) {
+        const word = String(item?.word ?? "").trim().toLowerCase();
+        const fragment = String(item?.fragment ?? "").trim();
+        const definition = String(item?.meaning ?? "").trim();
+        const translation = String(item?.translation ?? "").trim();
+        const index = userEnglish.toLowerCase().indexOf(fragment.toLowerCase());
+        if (!/^[a-z]+(?:[ '-][a-z]+)*$/.test(word) || word.length > 60 || isVocabularyArticle(word)
+            || !fragment || index < 0 || /[a-z]/i.test(userEnglish[index - 1] || "")
+            || /[a-z]/i.test(userEnglish[index + fragment.length] || "")
+            || !definition || definition.length > 160 || translation.length > 160
+            || otherWords.some((error) => error.word === word) || usedWords.some((entry) => entry.word === word)) continue;
+        const known = exercise.knownVocabulary?.find((entry) => entry.recordId === item.recordId && entry.word.toLowerCase() === word);
+        usedWords.push({word, meaning: definition, translation, ...(known && {recordId: known.recordId}),
+            level: ["A1", "A2", "B1", "B2", "C1", "C2"].includes(item.level) ? item.level : "A1"});
+        if (usedWords.length === 24) break;
+    }
     return {
         meaning,
         grammar,
         word,
+        usedWords: meaning === "uncertain" ? [] : usedWords,
         otherWords: meaning === "uncertain" ? [] : otherWords,
         feedback: inconsistentFeedback ? "" : neutralizeTutorTip(parsed.feedback, locale),
         correctAnswer: meaning === "incorrect" ? String(parsed.correctAnswer || exercise.examples[0] || "").trim() : "",
@@ -1036,7 +1067,7 @@ export async function translateVocabularyWords({
     const uniqueWords = [...new Set(
         (Array.isArray(words) ? words : [])
             .map((word) => String(word ?? "").trim().toLowerCase())
-            .filter(Boolean)
+            .filter((word) => word && !isVocabularyArticle(word))
     )];
 
     if (!uniqueWords.length) return {};
@@ -1082,10 +1113,42 @@ ${JSON.stringify(uniqueWords)}
     for (const item of Array.isArray(parsed.translations) ? parsed.translations : []) {
         const word = String(item?.word ?? "").trim().toLowerCase();
         const translation = String(item?.translation ?? "").trim();
-        if (word && translation) translations[word] = translation;
+        if (uniqueWords.includes(word) && translation) translations[word] = translation;
     }
 
     return translations;
+}
+
+export async function translateVocabularySenses({senses = [], locale = "uk-UA"} = {}) {
+    const items = (Array.isArray(senses) ? senses : []).filter((item) => typeof item?.senseId === "string"
+        && item.senseId.length <= 240 && typeof item.word === "string" && item.word.length <= 60 && /^[a-z]+(?:[ '-][a-z]+)*$/i.test(item.word)
+        && !isVocabularyArticle(item.word) && typeof item.meaning === "string" && item.meaning.length <= 160).slice(0, 24)
+        .map((item) => ({senseId: item.senseId, word: item.word, meaning: item.meaning,
+            existing: (Array.isArray(item.existing) ? item.existing : []).filter((entry) =>
+                typeof entry?.recordId === "string" && entry.recordId.length <= 240
+                && typeof entry.meaning === "string" && entry.meaning.length <= 160
+                && typeof entry.translation === "string" && entry.translation.length <= 160).slice(0, 12),
+        }));
+    if (!items.length) return {};
+    const response = await getOpenAIClient().responses.create(buildJsonResponseRequest({
+        model: OPENAI_QUICK_CHECK_MODEL,
+        input: [{role: "system", content: [{type: "input_text", text:
+            `Translate each English headword into ${getLanguageNameFromLocale(locale)} in its specified sense.
+Use one short dictionary equivalent, not an English definition. Preserve senseId exactly.
+If an existing entry has the same sense, reuse its translation and return its recordId; never merge different senses.
+Return JSON: {"translations":[{"senseId":string,"translation":string,"recordId"?:string}]}.`} ]},
+        {role: "user", content: [{type: "input_text", text: JSON.stringify(items)}]}],
+    }));
+    const result = {};
+    const parsed = parseJsonObject(response.output_text);
+    for (const item of Array.isArray(parsed.translations) ? parsed.translations : []) {
+        if (items.some((input) => input.senseId === item.senseId) && typeof item.translation === "string"
+            && item.translation.trim() && item.translation.length <= 160) {
+            const known = items.find((input) => input.senseId === item.senseId)?.existing?.find((entry) => entry.recordId === item.recordId);
+            result[item.senseId] = known ? {translation: item.translation.trim(), recordId: known.recordId} : item.translation.trim();
+        }
+    }
+    return result;
 }
 
 export async function translateVocabularyWordsForLocales({
@@ -1093,7 +1156,7 @@ export async function translateVocabularyWordsForLocales({
     locales = SUPPORTED_VOCABULARY_LOCALES,
 } = {}) {
     const uniqueWords = [...new Set((Array.isArray(words) ? words : [])
-        .map((word) => String(word ?? "").trim().toLowerCase()).filter(Boolean))];
+        .map((word) => String(word ?? "").trim().toLowerCase()).filter((word) => word && !isVocabularyArticle(word)))];
     const requestedLocales = [...new Set((Array.isArray(locales) ? locales : SUPPORTED_VOCABULARY_LOCALES)
         .filter((locale) => SUPPORTED_VOCABULARY_LOCALES.includes(locale)))];
     if (!uniqueWords.length || !requestedLocales.length) return {};
@@ -1132,7 +1195,7 @@ export async function translateVocabularyWordsForLocales({
 
 function extractVocabularyEvaluationWords(text = "") {
     const words = String(text).match(/[A-Za-z][A-Za-z'-]*/g) ?? [];
-    return [...new Set(words.map((word) => word.toLowerCase()))];
+    return [...new Set(words.map((word) => word.toLowerCase()).filter((word) => !isVocabularyArticle(word)))];
 }
 
 export async function evaluateVocabularyUsage({
@@ -1171,6 +1234,7 @@ export async function evaluateVocabularyUsage({
     const systemPrompt = `
 You evaluate English vocabulary usage in a learner's English translation.
 Return JSON only. Do not evaluate verb tense: a wrong verb tense is still correct here.
+Omit the English articles a, an, and the from vocabulary results.
 Return only established, real English vocabulary headwords or a high-confidence correction to an
 established, real English word. Never return an invented spelling, nonce word, keyboard mash,
 transliteration, or other nonsense token as a vocabulary word.
@@ -1228,7 +1292,7 @@ ${JSON.stringify(words)}
     const evaluated = [];
     for (const item of Array.isArray(parsed.words) ? parsed.words : []) {
         const word = String(item?.word ?? "").trim().toLowerCase();
-        if (!/^[a-z][a-z'-]*$/.test(word) || evaluated.some((entry) => entry.word === word)) continue;
+        if (!/^[a-z][a-z'-]*$/.test(word) || isVocabularyArticle(word) || evaluated.some((entry) => entry.word === word)) continue;
         const lexicalStatus = ["real", "clear_correction"].includes(item?.lexicalStatus)
             ? item.lexicalStatus
             : null;

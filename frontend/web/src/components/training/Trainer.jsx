@@ -40,6 +40,7 @@ import {
 } from "../../services/trainingTaskCache.js";
 import {
     getLocalVocabularyWords,
+    buildVocabularyContext,
     saveLocalVocabularyEvaluation,
     saveLocalVocabularyTranslations,
 } from "../../services/vocabularyService.js";
@@ -1050,7 +1051,9 @@ export default function Trainer({
                 task_type: currentTaskTypeParam,
                 use_same_task_type: getUseSameTaskType(),
                 userLocale: localizationService.getLocale(),
-                ...(exercise && { practice: exercise }),
+                ...(exercise && { practice: {...exercise, knownVocabulary: buildVocabularyContext(
+                    userAns, textToTranslate, exercise.target?.word, localizationService.getLocale(),
+                )} }),
             };
 
             evaluationAbortController = new AbortController();
@@ -1079,23 +1082,16 @@ export default function Trainer({
                 if (!data.allowed || !data.assessment) throw new Error("Missing translation assessment.");
                 const result = data.assessment;
                 const wordHint = assistanceRef.current === "wordHint";
-                const recorded = recordTranslationOutcome({ ...exercise, sentence: textToTranslate }, result, { wordHint });
+                const recorded = recordTranslationOutcome({ ...exercise, sentence: textToTranslate }, result, {
+                    wordHint, locale: localizationService.getLocale(),
+                });
                 if (recorded.grammar && ["correct", "incorrect"].includes(result.grammar)) {
                     const prevAttemptsLeft = getOverallAccuracy()?.attemptsLeft;
                     addAnswer([Number(result.grammar === "correct")], [exercise.rule], exercise.level);
                     if (prevAttemptsLeft === 1 && getOverallAccuracy()?.attemptsLeft === 0) trackMetaCustomEvent("CompleteEvaluation");
                     emit("weeklyProgressUpdate");
                 }
-                if (!wordHint && recorded.word && ["correct", "incorrect"].includes(result.word)) {
-                    saveLocalVocabularyEvaluation({
-                        words: [{
-                            word: exercise.target.word, senseId: exercise.target.id, meaning: exercise.target.meaning,
-                            isRealEnglishWord: true, correct: result.word === "correct", level: exercise.target.level,
-                        }],
-                        level: exercise.level, locale: localizationService.getLocale(),
-                    });
-                    emit("vocabularyUpdated");
-                }
+                if (recorded.word || recorded.vocabulary || result.otherWords?.length) emit("vocabularyUpdated");
                 if (freeTraining) emit("marathonProgressUpdateHardRefresh");
                 setAssessment(result);
                 setIsDetailedFeedbackLoading(false);
@@ -1299,9 +1295,10 @@ export default function Trainer({
             setIsDetailedFeedbackLoading(false);
             setNaturalAnswer("");
             console.error(e);
-            setLoadError(translationFailureMessage(e, e?.code?.startsWith("AI_")
-                ? mobileText("Перевірка тимчасово недоступна.", "Answer checking is temporarily unavailable.")
-                : mobileText("Не вдалося перевірити відповідь.", "Could not check the answer.")));
+            setLoadError(mobileText(
+                "Не вдалося перевірити відповідь. Спробуйте ще раз.",
+                "We couldn’t check your answer. Please try again.",
+            ));
             if (exercise) {
                 setMode("check");
                 return;
@@ -1381,7 +1378,10 @@ export default function Trainer({
         if (!exercise?.examples?.length) return;
         assistanceRef.current = "revealed";
         recordTranslationHelp(exercise.id, "revealed");
-        recordTranslationOutcome({ ...exercise, sentence: textToTranslate }, { grammar: "seen", word: "seen" }, { assisted: true });
+        recordTranslationOutcome({ ...exercise, sentence: textToTranslate }, { grammar: "seen", word: "seen" }, {
+            assisted: true, locale: localizationService.getLocale(),
+        });
+        if (exercise.focus === "word") emit("vocabularyUpdated");
         displayTranslationExample(exercise);
     }
 

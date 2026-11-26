@@ -37,6 +37,61 @@ function lastPrompt(offset = -1) {
     return requests.at(offset).input.map((item) => item.content[0].text).join("\n");
 }
 
+test("practice checking reports actual non-target vocabulary without accepting absent or article words", async () => {
+    const {evaluateTranslationPractice} = await import("../core/core.js");
+    replies.push({meaning: "correct", word: "correct", usedWords: [
+        {word: "buy", meaning: "get something by paying", translation: "купить", fragment: "buy", level: "A1"},
+        {word: "bread", meaning: "food made from flour", translation: "хлеб", fragment: "bread", level: "A1"},
+        {word: "bag", meaning: "a container", translation: "сумка", fragment: "bag", level: "A1"},
+        {word: "a", meaning: "article", translation: "один", fragment: "a", level: "A1"},
+    ]});
+    const result = await evaluateTranslationPractice({exercise: {focus: "word", target: {word: "buy", meaning: "get something by paying"}},
+        source: "Я хочу купить хлеб.", userEnglish: "I want to buy some bread."});
+    assert.deepEqual(result.usedWords.map((entry) => entry.word), ["buy", "bread"]);
+});
+
+test("sense translation uses the supplied meaning to distinguish book and preserves IDs", async () => {
+    const {translateVocabularySenses} = await import("../core/core.js");
+    replies.push({translations: [{senseId: "book:read", translation: "книга"}, {senseId: "book:reserve", translation: "забронировать"}]});
+    assert.deepEqual(await translateVocabularySenses({locale: "ru-RU", senses: [
+        {word: "book", senseId: "book:read", meaning: "a work you read"},
+        {word: "book", senseId: "book:reserve", meaning: "reserve a place"},
+    ]}), {"book:read": "книга", "book:reserve": "забронировать"});
+});
+
+test("articles never trigger vocabulary translation requests, including multi-locale requests", async () => {
+    const {translateVocabularyWords, translateVocabularyWordsForLocales, evaluateVocabularyUsage} = await import("../core/core.js");
+    const count = requests.length;
+    assert.deepEqual(await translateVocabularyWords({words: ["a", " AN ", "THE"]}), {});
+    assert.deepEqual(await translateVocabularyWordsForLocales({words: ["a", "an", "the"]}), {});
+    assert.deepEqual(await evaluateVocabularyUsage({userAnswer: "A, an, THE."}), {words: [], feedback: "", translations: {}});
+    await assert.rejects(generateTranslationSample({practice: {focus: "word", target: {word: "a"}}}), {code: "AI_PRACTICE_PAIR"});
+    assert.equal(requests.length, count);
+});
+
+test("dictionary translation filters articles from mixed requests and unsolicited model results", async () => {
+    const {translateVocabularyWords, translateVocabularyWordsForLocales} = await import("../core/core.js");
+    replies.push({translations: [{word: "a", translation: "один"}, {word: "bag", translation: "сумка"},
+        {word: "i", translation: "я"}, {word: "other", translation: "інший"}]});
+    assert.deepEqual(await translateVocabularyWords({words: ["a", "an", "the", "bag", "I"]}), {bag: "сумка", i: "я"});
+    assert.deepEqual(JSON.parse(requests.at(-1).input[1].content[0].text.split("WORDS:\n")[1]), ["bag", "i"]);
+    replies.push({translations: [{word: "the", translations: {"uk-UA": "той"}},
+        {word: "a lot of", translations: {"uk-UA": "багато"}}]});
+    assert.deepEqual(await translateVocabularyWordsForLocales({words: ["the", "a lot of"], locales: ["uk-UA"]}),
+        {"a lot of": {"uk-UA": "багато"}});
+});
+
+test("vocabulary checking omits articles while keeping pronouns and the sentence context", async () => {
+    const {evaluateVocabularyUsage} = await import("../core/core.js");
+    replies.push({words: ["a", "an", "the", "i", "bag"].map((word) => ({
+        word, correct: true, mistakeType: null, lexicalStatus: "real", level: "A1",
+    }))}, {translations: [{word: "i", translation: "я"}, {word: "bag", translation: "сумка"}]});
+    const result = await evaluateVocabularyUsage({userAnswer: "I have a bag."});
+    assert.deepEqual(result.words.map(({word}) => word), ["i", "bag"]);
+    assert.deepEqual(Object.keys(result.translations), ["i", "bag"]);
+    assert.match(lastPrompt(-2), /I have a bag\./);
+});
+
 test("grammar generation has one rule and ignores a supplied vocabulary word", async () => {
     replies.push({text: " Я загубив гаманець. ", en: [" I've lost my wallet. "], rules: ["PAST_SIMPLE"], hint: "Use lose"}, { verdict: "ok" });
     const sample = await generateTranslationSample({
@@ -181,6 +236,17 @@ test("word checking has no grammar requirement, even if the caller supplies a ru
     const input = JSON.parse(requests.at(-1).input[1].content[0].text);
     assert.equal(input.rule, undefined);
     assert.equal(input.target.word, "book");
+});
+
+test("grammar-only failures and valid synonyms cannot mark a target word incorrect or learned", async () => {
+    const {evaluateTranslationPractice} = await import("../core/core.js");
+    const exercise = {focus: "word", target: {word: "book", meaning: "reserve a place"}, examples: ["I've booked a table."]};
+    replies.push({meaning: "incorrect", word: "incorrect", correctAnswer: "I've booked a table."});
+    const grammarError = await evaluateTranslationPractice({exercise, source: "Я забронював столик.", userEnglish: "I have book a table."});
+    assert.equal(grammarError.word, "untested");
+    replies.push({meaning: "correct", word: "correct", wordEvidence: {kind: "alternative", fragment: "reserved"}});
+    const synonym = await evaluateTranslationPractice({exercise, source: "Я забронював столик.", userEnglish: "I've reserved a table."});
+    assert.equal(synonym.word, "untested");
 });
 
 test("practice route carries the generated targets through checking", async () => {

@@ -52,6 +52,10 @@ function parsePractice(value) {
         recentSentences: strings(value.recentSentences, 5),
         examples: strings(value.examples, 2),
         context: typeof value.context === "string" ? value.context.slice(0, 160) : "",
+        knownVocabulary: (Array.isArray(value.knownVocabulary) ? value.knownVocabulary : []).filter((item) =>
+            typeof item?.recordId === "string" && item.recordId.length <= 240 && typeof item.word === "string"
+            && item.word.length <= 60 && typeof item.meaning === "string" && item.meaning.length <= 160
+            && typeof item.translation === "string" && item.translation.length <= 160).slice(0, 24),
         reason: PRACTICE_REASONS.has(reason) ? reason : "review",
     };
 }

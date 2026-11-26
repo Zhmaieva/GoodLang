@@ -8,6 +8,7 @@ import {
     SUPPORTED_VOCABULARY_LOCALES,
     translateVocabularyWords,
     translateVocabularyWordsForLocales,
+    translateVocabularySenses,
 } from "../core/core.js";
 import {
     checkTranslationLimit,
@@ -99,6 +100,11 @@ export const vocabularyController = {
             try {
                 if (!(await ensureVocabularyQuota(req.user.id, res))) return;
 
+                if (Array.isArray(req.body?.senses)) {
+                    const senseTranslations = await translateVocabularySenses({senses: req.body.senses,
+                        locale: req.body.locale ?? "uk-UA"});
+                    return res.json({isSuccess: true, senseTranslations});
+                }
                 const words = Array.isArray(req.body?.words) ? req.body.words : [];
                 const translations = req.body?.allLocales
                     ? await translateVocabularyWordsForLocales({

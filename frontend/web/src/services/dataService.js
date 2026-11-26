@@ -1,7 +1,7 @@
 import { LEVEL_RULES, RULE_LABELS } from "../utils/rules";
 import {callDataSyncApi} from "./api.js";
 import {emit} from "./events.js";
-import {getLocalVocabularyRecords, markLocalVocabularySynced} from "./vocabularyService.js";
+import {getLocalVocabularyRecords, markLocalVocabularySynced, mergeVocabularyWords} from "./vocabularyService.js";
 
 const STORAGE_KEY = "answers_data";
 const STORAGE_KEY_SEED = "samples_seed";
@@ -119,7 +119,8 @@ export async function syncWithServer() {
 
         mergedAll = mergeAnswersById(mergedAll, server.answers, server.serverTime);
         saveAnswers(mergedAll);
-        if (localVocabulary.length) markLocalVocabularySynced();
+        if (localVocabulary.length) markLocalVocabularySynced(localVocabulary);
+        if (server.vocabulary) mergeVocabularyWords(server.vocabulary);
 
         // seed merge (same logic you had)
         if (server.seedState?.updatedAt) {
@@ -157,7 +158,8 @@ export async function syncWithServer() {
         // merge and persist after each chunk
         mergedAll = mergeAnswersById(mergedAll, server.answers, server.serverTime);
         saveAnswers(mergedAll);
-        if (localVocabulary.length) markLocalVocabularySynced();
+        if (localVocabulary.length) markLocalVocabularySynced(localVocabulary);
+        if (server.vocabulary) mergeVocabularyWords(server.vocabulary);
 
         // update lastServerSync as we go (authoritative)
         if (server.serverTime) {
@@ -257,7 +259,7 @@ export function getAnswers() {
     try {
         const data = localStorage.getItem(STORAGE_KEY);
         return JSON.parse(data) ?? [];
-    } catch (error) {
+    } catch {
         return []
     }
 }
@@ -785,7 +787,7 @@ export function inferUserLevel() {
     // Otherwise best overall (soft fallback)
     const bestOverall = [...levelStats].sort(
         (a, b) => (b.accuracy * b.score - a.accuracy * a.score) || (stepLevels.indexOf(b.level) - stepLevels.indexOf(a.level))
-    ).filter(x => x.accuracy >= minAccuracy && x.attempts > minTotalAttemptsPerLevel).find(_=>true);
+    ).filter(x => x.accuracy >= minAccuracy && x.attempts > minTotalAttemptsPerLevel).find(() => true);
 
     const res = {
         level: bestOverall?.level ?? 'A1',

@@ -1,3 +1,7 @@
+import {getVocabularyMastery, mergeVocabularyHistory} from "../../../../shared/vocabularyMastery.mjs";
+import {isVocabularyArticle} from "../../../../shared/vocabularyWords.mjs";
+import {findVocabularyRecord, mergeVocabularyRecords, vocabularyRecordKey} from "../../../../shared/vocabularyRecords.mjs";
+
 const STORAGE_KEY = "goodlang_vocabulary_local";
 const STORAGE_VERSION_KEY = "goodlang_vocabulary_local_version";
 const STORAGE_VERSION = "8";
@@ -81,6 +85,11 @@ function normalizeWord(value) {
         .replace(/^[^a-z]+|[^a-z]+$/gi, "");
 }
 
+function createVocabularyEventId() {
+    return globalThis.crypto?.randomUUID?.()
+        || `vocabulary-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+}
+
 function readMap() {
     if (!canUseStorage()) return {};
 
@@ -93,7 +102,15 @@ function readMap() {
 
         const raw = window.localStorage.getItem(STORAGE_KEY);
         const parsed = raw ? JSON.parse(raw) : {};
-        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+        const merged = Object.fromEntries(mergeVocabularyRecords(Object.values(parsed)).map((record) => [vocabularyRecordKey(record), record]));
+        if (JSON.stringify(merged) !== JSON.stringify(parsed)) {
+            for (const [key, record] of Object.entries(merged)) {
+                if (JSON.stringify(record) !== JSON.stringify(parsed[key])) record._synced = false;
+            }
+            writeMap(merged);
+        }
+        return merged;
     } catch {
         return {};
     }
@@ -123,33 +140,16 @@ function getLastMistakeLabel(value) {
     return "Ages ago";
 }
 
-function getStatus(record) {
-    if ((record.mistakeCount ?? 0) === 0) return null;
-
-    if ((record.correctStreak ?? 0) < 2) {
-        return "needsPractice";
-    }
-
-    if ((record.correctStreak ?? 0) >= 4) {
-        return "learned";
-    }
-
-    if ((record.mistakeCount ?? 0) > 0) return "recovered";
-    return null;
-}
-
 function toVocabularyItem(record, locale = record.displayLocale) {
     const word = normalizeWord(record.word);
     const displayLocale = locale || record.displayLocale || "uk-UA";
-    const status = getStatus(record);
+    const mastery = getVocabularyMastery(record);
+    const status = mastery.status;
     const attempts = Math.max(0, Number(record.attempts) || 0);
     const correctCount = Math.max(0, Number(record.correctCount) || 0);
-    const isAlwaysCorrect = attempts > 0
-        && (Number(record.mistakeCount) || 0) === 0
-        && correctCount === attempts;
-    const usageHistory = Array.isArray(record.usageHistory) ? record.usageHistory : [];
-    const lastPracticeAt = record.lastPracticeAt
-        || usageHistory[usageHistory.length - 1]?.occurredAt
+    const usageHistory = mergeVocabularyHistory(record.usageHistory);
+    const lastPracticeAt = usageHistory.at(-1)?.occurredAt
+        || record.lastPracticeAt
         || record.updatedAt
         || record.createdAt
         || null;
@@ -157,6 +157,9 @@ function toVocabularyItem(record, locale = record.displayLocale) {
     return {
         id: `local-${record.senseId ?? word}`,
         senseId: record.senseId || null,
+        definition: record.definition || record.meaning || "",
+        identityAliases: record.identityAliases,
+        baselineCounts: record.baselineCounts,
         word,
         meaning: record.translations?.[displayLocale]
             || record.translations?.[String(displayLocale).split("-")[0]]
@@ -164,28 +167,32 @@ function toVocabularyItem(record, locale = record.displayLocale) {
         translations: record.translations || {},
         level: record.level || "-",
         status,
-        displayStatus: status || (isAlwaysCorrect ? "learned" : null),
+        displayStatus: status,
+        mastery,
+        usageHistory,
         attempts,
         correctCount,
         previousMistakes: Number(record.mistakeCount) || 0,
         correctStreak: Number(record.correctStreak) || 0,
         lastPracticeAt,
-        lastMistake: getLastMistakeLabel(record.lastMistakeAt),
+        lastMistake: getLastMistakeLabel(usageHistory.findLast((entry) => entry.correct === false)?.occurredAt ?? record.lastMistakeAt),
         example: record.example || "",
         source: "local",
+        updatedAt: record.updatedAt,
     };
 }
 
 export function getLocalVocabularyWords(locale = null) {
     return Object.values(readMap())
+        .filter((record) => !isVocabularyArticle(record.word))
         .map((record) => toVocabularyItem(record, locale || record.displayLocale))
         .filter((item) => item.word && item.displayStatus);
 }
 
 export function buildLocalVocabularySummary(words = []) {
-    const safeWords = Array.isArray(words) ? words : [];
+    const safeWords = Array.isArray(words) ? words.filter((word) => !isVocabularyArticle(word.word)) : [];
     const count = (status) => safeWords.filter((word) => (word.displayStatus || word.status) === status).length;
-    const records = Object.values(readMap());
+    const records = Object.values(readMap()).filter((record) => !isVocabularyArticle(record.word));
     const cutoff = Date.now() - ONE_MONTH_MS;
     const bands = [
         { value: "Advanced", label: "B2+", levels: new Set(["B2", "C1", "C2"]) },
@@ -199,7 +206,8 @@ export function buildLocalVocabularySummary(words = []) {
         for (const record of records) {
             const recordLevel = String(record?.level ?? "").toUpperCase();
             if (!band.levels.has(recordLevel)) continue;
-            const history = Array.isArray(record.usageHistory) ? record.usageHistory : [];
+            const history = (Array.isArray(record.usageHistory) ? record.usageHistory : [])
+                .filter((attempt) => typeof attempt.correct === "boolean");
             if (history.length) {
                 const trackedCorrect = history.filter((attempt) => attempt?.correct === true).length;
                 const untrackedAttempts = Math.max(0, (Number(record?.attempts) || 0) - history.length);
@@ -257,25 +265,49 @@ export function buildLocalVocabularySummary(words = []) {
     };
 }
 
-export function saveLocalVocabularyEvaluation({ words = [], translations = {}, level = null, locale = "uk" } = {}) {
+export function saveLocalVocabularyEvaluation({ words = [], translations = {}, level = null, locale = "uk",
+    exerciseId = null, sentence = "", assisted = false, targeted = false, now = Date.now(),
+} = {}) {
     const current = readMap();
-    const now = new Date().toISOString();
+    const timestamp = new Date(now).toISOString();
     for (const evaluation of Array.isArray(words) ? words : []) {
         if (evaluation?.isRealEnglishWord !== true) continue;
         const word = normalizeWord(evaluation?.word);
-        if (!word) continue;
-        const senseId = typeof evaluation.senseId === "string" ? evaluation.senseId : null;
-        const key = senseId ?? word;
-        const existing = current[key] ?? {
+        if (!word || isVocabularyArticle(word)) continue;
+        const requestedSense = typeof evaluation.senseId === "string" ? evaluation.senseId : null;
+        const translation = evaluation.translation || (typeof translations[word] === "string"
+            ? translations[word] : translations[word]?.[locale]);
+        const definition = evaluation.definition || evaluation.meaning || "";
+        const matched = (evaluation.recordId && findVocabularyRecord(Object.values(current), {word, senseId: evaluation.recordId}))
+            || findVocabularyRecord(Object.values(current), {
+            word, senseId: requestedSense, definition,
+            translations: translation ? {[locale]: translation} : {},
+        }) || (!requestedSense && !definition && !translation ? current[word] : null);
+        const senseId = matched?.senseId || requestedSense
+            || (!matched && Object.values(current).some((item) => item.word === word) && definition ? `${word}:${definition}` : null);
+        const key = senseId || (matched ? vocabularyRecordKey(matched) : word);
+        const existing = matched ?? current[key] ?? {
             word, attempts: 0, correctCount: 0, mistakeCount: 0, correctStreak: 0,
-            translations: {}, createdAt: now,
+            translations: {}, createdAt: timestamp,
             ...(senseId && { senseId, meaning: evaluation.meaning }),
         };
-        const correct = evaluation?.correct === true;
-        existing.attempts += 1;
-        existing.correctCount += correct ? 1 : 0;
-        existing.mistakeCount += correct ? 0 : 1;
-        existing.correctStreak = correct ? existing.correctStreak + 1 : 0;
+        const outcome = evaluation.outcome || (evaluation.correct === true ? "correct" : "incorrect");
+        const previousHistory = mergeVocabularyHistory(existing.usageHistory);
+        if (exerciseId && previousHistory.some((entry) => entry.id === exerciseId && entry.outcome !== "uncertain")) continue;
+        const previousKey = vocabularyRecordKey(existing);
+        existing.senseId = senseId;
+        existing.definition = definition || existing.definition || existing.meaning || "";
+        existing.meaning = existing.meaning || evaluation.meaning || "";
+        existing.identityAliases = [...new Set([...(existing.identityAliases || []), previousKey, key,
+            ...(requestedSense ? [requestedSense] : [])])].sort();
+        const evidence = !assisted && ["correct", "incorrect"].includes(outcome);
+        const correct = outcome === "correct";
+        if (evidence) {
+            existing.attempts = (Number(existing.attempts) || 0) + 1;
+            existing.correctCount = (Number(existing.correctCount) || 0) + Number(correct);
+            existing.mistakeCount = (Number(existing.mistakeCount) || 0) + Number(!correct);
+            existing.correctStreak = correct ? (Number(existing.correctStreak) || 0) + 1 : 0;
+        }
         const evaluatedLevel = String(evaluation?.level ?? "").toUpperCase();
         const fallbackLevel = String(level ?? "").toUpperCase();
         if (existing.levelSource !== "evaluation") {
@@ -284,25 +316,75 @@ export function saveLocalVocabularyEvaluation({ words = [], translations = {}, l
                 : CEFR_LEVELS.has(fallbackLevel) ? fallbackLevel : "-";
             existing.levelSource = "evaluation";
         }
-        existing.usageHistory = Array.isArray(existing.usageHistory) ? existing.usageHistory : [];
-        existing.usageHistory.push({ correct, occurredAt: now });
-        existing.lastPracticeAt = now;
-        existing.updatedAt = now;
+        existing.usageHistory = mergeVocabularyHistory(previousHistory, [{
+            id: exerciseId || createVocabularyEventId(), outcome, assisted, targeted, sentence, occurredAt: timestamp,
+        }]);
+        existing.lastPracticeAt = timestamp;
+        existing.updatedAt = timestamp;
         existing._synced = false;
         existing.displayLocale = String(locale || "uk-UA");
-        existing.translations = { ...existing.translations, ...(translations[word] ? { [existing.displayLocale]: translations[word] } : {}) };
-        if (!correct) existing.lastMistakeAt = now;
+        existing.translations = { ...existing.translations, ...(translation ? { [existing.displayLocale]: translation } : {}) };
+        if (evidence && !correct) existing.lastMistakeAt = timestamp;
         current[key] = existing;
+        if (matched && previousKey !== key) delete current[previousKey];
     }
     writeMap(current);
     return getLocalVocabularyWords();
+}
+
+export function recordVocabularyPracticeOutcome(task, outcome, {
+    assisted = false, now = Date.now(), targeted = true, locale = "uk-UA", translation = "", recordId,
+} = {}) {
+    const previous = findVocabularyRecord(Object.values(readMap()), {word: task.target.word, senseId: task.target.id});
+    if (previous?.usageHistory?.some((entry) => entry.id === task.id && entry.outcome !== "uncertain")) return null;
+    saveLocalVocabularyEvaluation({
+        words: [{word: task.target.word, senseId: task.target.id, meaning: task.target.meaning,
+            level: task.target.level, isRealEnglishWord: true, outcome, translation, recordId}],
+        level: task.level, exerciseId: task.id, sentence: task.sentence, assisted, targeted, locale, now,
+    });
+    return getLocalVocabularyWords().find((word) => word.senseId === task.target.id || word.identityAliases?.includes(task.target.id));
+}
+
+export function recordObservedVocabulary(task, words, {locale = "uk-UA", now = Date.now(), assisted = false} = {}) {
+    saveLocalVocabularyEvaluation({
+        words: words.map((item) => ({...item, isRealEnglishWord: true, correct: true})),
+        exerciseId: task.id, sentence: task.sentence, level: task.level, locale, now, assisted, targeted: true,
+    });
+}
+
+export function buildVocabularyContext(answer, source, targetWord, locale) {
+    const tokens = new Set(String(answer).toLowerCase().match(/[a-z]+(?:['-][a-z]+)*/g) || []);
+    return getLocalVocabularyWords(locale).filter((item) => {
+        const word = item.word.toLowerCase();
+        return word === targetWord || [word, `${word}s`, `${word}es`, `${word}ed`, `${word}ing`, `${word.replace(/e$/, "")}ing`]
+            .some((form) => tokens.has(form)) || (typeof item.meaning === "string" && item.meaning
+                && String(source).toLowerCase().includes(item.meaning.toLowerCase()));
+    }).slice(0, 24).map((item) => ({recordId: item.senseId || item.word, word: item.word,
+        meaning: item.definition || item.meaning, translation: item.meaning}));
+}
+
+export function saveVocabularySenseTranslations(translations, locale) {
+    const current = readMap();
+    for (const [senseId, value] of Object.entries(translations || {})) {
+        const translation = typeof value === "string" ? value : value?.translation;
+        const record = Object.values(current).find((item) => item.senseId === senseId || item.identityAliases?.includes(senseId));
+        if (!record || typeof translation !== "string" || !translation.trim()) continue;
+        record.translations = {...record.translations, [locale]: translation.trim()};
+        if (value?.recordId && Object.values(current).some((item) => item.word === record.word
+            && (vocabularyRecordKey(item) === value.recordId || item.identityAliases?.includes(value.recordId)))) {
+            record.identityAliases = [...new Set([...(record.identityAliases || []), value.recordId])].sort();
+        }
+        record._synced = false;
+    }
+    writeMap(current);
+    return getLocalVocabularyWords(locale);
 }
 
 export function saveLocalVocabularyTranslations(translations = {}, locale = null) {
     const current = readMap();
     for (const [rawWord, values] of Object.entries(translations || {})) {
         const word = normalizeWord(rawWord);
-        if (!word || !current[word]) continue;
+        if (!word || isVocabularyArticle(word) || !current[word]) continue;
         current[word].translations = {
             ...(current[word].translations || {}),
             ...(values && typeof values === "object" ? values : {}),
@@ -342,6 +424,12 @@ export function saveLocalVocabularyCandidates(candidates = []) {
         existing.attempts = (Number(existing.attempts) || 0) + 1;
         existing.lastPracticeAt = candidate?.occurredAt || now;
         existing.updatedAt = now;
+        existing._synced = false;
+        existing.usageHistory = mergeVocabularyHistory(existing.usageHistory, [{
+            id: candidate.id || createVocabularyEventId(), occurredAt: existing.lastPracticeAt,
+            outcome: isCorrect ? "correct" : "incorrect", sentence: candidate.example || "",
+            targeted: false, assisted: candidate.assisted === true,
+        }]);
 
         if (isCorrect) {
             existing.correctCount = (Number(existing.correctCount) || 0) + 1;
@@ -360,42 +448,22 @@ export function saveLocalVocabularyCandidates(candidates = []) {
 }
 
 export function mergeVocabularyWords(remoteWords = [], locale = "uk-UA") {
-    const merged = new Map();
-
-    for (const word of Array.isArray(remoteWords) ? remoteWords : []) {
-        const key = word?.senseId || normalizeWord(word?.word || word?.id);
-        if (key && (word?.displayStatus || word?.status)) {
-        merged.set(key, {
-            ...word,
-            meaning: word?.translations?.[locale]
-                || word?.translations?.[String(locale).split("-")[0]]
-                || word?.meaning || word?.translations?.uk || "",
-            });
-        }
-    }
-
-    for (const word of getLocalVocabularyWords(locale)) {
-        const key = word.senseId || normalizeWord(word.word);
-        if (!key) continue;
-
-        const existing = merged.get(key) || {};
-        merged.set(key, {
-            ...existing,
-            ...word,
-            meaning: word.meaning || existing.meaning || word.translations?.[word.displayLocale] || word.translations?.uk || "",
-            level: word.level && word.level !== "-" ? word.level : existing.level || word.level,
-        });
-    }
-
-    return [...merged.values()];
+    const remote = (Array.isArray(remoteWords) ? remoteWords : []).filter((word) => word?.word && !isVocabularyArticle(word.word));
+    const records = mergeVocabularyRecords([...Object.values(readMap()), ...remote]);
+    const current = Object.fromEntries(records.map((record) => [vocabularyRecordKey(record), {...record, displayLocale: locale}]));
+    writeMap(current);
+    return getLocalVocabularyWords(locale);
 }
 
 export function getLocalVocabularyRecords() {
-    return Object.values(readMap()).filter((record) => record?.word);
+    return Object.values(readMap()).filter((record) => record?.word && !isVocabularyArticle(record.word));
 }
 
-export function markLocalVocabularySynced() {
+export function markLocalVocabularySynced(sentRecords = getLocalVocabularyRecords()) {
     const current = readMap();
-    for (const record of Object.values(current)) record._synced = true;
+    for (const record of sentRecords) {
+        const key = record.senseId || normalizeWord(record.word);
+        if (JSON.stringify(current[key]) === JSON.stringify(record)) current[key]._synced = true;
+    }
     writeMap(current);
 }

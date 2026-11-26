@@ -1,3 +1,6 @@
+import {getLocalVocabularyWords, recordObservedVocabulary, recordVocabularyPracticeOutcome} from "./vocabularyService.js";
+import {isVocabularyArticle} from "../../../../shared/vocabularyWords.mjs";
+
 const STORAGE_KEY = "goodlang_translation_practice_v1";
 const DAY = 86400000;
 const INTERVALS = [1, 3, 7, 14, 30];
@@ -81,6 +84,7 @@ export function recordTranslationShown({ id, focus = "grammar", rule, target, se
 
 export function canUseTranslationExercise(exercise, state = readTranslationPractice()) {
     if (!["grammar", "word"].includes(exercise?.focus)) return false;
+    if (exercise.focus === "word" && isVocabularyArticle(exercise.target?.word)) return false;
     const shown = state.recent.find(({ id }) => id === exercise.id);
     return shown ? state.recent.at(-1)?.id === exercise.id
         : exercise.focus === (state.nextFocus || "grammar");
@@ -117,12 +121,31 @@ function updateSkill(previous, attempt) {
     return { stage, dueAt, lastIndependent, history };
 }
 
-export function recordTranslationOutcome(task, result, { assisted = false, wordHint = false, now = Date.now() } = {}) {
+export function recordTranslationOutcome(task, result, {
+    assisted = false, wordHint = false, now = Date.now(), locale = "uk-UA",
+} = {}) {
     const state = readTranslationPractice();
     const updated = {};
-    const entries = task.focus === "word"
-        ? [["word", state.vocabulary, task.target.id, result.word]]
-        : [["grammar", state.grammar, task.rule, result.grammar]];
+    if (task.focus === "word" && result.word) {
+        const observed = result.usedWords?.find((item) => item.word === task.target.word);
+        const item = recordVocabularyPracticeOutcome(task, result.word, {assisted: assisted || wordHint, now, locale,
+            translation: observed?.translation, recordId: observed?.recordId});
+        if (item) {
+            state.vocabulary[task.target.id] = {
+                ...item.mastery, stage: item.mastery.successfulUses, target: task.target,
+                history: item.usageHistory.slice(-16).map((entry) => ({
+                    ...entry, at: Date.parse(entry.occurredAt),
+                })),
+            };
+            updated.word = true;
+        }
+    }
+    const observedWords = (result.usedWords || []).filter((item) => task.focus !== "word" || item.word !== task.target.word);
+    if (observedWords.length) {
+        recordObservedVocabulary(task, observedWords, {assisted, now, locale});
+        updated.vocabulary = true;
+    }
+    const entries = task.focus === "word" ? [] : [["grammar", state.grammar, task.rule, result.grammar]];
     for (const [kind, records, key, outcome] of entries) {
         if (!outcome || records[key]?.history.some(({ id, outcome: saved }) => id === task.id && saved !== "uncertain")) continue;
         records[key] = updateSkill(records[key], {
@@ -134,20 +157,18 @@ export function recordTranslationOutcome(task, result, { assisted = false, wordH
         });
         updated[kind] = true;
     }
-    if (task.target && state.vocabulary[task.target.id]) state.vocabulary[task.target.id].target = task.target;
     if (!assisted) {
         for (const item of result.otherWords ?? []) {
             const matching = WORDS.find(({ word, meaning }) => word === item.word && meaning === item.meaning);
             const target = matching ?? { id: wordId(item.word, item.meaning), word: item.word, meaning: item.meaning, level: task.level };
             const previous = state.vocabulary[target.id];
             if (previous?.history.some(({ id }) => id === task.id)) continue;
-            const repeated = item.kind === "word_fit" && previous?.history.some((entry) =>
-                entry.kind === "word_fit" && entry.sentence !== task.sentence && now - entry.at <= 30 * DAY);
-            const observation = {
-                id: task.id, at: now, sentence: task.sentence, outcome: repeated ? "incorrect" : "untested",
-                assisted: false, kind: item.kind,
+            const observation = recordVocabularyPracticeOutcome({...task, target},
+                item.kind === "word_fit" ? "incorrect" : "untested", {now, targeted: false, locale});
+            if (observation) state.vocabulary[target.id] = {
+                ...observation.mastery, stage: observation.mastery.successfulUses, target,
+                history: observation.usageHistory.slice(-16).map((entry) => ({...entry, at: Date.parse(entry.occurredAt)})),
             };
-            state.vocabulary[target.id] = { ...updateSkill(previous, observation), target };
         }
     }
     savePractice(state);
@@ -156,7 +177,7 @@ export function recordTranslationOutcome(task, result, { assisted = false, wordH
 
 export function chooseTranslationTargets({
     state = readTranslationPractice(), rulePool, fixedRule, grammarStats = [],
-    knownWords = [], level = "A1", previous = "", excluded = [], now = Date.now(), random = Math.random,
+    knownWords = getLocalVocabularyWords(), level = "A1", previous = "", excluded = [], now = Date.now(), random = Math.random,
 }) {
     const focus = state.nextFocus === "word" ? "word" : "grammar";
     const recent = state.recent.slice(-6);
@@ -207,29 +228,37 @@ export function chooseTranslationTargets({
         return selected ? { focus, rule: selected.rule, target: null, reason: selected.category, recentSentences } : null;
     }
     const baseLevel = Math.max(0, LEVELS.indexOf(level));
-    const solidVocabulary = Object.values(state.vocabulary).filter(({ target, stage, lastIndependent }) =>
-        target && stage >= 2 && lastIndependent?.outcome === "correct");
+    const solidVocabulary = knownWords.filter(({mastery}) => mastery?.status === "learned");
     const supportedLevel = LEVELS.findLastIndex((candidate) =>
-        solidVocabulary.filter(({ target }) => target.level === candidate).length >= 3);
+        solidVocabulary.filter((word) => word.level === candidate).length >= 3);
     const lexicalLevel = struggling || afterBreak ? Math.max(0, baseLevel - 1)
         : Math.max(baseLevel, Math.min(baseLevel + 1, supportedLevel + 1));
     const learnedTargets = Object.values(state.vocabulary)
         .filter((skill) => skill.target && skill.lastIndependent)
         .map((skill) => skill.target);
-    const allowed = [...new Map([...WORDS, ...learnedTargets].map((word) => [word.id, word])).values()]
-        .filter((word) => LEVELS.indexOf(word.level) <= lexicalLevel);
-    const profile = new Map(knownWords.map((word) => [word.senseId || word.word, word]));
+    const savedTargets = knownWords.filter((word) => word.meaning?.trim()).map((word) => ({
+        id: word.senseId || wordId(word.word, word.definition || word.meaning), word: word.word,
+        meaning: word.definition || word.meaning, level: word.level,
+    }));
+    const allowed = [...new Map([...WORDS, ...learnedTargets, ...savedTargets].map((word) => [word.id, word])).values()]
+        .filter((word) => !isVocabularyArticle(word.word) && LEVELS.indexOf(word.level) <= lexicalLevel);
+    const profile = new Map(knownWords.flatMap((word) => [word.senseId || word.word, ...(word.identityAliases || [])]
+        .map((key) => [key, word])));
+    const vocabularySkills = {};
     const lexical = allowed.map((target) => {
         const unambiguous = WORDS.filter(({ word }) => word === target.word).length === 1;
         const priorWord = profile.get(target.id) || (unambiguous && profile.get(target.word));
-        const skill = state.vocabulary[target.id];
-        const category = skill ? status(skill)
-            : priorWord?.status === "needsPractice" ? "review"
-                : priorWord?.status === "recovered" || priorWord?.displayStatus === "learned" ? "consolidate" : "new";
-        const weak = skill ? skill.lastIndependent?.outcome === "incorrect" : priorWord?.status === "needsPractice";
+        const skill = priorWord?.mastery;
+        if (skill) vocabularySkills[target.id] = skill;
+        const category = skill?.dueAt > now ? "consolidate"
+            : skill?.dueAt !== null && skill?.dueAt !== undefined ? "review" : "new";
+        const weak = skill?.lastIndependent?.outcome === "incorrect";
         return { key: target.id, target, category, weak };
     }).filter(({ target }) => !excluded.some((item) => item.focus === "word" && item.target.id === target.id));
-    const fresh = lexical.filter(({ target }) => !recentWords.has(target.id));
-    const selected = select(fresh.length ? fresh : lexical, state.vocabulary);
+    const ready = lexical.filter(({target}) => !(vocabularySkills[target.id]?.dueAt > now));
+    // Extra practice is possible if every available word is waiting. It never advances mastery early.
+    const available = ready.length ? ready : lexical;
+    const fresh = available.filter(({ target }) => !recentWords.has(target.id));
+    const selected = select(fresh.length ? fresh : available, vocabularySkills);
     return selected ? { focus, rule: null, target: selected.target, reason: selected.category, recentSentences } : null;
 }

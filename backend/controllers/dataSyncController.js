@@ -5,7 +5,7 @@ import {
     saveSeedState, upsertAnswers
 } from "../database/repositories/scoresRepository.js";
 import {getAccountInfo} from "../database/repositories/accountsRepository.js";
-import {upsertLocalVocabularyRecords} from "../database/repositories/vocabularyRepository.js";
+import {getVocabularyForUser, upsertLocalVocabularyRecords} from "../database/repositories/vocabularyRepository.js";
 
 const name = 'data-sync';
 
@@ -52,6 +52,7 @@ export const dataSyncController = {
                 res.json({
                     answers: serverAnswers,
                     seedState: serverSeed,
+                    vocabulary: await getVocabularyForUser(userId),
                     serverTime: updatedOn.toISOString(),
                 });
             } catch (err) {

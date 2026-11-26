@@ -1,5 +1,8 @@
 import { connectDB } from "../mongo.js";
 import { normalizeVocabularyCandidate } from "../../core/vocabulary.js";
+import {getVocabularyMastery, mergeVocabularyHistory} from "../../../shared/vocabularyMastery.mjs";
+import {isVocabularyArticle} from "../../../shared/vocabularyWords.mjs";
+import {mergeVocabularyRecords} from "../../../shared/vocabularyRecords.mjs";
 
 const COLLECTION = "good_lang_vocabulary";
 const CAPTURE_VERSION = 5;
@@ -19,33 +22,39 @@ function getLastMistakeLabel(lastMistakeAt) {
     return "Ages ago";
 }
 
-function toVocabularyItem(doc) {
+export function toVocabularyItem(doc) {
     const mistakeCount = Math.max(0, Number(doc.mistakeCount) || 0);
     const correctStreak = Math.max(0, Number(doc.correctStreak) || 0);
     const attempts = Math.max(0, Number(doc.attempts) || 0);
     const correctCount = Math.max(0, Number(doc.correctCount) || 0);
-    const status = mistakeCount === 0
-        ? null
-        : correctStreak >= 4 ? "learned" : correctStreak >= 2 ? "recovered" : "needsPractice";
-    const isAlwaysCorrect = attempts > 0 && mistakeCount === 0 && correctCount === attempts;
+    const usageHistory = mergeVocabularyHistory(doc.usageHistory);
+    const mastery = getVocabularyMastery({usageHistory});
+    const status = mastery.status;
 
     return {
         id: doc.senseId ?? doc.word,
         senseId: doc.senseId ?? null,
+        definition: doc.definition || doc.meaning || "",
+        identityAliases: doc.identityAliases,
+        baselineCounts: doc.baselineCounts,
         word: doc.word,
         meaning: doc.translations?.uk ?? doc.meaning ?? "",
         translations: doc.translations ?? {},
         level: doc.level ?? "",
         status,
-        displayStatus: status || (isAlwaysCorrect ? "learned" : null),
-        attempts,
-        correctCount,
+        displayStatus: status,
+        mastery,
+        usageHistory,
+        attempts: Math.max(attempts, usageHistory.filter((entry) => typeof entry.correct === "boolean").length),
+        correctCount: Math.max(correctCount, usageHistory.filter((entry) => entry.correct === true).length),
         previousMistakes: mistakeCount,
         correctStreak,
-        lastPracticeAt: doc.lastPracticeAt ?? doc.updatedAt ?? null,
-        lastMistake: getLastMistakeLabel(doc.lastMistakeAt),
+        lastPracticeAt: usageHistory.at(-1)?.occurredAt ?? doc.lastPracticeAt ?? doc.updatedAt ?? null,
+        lastMistake: getLastMistakeLabel(usageHistory.findLast((entry) => entry.correct === false)?.occurredAt ?? doc.lastMistakeAt),
+        lastMistakeAt: usageHistory.findLast((entry) => entry.correct === false)?.occurredAt ?? doc.lastMistakeAt ?? null,
         example: doc.example ?? "",
         captureVersion: doc.captureVersion ?? 0,
+        updatedAt: doc.updatedAt,
     };
 }
 
@@ -91,6 +100,9 @@ export async function upsertVocabularyCandidates(userId, candidates = [], update
                     createdAt: updatedOn,
                     correctStreak: 0,
                 },
+                $addToSet: {usageHistory: {outcome: isCorrect ? "correct" : "incorrect",
+                    occurredAt: new Date(candidate.occurredAt).toISOString(), sentence: candidate.example,
+                    targeted: false, assisted: false}},
             });
     }
 
@@ -116,17 +128,17 @@ export async function getVocabularyForUser(userId) {
         .sort({ updatedAt: -1, word: 1 })
         .toArray();
 
-    return docs.map(toVocabularyItem);
+    return mergeVocabularyRecords(docs.filter((doc) => !isVocabularyArticle(doc.word))).map(toVocabularyItem);
 }
 
 export async function upsertLocalVocabularyRecords(userId, records = [], updatedOn = new Date()) {
-    const valid = Array.isArray(records) ? records.filter((record) => record?.word) : [];
+    const valid = mergeVocabularyRecords(Array.isArray(records) ? records.filter((record) => record?.word && !isVocabularyArticle(record.word)) : []);
     if (!valid.length) return;
     const db = await connectDB();
     const bulk = db.collection(COLLECTION).initializeUnorderedBulkOp();
     for (const record of valid) {
         const word = String(record.word).trim().toLowerCase();
-        const usageHistory = Array.isArray(record.usageHistory) ? record.usageHistory : [];
+        const usageHistory = mergeVocabularyHistory(record.usageHistory);
         const lastPracticeAt = record.lastPracticeAt
             ?? usageHistory[usageHistory.length - 1]?.occurredAt
             ?? record.updatedAt
@@ -138,17 +150,21 @@ export async function upsertLocalVocabularyRecords(userId, records = [], updated
         const senseId = typeof record.senseId === "string" ? record.senseId : null;
         bulk.find({ userId, word, senseId }).upsert().updateOne({
             $set: {
-                userId, word, senseId, ...(record.meaning && { meaning: record.meaning }),
+                userId, word, senseId, ...(record.meaning && { meaning: record.meaning }), definition: record.definition || record.meaning || "",
                 level: record.level ?? null, levelSource: record.levelSource ?? null,
                 translations: record.translations ?? {}, example: record.example ?? "",
+                correctStreak: Math.max(0, Number(record.correctStreak) || 0),
+                lastMistakeAt: record.lastMistakeAt ? new Date(record.lastMistakeAt) : null,
+                updatedAt: updatedOn, captureVersion: CAPTURE_VERSION,
+            },
+            // Merge events rather than replacing another device's learning history.
+            $addToSet: {usageHistory: {$each: usageHistory},
+                identityAliases: {$each: record.identityAliases}, baselineCounts: {$each: record.baselineCounts}},
+            $max: {
                 attempts: Math.max(0, Number(record.attempts) || 0),
                 correctCount: Math.max(0, Number(record.correctCount) || 0),
                 mistakeCount: Math.max(0, Number(record.mistakeCount) || 0),
-                correctStreak: Math.max(0, Number(record.correctStreak) || 0),
-                usageHistory,
                 lastPracticeAt: safeLastPracticeAt,
-                lastMistakeAt: record.lastMistakeAt ? new Date(record.lastMistakeAt) : null,
-                updatedAt: updatedOn, captureVersion: CAPTURE_VERSION,
             },
             $setOnInsert: { createdAt: updatedOn },
         });
@@ -157,6 +173,7 @@ export async function upsertLocalVocabularyRecords(userId, records = [], updated
 }
 
 export function buildVocabularySummary(words = []) {
+    words = words.filter((word) => !isVocabularyArticle(word.word));
     const displayStatus = (word) => word.displayStatus || word.status;
     const learnedWords = words.filter((word) => displayStatus(word) === "learned").length;
     const needsPractice = words.filter((word) => displayStatus(word) === "needsPractice").length;

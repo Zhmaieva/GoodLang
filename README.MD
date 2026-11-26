@@ -29,6 +29,18 @@ Local `.env` files and their variants are ignored by Git; commit only the empty
 
 Translation practice alternates between a grammar target and a vocabulary target.
 Only displaying a new exercise advances the sequence; retries and background generation do not.
+Vocabulary mastery is tracked per word sense: three independent correct uses in different
+sentences, with at least one day before the second and three days before the third.
+Hints, revealed answers, valid synonyms, and uncertain assessments do not advance mastery.
+A word error resets the series. Learned words are reviewed after 7, 14, then 30 days;
+an overdue review does not remove learned status. The shared policy in
+`shared/vocabularyMastery.mjs` is used by both the client and backend; synchronization
+merges dated practice events instead of replacing another device's history.
+The attempts counter includes confirmed uses of other words in an answer. Independently assessed
+uses of the same sense advance spaced mastery, including during grammar exercises. Legacy word records and newer sense records are
+reconciled by identity or a matching meaning/translation, retaining old counters and deduplicating
+answer IDs. Different word senses remain separate. Missing localized sense translations are
+filled once through the existing translation endpoint, using the sense definition as context.
 Rejected translation exercises and the model's reason are saved as JSON lines in
 `backend/logs/rejected-translations.jsonl` (override with `TRANSLATION_REJECTION_LOG_PATH`).
 This log is ignored by Git and contains generated exercises, not learner answers.

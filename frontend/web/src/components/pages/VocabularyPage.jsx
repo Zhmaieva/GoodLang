@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AppShell from "../AppShell.jsx";
 import SiteHeader from "../SiteHeader.jsx";
 import FooterBar from "../FooterBar.jsx";
@@ -14,7 +14,7 @@ import {
     APP_TEXT_COLOR,
     LEARNED_STATUS_COLOR,
 } from "../../theme.js";
-import { callVocabularyApi } from "../../services/api.js";
+import { callVocabularyApi, callVocabularyTranslationsApi } from "../../services/api.js";
 import { localizationService } from "../../localization/localizationService.js";
 import { off, on } from "../../services/events.js";
 import { getOverallAccuracy } from "../../services/dataService.js";
@@ -22,9 +22,11 @@ import {
     buildLocalVocabularySummary,
     getLocalVocabularyWords,
     mergeVocabularyWords,
+    saveVocabularySenseTranslations,
 } from "../../services/vocabularyService.js";
 import "./analytics.css";
 import MobileVocabulary from "../mobile/MobileVocabulary.jsx";
+import {formatVocabularyWord} from "../../../../../shared/vocabularyWords.mjs";
 
 const WORDS_PER_PAGE = 10;
 
@@ -68,12 +70,6 @@ const VOCABULARY_LEVEL_NAMES = {
 function getDisplayStatus(word) {
     const status = word?.displayStatus || word?.status;
     return status === "recovered" ? "needsPractice" : status;
-}
-
-function getWordAccuracy(word) {
-    const attempts = Math.max(0, Number(word?.attempts) || 0);
-    const correct = Math.max(0, Math.min(attempts, Number(word?.correctCount) || 0));
-    return attempts > 0 ? (correct / attempts) * 100 : 0;
 }
 
 function formatLastPractice(value) {
@@ -240,6 +236,7 @@ export default function VocabularyPage({ theme }) {
     const [sentencesLeft, setSentencesLeft] = useState(
         () => Math.max(0, Number(getOverallAccuracy()?.attemptsLeft) || 0)
     );
+    const requestedTranslations = useRef(new Set());
 
     useEffect(() => {
         const onResize = () => setIsMobile(window.innerWidth < 915);
@@ -251,25 +248,42 @@ export default function VocabularyPage({ theme }) {
 
     const loadVocabulary = useCallback(({ silent = false } = {}) => {
         let cancelled = false;
+        const locale = localizationService.getLocale() || "uk-UA";
+        const displayWords = (items, state = "ready") => {
+            setWords(items);
+            setSummary(buildLocalVocabularySummary(items));
+            setVocabularyState(items.length > 0 ? "ready" : state);
+            setLoadError("");
+            const missing = items.filter((item) => item.senseId && item.definition
+                && !item.translations?.[locale] && !item.translations?.[locale.split("-")[0]]
+                && !requestedTranslations.current.has(`${locale}:${item.senseId}`)).slice(0, 24);
+            if (!missing.length) return;
+            for (const item of missing) requestedTranslations.current.add(`${locale}:${item.senseId}`);
+            void callVocabularyTranslationsApi({locale, senses: missing.map((item) => ({
+                senseId: item.senseId, word: item.word, meaning: item.definition,
+                existing: items.filter((other) => other.word === item.word && other.senseId !== item.senseId)
+                    .map((other) => ({recordId: other.senseId || other.word, meaning: other.definition || other.meaning,
+                        translation: other.meaning})),
+            }))}).then((response) => {
+                if (!response.isSuccess || !response.senseTranslations) return;
+                const translated = saveVocabularySenseTranslations(response.senseTranslations, locale);
+                if (!cancelled) {
+                    setWords(translated);
+                    setSummary(buildLocalVocabularySummary(translated));
+                }
+            }).catch((error) => console.error("Could not translate vocabulary senses:", error));
+        };
 
         if (!silent) setLoading(true);
         callVocabularyApi()
             .then((data) => {
                 if (cancelled) return;
                 if (data?.syncSkipped) {
-                    const localWords = getLocalVocabularyWords(localizationService.getLocale() || "uk-UA");
-                    setWords(localWords);
-                    setSummary(buildLocalVocabularySummary(localWords));
-                    setVocabularyState(localWords.length > 0 ? "ready" : "noPracticeYet");
-                    setLoadError("");
+                    displayWords(getLocalVocabularyWords(locale), "noPracticeYet");
                     return;
                 }
 
-                const mergedWords = mergeVocabularyWords(data?.words, localizationService.getLocale() || "uk-UA");
-                setWords(mergedWords);
-                setSummary(buildLocalVocabularySummary(mergedWords));
-                setVocabularyState(mergedWords.length > 0 ? "ready" : data?.state ?? "ready");
-                setLoadError("");
+                displayWords(mergeVocabularyWords(data?.words, locale), data?.state ?? "ready");
             })
             .catch((error) => {
                 if (cancelled) return;
@@ -326,8 +340,6 @@ export default function VocabularyPage({ theme }) {
                 return String(item.word ?? "").toLowerCase();
             case "level":
                 return VOCABULARY_LEVEL_ORDER[item.level] ?? 999;
-            case "accuracy":
-                return getWordAccuracy(item);
             case "attempts":
                 return Math.max(0, Number(item.attempts) || 0);
             case "lastPractice": {
@@ -405,7 +417,6 @@ export default function VocabularyPage({ theme }) {
     };
     const learnedWordsCount = words.filter((word) => getDisplayStatus(word) === "learned").length;
     const needsPracticeCount = words.filter((word) => getDisplayStatus(word) === "needsPractice").length;
-    const categorizedWordsCount = learnedWordsCount + needsPracticeCount;
     const learnedWordsSummary = summary?.learnedWords ?? {
         value: loading ? "..." : learnedWordsCount,
         note: loading ? "Loading vocabulary" : "No learned words yet",
@@ -416,12 +427,6 @@ export default function VocabularyPage({ theme }) {
             : needsPracticeCount,
         note: loading ? "Loading vocabulary" : "No weak words yet",
     };
-    const learnedWordsProgress = categorizedWordsCount > 0
-        ? (learnedWordsCount / categorizedWordsCount) * 100
-        : 0;
-    const needsPracticeProgress = categorizedWordsCount > 0
-        ? (needsPracticeCount / categorizedWordsCount) * 100
-        : 0;
     const isVocabularyEvaluationPending = sentencesLeft > 0;
 
     const pageLayoutStyle = {
@@ -488,7 +493,7 @@ export default function VocabularyPage({ theme }) {
 
     const tableGridStyle = {
         display: "grid",
-        gridTemplateColumns: "1.45fr 0.8fr 0.7fr 0.95fr 0.85fr",
+        gridTemplateColumns: "1.8fr 0.65fr 0.95fr 0.85fr",
         gap: 12,
         alignItems: "center",
         minWidth: 0,
@@ -617,7 +622,7 @@ export default function VocabularyPage({ theme }) {
                 query={query} setQuery={setQuery} statusFilter={statusFilter} setStatusFilter={setStatusFilter}
                 filterLevel={filterLevel} setFilterLevel={setFilterLevel} sortKey={sortKey} setSortKey={setSortKey}
                 sortDir={sortDir} setSortDir={setSortDir} page={page} totalPages={totalPages} setPage={setPage}
-                theme={theme} getAccuracy={getWordAccuracy} getStatus={getDisplayStatus} formatDate={formatLastPractice}
+                theme={theme} getStatus={getDisplayStatus} formatDate={formatLastPractice}
                 summary={summary} sentencesLeft={sentencesLeft} />
         </AppShell>;
     }
@@ -646,7 +651,7 @@ export default function VocabularyPage({ theme }) {
                                 isMobile={isMobile}
                                 label="Learned words"
                                 value={learnedWordsSummary.value}
-                                progress={learnedWordsProgress}
+                                hideProgress
                                 selected={statusFilter === "learned"}
                                 onClick={() => setStatusFilter("learned")}
                             />
@@ -655,7 +660,7 @@ export default function VocabularyPage({ theme }) {
                                 isMobile={isMobile}
                                 label="Needs practice"
                                 value={needsPracticeSummary.value}
-                                progress={needsPracticeProgress}
+                                hideProgress
                                 selected={statusFilter === "needsPractice"}
                                 onClick={() => setStatusFilter("needsPractice")}
                             />
@@ -681,7 +686,6 @@ export default function VocabularyPage({ theme }) {
                                     {!isMobile && (
                                         <div style={tableHeaderStyle}>
                                             <SortHeader columnKey="level">Word (Level)</SortHeader>
-                                            <SortHeader columnKey="accuracy">Accuracy</SortHeader>
                                             <SortHeader columnKey="attempts">Attempts</SortHeader>
                                             <SortHeader columnKey="lastPractice">Last practice</SortHeader>
                                             <div style={{ justifySelf: "end" }}>
@@ -695,8 +699,6 @@ export default function VocabularyPage({ theme }) {
                                     ) : (
                                         paginatedWords.map((item, index) => {
                                             const isLastRow = index === paginatedWords.length - 1;
-                                            const accuracy = getWordAccuracy(item);
-                                            const roundedAccuracy = Math.round(accuracy * 100) / 100;
                                             const lastPractice = formatLastPractice(item.lastPracticeAt);
 
                                             if (isMobile) {
@@ -710,7 +712,7 @@ export default function VocabularyPage({ theme }) {
                                                     >
                                                         <div style={{ ...wordNameStyle, flex: "1 1 auto" }}>
                                                             <span style={wordStyle}>
-                                                                {item.word}
+                                                                {formatVocabularyWord(item.word)}
                                                                 {item.meaning && (
                                                                     <span style={translationStyle}> / {item.meaning}</span>
                                                                 )}
@@ -734,12 +736,6 @@ export default function VocabularyPage({ theme }) {
                                                                 width: 92,
                                                             }}
                                                         >
-                                                            <div style={{ width: "100%" }}>
-                                                                <strong>{roundedAccuracy}%</strong>
-                                                                <div className="bar" aria-label={`${roundedAccuracy}% accuracy`}>
-                                                                    <i style={{ width: `${accuracy}%`, background: theme?.accent ?? APP_ACCENT_COLOR }} />
-                                                                </div>
-                                                            </div>
                                                             <span style={{ ...metaStyle, fontSize: "0.78rem", fontWeight: 600 }}>
                                                                 {lastPractice}
                                                             </span>
@@ -758,18 +754,12 @@ export default function VocabularyPage({ theme }) {
                                                 >
                                                     <div style={wordNameStyle}>
                                                         <span style={wordStyle}>
-                                                            {item.word}
+                                                            {formatVocabularyWord(item.word)}
                                                             {item.meaning && (
                                                                 <span style={translationStyle}> / {item.meaning}</span>
                                                             )}
                                                         </span>
                                                         <span style={metaStyle}>Level: {getVocabularyLevelName(item.level)}</span>
-                                                    </div>
-                                                    <div>
-                                                        <strong>{roundedAccuracy}%</strong>
-                                                        <div className="bar" aria-label={`${roundedAccuracy}% accuracy`}>
-                                                            <i style={{ width: `${accuracy}%`, background: theme?.accent ?? APP_ACCENT_COLOR }} />
-                                                        </div>
                                                     </div>
                                                     <div style={tableDataStyle}>{item.attempts || 0}</div>
                                                     <div style={tableDataStyle}>{lastPractice}</div>
