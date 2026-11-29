@@ -1,0 +1,126 @@
+// Learner-facing patterns. Rule names belong in the reference pages, not in task instructions.
+export const GRAMMAR_CONSTRUCTIONS = Object.freeze({
+    TO_BE: "am / is / are …",
+    THERE_IS_ARE: "There is … / There are …",
+    HAVE_HAVE_GOT: "have / has … / have got / has got …",
+    POSSESSIVE_S: "…'s … / …s' …",
+    POSSESSIVE_ADJECTIVES: "my / your / his / her / its / our / their …",
+    ARTICLES: "a / an / the",
+    DEMONSTRATIVES: "this / that / these / those …",
+    PERSONAL_PRONOUNS: "I / you / he / she / it / we / they",
+    SIMPLE_ADJ: "a big … / … is happy",
+    PRESENT_SIMPLE_FREQ: "I work … / she works …",
+    YES_NO_Q: "Do / Does …? / Is / Are …?",
+    WH_Q: "Who / What / Where / When / Why / How …?",
+    IMPERATIVES: "Do … / Don't …",
+    CAN_CANT: "can / can't + …",
+    COUNT_UNCOUNT: "a / an … / some …",
+    BE_FROM_NATIONALITY: "am / is / are from …",
+    PRESENT_CONT_NOW: "am / is / are + …ing",
+    PREP_PLACE: "in / on / under / next to / between …",
+    PREP_TIME: "at / on / in …",
+    ORDINALS_DATES: "the first / second / third … / on the … of …",
+    WOULD_LIKE_TO: "would like to …",
+    LETS: "Let's …",
+    TOO_VERY: "too … / very …",
+
+    PAST_SIMPLE: "… worked / went …",
+    WAS_WERE: "was / were …",
+    PAST_CONTINUOUS: "was / were + …ing",
+    GOING_TO_PLANS: "am / is / are going to …",
+    WILL_PREDICTIONS: "will / won't …",
+    BE_GOING_TO_VS_WILL: "am / is / are going to … / will …",
+    MUST_MUSTNT: "must / mustn't …",
+    SHOULD_SHOULDNT: "should / shouldn't …",
+    HAVE_TO_DONT_HAVE_TO: "have to / has to … / don't have to …",
+    MAY_MIGHT: "may / might …",
+    COMPARATIVES: "…er than … / more … than …",
+    SUPERLATIVES: "the …est … / the most …",
+    ADVERBS_FREQUENCY_OFTEN_NEVER: "… often / usually / never …",
+    QUANTIFIERS_SOME_ANY_A_LOT_MUCH_MANY: "some / any / a lot of / much / many …",
+    LIKE_LOVE_HATE_ING: "like / love / hate + …ing",
+    ZERO_CONDITIONAL: "If … happens, … happens",
+    FIRST_CONDITIONAL: "If … happens, … will …",
+    TIME_CLAUSE_FUTURE: "When / As soon as … happens, … will …",
+    HOW_OFTEN_LONG_MUCH: "How often / How long / How much …?",
+    BECAUSE_SO_BUT_ALTHOUGH: "… because … / … so … / … but … / Although …, …",
+    BEFORE_AFTER_ING: "before / after + …ing",
+    BE_GOOD_AT_INTERESTED_IN_ING: "am / is / are good at / interested in + …ing",
+    MAKE_DO_DIFFERENCE: "make / do / take + …",
+
+    PRESENT_PERFECT: "have / has + done / seen / been …",
+    SINCE_FOR: "since … / for …",
+    PRESENT_PERFECT_CONT: "have / has been + …ing",
+    ALREADY_YET_JUST: "have / has already / just … / haven't / hasn't … yet",
+    PAST_PERFECT: "had + done / seen / been …",
+    USED_TO: "used to …",
+    BE_USED_TO_GET_USED_TO: "am / is / are used to + …ing / get used to + …ing",
+    SECOND_CONDITIONAL: "If … were / knew …, … would …",
+    THIRD_CONDITIONAL: "If … had done …, … would have done …",
+    WISH_PAST_PAST_PERFECT: "I wish … were / knew … / I wish … had done …",
+    MODAL_PERFECTS: "should / could / might have + done / seen / been …",
+    GERUND_VS_INFINITIVE: "enjoy + …ing / decide to …",
+    PASSIVE_VOICE_ALL_TENSES: "am / is / are / was / were + made / done / built …",
+    GET_PAST_PARTICIPLE: "get / got + hurt / lost / invited …",
+    REPORTED_SPEECH: "… said (that) … / … told … (that) …",
+    QUESTION_TAGS: "…, isn't it? / …, don't you?",
+    TOO_ENOUGH_SO_SUCH: "too … / … enough / so … / such a …",
+    RELATIVE_CLAUSES: "… who / which / that / where …",
+    REFLEXIVE_PRONOUNS: "myself / yourself / himself / herself / itself / ourselves / yourselves / themselves",
+    ADVERBS_OF_MANNER: "… slowly / carefully / well",
+    IN_ORDER_TO_SO_THAT: "in order to … / so that … can / could …",
+    MODALS_OF_PROBABILITY: "must / might / can't be …",
+    BE_SUPPOSED_TO: "am / is / are supposed to …",
+    LET_MAKE_ALLOW: "let / make someone … / allow someone to …",
+    REPORTED_QUESTIONS: "… asked if / whether … / … asked where / why …",
+    CAUSATIVE_HAVE_GET: "have / get something done",
+    PHRASAL_VERBS_COMMON: "get up / turn off / look after …",
+    EACH_OTHER_ONE_ANOTHER: "each other / one another",
+    SO_DO_I_NEITHER_DO_I: "So do I / Neither do I",
+    ENOUGH_TOO_MUCH_MANY: "enough … / too much … / too many …",
+
+    CLEFT_SENTENCES: "It is … that … / What … is …",
+    MIXED_CONDITIONALS: "If … had done …, … would be … now / If … were …, … would have done …",
+    THIRD_CONDITIONAL_VARIATIONS: "If … had done …, … could / might have done … / Had … done …, … would have done …",
+    ADV_PASSIVES_REPORTING_VERBS: "It is said that … / … is believed to …",
+    PARTICIPLE_CLAUSES: "…ing …, … / Having done …, …",
+    REDUCED_RELATIVE_CLAUSES: "the … standing … / the … made …",
+    COMPLEX_PREPOSITIONS: "because of / due to / thanks to …",
+    DESPITE_IN_SPITE_OF_ING: "despite / in spite of + …ing",
+    WOULD_RATHER_PREFER: "would rather … / would prefer to …",
+    HAD_BETTER: "had better … / had better not …",
+    ADVANCED_MODALS_OF_DEDUCTION: "must / might / can't have + done / seen / been …",
+    COMPLEX_NOUN_PHRASES: "a beautiful old … / the … with … / the … of …",
+    INDIRECT_SPEECH_QUESTION_FORMS: "Could you tell me …? / I was wondering if …",
+    PREP_DIRECTION: "to / into / onto / through / across / towards …",
+    CORRELATIVE_CONJUNCTIONS: "either … or … / neither … nor … / both … and …",
+});
+
+const VARIANTS = {
+    PRESENT_SIMPLE_FREQ: [[/\b(?:do|does)\b[^.!]*\?/i, "Do / Does …?"], [/\b(?:don't|doesn't|do not|does not)\b/i, "don't / doesn't + …"]],
+    PAST_SIMPLE: [[/\bdid\b[^.!]*\?/i, "Did …?"], [/\b(?:didn't|did not)\b/i, "didn't + …"]],
+    PRESENT_PERFECT: [[/\b(?:haven't|hasn't|have not|has not)\b/i, "haven't / hasn't + done / seen / been …"]],
+    COMPLEX_PREPOSITIONS: [[/\bbecause of\b/i, "because of …"], [/\bdue to\b/i, "due to …"], [/\bthanks to\b/i, "thanks to …"]],
+    THIRD_CONDITIONAL_VARIATIONS: [[/^had\b/i, "Had … done …, … would / could / might have done …"]],
+    PARTICIPLE_CLAUSES: [[/^having\b/i, "Having done …, …"], [/^not knowing\b/i, "Not knowing …, …"]],
+    CAUSATIVE_HAVE_GET: [[/\b(?:got|had)\b/i, "had / got something done"]],
+    CLEFT_SENTENCES: [[/^what\b/i, "What … is / was …"], [/^it was\b/i, "It was … that …"]],
+    DESPITE_IN_SPITE_OF_ING: [[/\bin spite of\b/i, "in spite of + …ing"], [/\bdespite\b/i, "despite + …ing"]],
+    WOULD_RATHER_PREFER: [[/\bwould rather\b/i, "would rather …"], [/\bwould prefer\b/i, "would prefer to …"]],
+    CORRELATIVE_CONJUNCTIONS: [[/\bneither\b.*\bnor\b/i, "neither … nor …"], [/\beither\b.*\bor\b/i, "either … or …"], [/\bboth\b.*\band\b/i, "both … and …"]],
+};
+
+export function getGrammarConstruction(rule, examples = []) {
+    const fallback = typeof GRAMMAR_CONSTRUCTIONS[rule] === "string" ? GRAMMAR_CONSTRUCTIONS[rule] : "";
+    if (!fallback) return "";
+    // Only extract fixed grammatical phrases, never the full answer or its content words.
+    const example = (Array.isArray(examples) ? examples : []).find((value) => typeof value === "string" && value.trim())
+        ?.trim().replace(/[’‘]/g, "'") ?? "";
+    if (rule === "ADV_PASSIVES_REPORTING_VERBS") {
+        const impersonal = example.match(/\bit (?:is|was|has been|had been|will be) (?:said|thought|believed|reported|expected|known|considered|assumed|understood) that\b/i);
+        if (impersonal) return `${impersonal[0].replace(/^it/i, "It")} …`;
+        const personal = example.match(/\b(?:is|are|was|were|has been|have been|had been|will be) (?:said|thought|believed|reported|expected|known|considered|assumed|understood) to(?: have)?\b/i);
+        if (personal) return `… ${personal[0]} …`;
+    }
+    return VARIANTS[rule]?.find(([pattern]) => pattern.test(example))?.[1] ?? fallback;
+}
