@@ -1,11 +1,11 @@
 import {getVocabularyMastery, mergeVocabularyHistory} from "../../../../shared/vocabularyMastery.mjs";
 import {isVocabularyArticle} from "../../../../shared/vocabularyWords.mjs";
 import {correctVocabularyRecord, findVocabularyRecord, mergeVocabularyRecords, vocabularyRecordKey} from "../../../../shared/vocabularyRecords.mjs";
+import {getVocabularyLevelMetadata, hasVocabularyLevelAssessment, vocabularyLevelMetadata} from "../../../../shared/vocabularyLevels.mjs";
 
 const STORAGE_KEY = "goodlang_vocabulary_local";
 const STORAGE_VERSION_KEY = "goodlang_vocabulary_local_version";
 const STORAGE_VERSION = "8";
-const CEFR_LEVELS = new Set(["A1", "A2", "B1", "B2", "C1", "C2"]);
 const ONE_MONTH_MS = 30 * 24 * 60 * 60 * 1000;
 const LOCAL_STOP_WORDS = new Set([
     "a",
@@ -166,7 +166,7 @@ function toVocabularyItem(record, locale = record.displayLocale) {
             || record.translations?.[String(displayLocale).split("-")[0]]
             || record.translations?.uk || record.meaning || "",
         translations: record.translations || {},
-        level: record.level || "-",
+        ...getVocabularyLevelMetadata(record),
         status,
         displayStatus: status,
         mastery,
@@ -283,7 +283,7 @@ export function buildLocalVocabularySummary(words = []) {
     };
 }
 
-export function saveLocalVocabularyEvaluation({ words = [], translations = {}, level = null, locale = "uk",
+export function saveLocalVocabularyEvaluation({ words = [], translations = {}, locale = "uk",
     exerciseId = null, sentence = "", assisted = false, targeted = false, now = Date.now(),
 } = {}) {
     const current = readMap();
@@ -311,7 +311,17 @@ export function saveLocalVocabularyEvaluation({ words = [], translations = {}, l
         };
         const outcome = evaluation.outcome || (evaluation.correct === true ? "correct" : "incorrect");
         const previousHistory = mergeVocabularyHistory(existing.usageHistory);
-        if (exerciseId && previousHistory.some((entry) => entry.id === exerciseId && entry.outcome !== "uncertain")) continue;
+        const assessed = Object.hasOwn(evaluation, "levelVersion")
+            ? getVocabularyLevelMetadata(evaluation) : vocabularyLevelMetadata(evaluation.level);
+        const levelMetadata = hasVocabularyLevelAssessment(existing) && existing.level !== null
+            ? getVocabularyLevelMetadata(existing) : hasVocabularyLevelAssessment(assessed) ? assessed : getVocabularyLevelMetadata(existing);
+        if (exerciseId && previousHistory.some((entry) => entry.id === exerciseId && entry.outcome !== "uncertain")) {
+            if (JSON.stringify(getVocabularyLevelMetadata(existing)) !== JSON.stringify(levelMetadata)) {
+                Object.assign(existing, levelMetadata, {updatedAt: timestamp, _synced: false});
+                current[vocabularyRecordKey(existing)] = existing;
+            }
+            continue;
+        }
         const previousKey = vocabularyRecordKey(existing);
         existing.senseId = senseId;
         existing.definition = definition || existing.definition || existing.meaning || "";
@@ -326,14 +336,7 @@ export function saveLocalVocabularyEvaluation({ words = [], translations = {}, l
             existing.mistakeCount = (Number(existing.mistakeCount) || 0) + Number(!correct);
             existing.correctStreak = correct ? (Number(existing.correctStreak) || 0) + 1 : 0;
         }
-        const evaluatedLevel = String(evaluation?.level ?? "").toUpperCase();
-        const fallbackLevel = String(level ?? "").toUpperCase();
-        if (existing.levelSource !== "evaluation") {
-            existing.level = CEFR_LEVELS.has(evaluatedLevel)
-                ? evaluatedLevel
-                : CEFR_LEVELS.has(fallbackLevel) ? fallbackLevel : "-";
-            existing.levelSource = "evaluation";
-        }
+        Object.assign(existing, levelMetadata);
         existing.usageHistory = mergeVocabularyHistory(previousHistory, [{
             id: exerciseId || createVocabularyEventId(), outcome, assisted, targeted, sentence, occurredAt: timestamp,
         }]);
@@ -351,22 +354,25 @@ export function saveLocalVocabularyEvaluation({ words = [], translations = {}, l
 }
 
 export function recordVocabularyPracticeOutcome(task, outcome, {
-    assisted = false, now = Date.now(), targeted = true, locale = "uk-UA", translation = "", recordId,
+    assisted = false, now = Date.now(), targeted = true, locale = "uk-UA", translation = "", recordId, level,
 } = {}) {
     const previous = findVocabularyRecord(Object.values(readMap()), {word: task.target.word, senseId: task.target.id});
-    if (previous?.usageHistory?.some((entry) => entry.id === task.id && entry.outcome !== "uncertain")) return null;
+    const duplicate = previous?.usageHistory?.some((entry) => entry.id === task.id && entry.outcome !== "uncertain");
+    const lexicalLevel = level !== undefined ? level : hasVocabularyLevelAssessment(previous) ? previous.level
+        : hasVocabularyLevelAssessment(task.target) ? task.target.level : undefined;
     saveLocalVocabularyEvaluation({
         words: [{word: task.target.word, senseId: task.target.id, meaning: task.target.meaning,
-            level: task.target.level, isRealEnglishWord: true, outcome, translation, recordId}],
-        level: task.level, exerciseId: task.id, sentence: task.sentence, assisted, targeted, locale, now,
+            level: lexicalLevel, isRealEnglishWord: true, outcome, translation, recordId}],
+        exerciseId: task.id, sentence: task.sentence, assisted, targeted, locale, now,
     });
+    if (duplicate) return null;
     return getLocalVocabularyWords().find((word) => word.senseId === task.target.id || word.identityAliases?.includes(task.target.id));
 }
 
 export function recordObservedVocabulary(task, words, {locale = "uk-UA", now = Date.now(), assisted = false} = {}) {
     saveLocalVocabularyEvaluation({
         words: words.map((item) => ({...item, isRealEnglishWord: true, correct: true})),
-        exerciseId: task.id, sentence: task.sentence, level: task.level, locale, now, assisted, targeted: true,
+        exerciseId: task.id, sentence: task.sentence, locale, now, assisted, targeted: true,
     });
 }
 
@@ -381,18 +387,24 @@ export function buildVocabularyContext(answer, source, targetWord, locale) {
         meaning: item.definition || item.meaning, translation: item.meaning}));
 }
 
-export function saveVocabularySenseTranslations(translations, locale) {
+export function saveVocabularySenseTranslations(translations, locale, {now = Date.now()} = {}) {
     const current = readMap();
     for (const [senseId, value] of Object.entries(translations || {})) {
         const translation = typeof value === "string" ? value : value?.translation;
-        const record = Object.values(current).find((item) => item.senseId === senseId || item.identityAliases?.includes(senseId));
+        const record = Object.values(current).find((item) => vocabularyRecordKey(item) === senseId || item.identityAliases?.includes(senseId));
         if (!record || typeof translation !== "string" || !translation.trim()) continue;
+        if (value?.word && normalizeWord(value.word) !== normalizeWord(record.word)) continue;
+        record.lastPracticeAt ||= record.usageHistory?.at(-1)?.occurredAt || record.updatedAt || record.createdAt || null;
         record.translations = {...record.translations, [locale]: translation.trim()};
+        if (hasVocabularyLevelAssessment(value) && (!hasVocabularyLevelAssessment(record) || record.level === null)) {
+            Object.assign(record, getVocabularyLevelMetadata(value));
+        }
         if (value?.recordId && Object.values(current).some((item) => item.word === record.word
             && (vocabularyRecordKey(item) === value.recordId || item.identityAliases?.includes(value.recordId)))) {
             record.identityAliases = [...new Set([...(record.identityAliases || []), value.recordId])].sort();
         }
         record._synced = false;
+        record.updatedAt = new Date(now).toISOString();
     }
     writeMap(current);
     return getLocalVocabularyWords(locale);
@@ -437,7 +449,7 @@ export function saveLocalVocabularyCandidates(candidates = []) {
 
         existing.word = word;
         existing.meaning = meaning || existing.meaning || "";
-        existing.level = candidate?.level || existing.level || "-";
+        Object.assign(existing, getVocabularyLevelMetadata(existing));
         existing.example = candidate?.example || existing.example || "";
         existing.attempts = (Number(existing.attempts) || 0) + 1;
         existing.lastPracticeAt = candidate?.occurredAt || now;

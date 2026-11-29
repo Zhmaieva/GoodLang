@@ -6,6 +6,7 @@ import {recordTranslationRejection} from "./translationRejections.js";
 import {GrammarRule, LEVEL_RULES, RULE_LABELS} from "./rules.js";
 import {ALL_RULES_SAMPLES} from "./allRulesSamples.js";
 import {isVocabularyArticle} from "../../shared/vocabularyWords.mjs";
+import {normalizeVocabularyLevel, vocabularyLevelMetadata, VOCABULARY_LEVEL_GUIDANCE} from "../../shared/vocabularyLevels.mjs";
 
 const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 export const OPENAI_RUNTIME_MODEL = process.env.OPENAI_RUNTIME_MODEL || "gpt-5.4-mini";
@@ -455,7 +456,7 @@ English out of the source. The source need not rule out other valid English tran
 Return JSON only: {"text":string,"en":string[],"context"?:string${focus === "grammar" ? ',"hint":string' : ',"target":{"word":string,"meaning":string,"translation":string,"level":string}'}}.
 "text" is the source. "en" contains one natural translation meeting the single target; add a second only
 if equally natural and equivalent in meaning.
-${focus === "word" ? '"target" contains the validated dictionary headword, its precise English meaning, a short translation of that meaning in SOURCE_LANGUAGE, and its CEFR level. A corrected word must preserve the requested intended meaning, not silently change it.' : ""}
+${focus === "word" ? '"target" contains the validated dictionary headword, its precise English meaning, a short translation of that meaning in SOURCE_LANGUAGE, and its CEFR level. A corrected word must preserve the requested intended meaning, not silently change it.\n' + VOCABULARY_LEVEL_GUIDANCE : ""}
 ${focus === "grammar"
     ? '"hint" is a short grammar hint in SOURCE_LANGUAGE. Explain the relevant rule or construction for this sentence; a compact English formula is allowed. Do not give the full English translation or vocabulary clues. The hint is shown only when the learner requests it.'
     : "Do not provide a hint for a vocabulary exercise."}
@@ -504,8 +505,7 @@ ${practice ? `RECENT_SENTENCES: ${JSON.stringify(practice.recentSentences)}` : "
             resolvedTarget = {word, meaning};
             correctedTarget = {...practice.target, ...resolvedTarget, id: `${word}:${meaning}`,
                 translation: String(parsed.target.translation ?? "").trim().slice(0, 160),
-                level: ["A1", "A2", "B1", "B2", "C1", "C2"].includes(parsed.target.level)
-                    ? parsed.target.level : practice.target.level};
+                ...vocabularyLevelMetadata(parsed.target.level)};
         }
     }
 
@@ -557,6 +557,8 @@ ${focus === "word" ? "Assess the target word in the given sense; return grammar 
     : "Assess the target grammar; return word as untested. There is no required vocabulary word."}
 In both modes also assess meaning, incidental vocabulary errors, and incidental grammar errors independently
 of the target. The single required target does not limit which actual errors should be recorded.
+${VOCABULARY_LEVEL_GUIDANCE}
+Return wordLevel for the active vocabulary target and level on every usedWords and otherWords entry.
 Accept accurate natural alternatives, including British and American variants. A valid alternative construction
 or synonym preserves correct meaning but leaves the unused target untested. Examples are suggestions, not
 the only valid answers. Distinguish an actual failed attempt ("I have lose") from an accurate alternative
@@ -623,8 +625,8 @@ in the requested locale, its CEFR level, and quote the actual answer fragment (i
 The fragment must be that word or its inflection, never a synonym.
 Include the active word when used correctly. Omit articles, absent words, guesses, and lexical mistakes.
 When a used word has the same meaning as a knownVocabulary entry, reuse its recordId. Do not match different senses.
-Return JSON with meaning, grammar, word, feedback, correctAnswer, naturalAnswer, grammarEvidence, wordEvidence, otherGrammar,
-otherWords as [{word, meaning, kind, fragment, sourceFragment?}], and usedWords.`,
+Return JSON with meaning, grammar, word, wordLevel, feedback, correctAnswer, naturalAnswer, grammarEvidence, wordEvidence, otherGrammar,
+otherWords as [{word, meaning, level, kind, fragment, sourceFragment?}], and usedWords.`,
             }],
         }, {
             role: "user",
@@ -645,7 +647,8 @@ otherWords as [{word, meaning, kind, fragment, sourceFragment?}], and usedWords.
             && containsVocabularyFragment(source, item.sourceFragment)
             && (item.fragment == null || (typeof item.fragment === "string"
                 && (!item.fragment.trim() || containsVocabularyFragment(userEnglish, item.fragment))))))
-    ).slice(0, 2).map(({ word, meaning, kind, fragment, sourceFragment }) => ({ word: word.toLowerCase(), meaning: meaning.trim(), kind,
+    ).slice(0, 2).map(({ word, meaning, level, kind, fragment, sourceFragment }) => ({ word: word.toLowerCase(), meaning: meaning.trim(), kind,
+        ...(level === null || normalizeVocabularyLevel(level) ? vocabularyLevelMetadata(level) : {}),
         ...(typeof fragment === "string" && containsVocabularyFragment(userEnglish, fragment) ? {fragment: fragment.trim()} : {}),
         ...(kind === "omission" ? {sourceFragment: sourceFragment.trim()} : {}),
     }));
@@ -702,13 +705,15 @@ otherWords as [{word, meaning, kind, fragment, sourceFragment?}], and usedWords.
             || usedWords.some((entry) => entry.word === word)) continue;
         const known = exercise.knownVocabulary?.find((entry) => entry.recordId === item.recordId && entry.word.toLowerCase() === word);
         usedWords.push({word, meaning: definition, translation, ...(known && {recordId: known.recordId}),
-            level: ["A1", "A2", "B1", "B2", "C1", "C2"].includes(item.level) ? item.level : "A1"});
+            ...vocabularyLevelMetadata(item.level)});
         if (usedWords.length === 24) break;
     }
     return {
         meaning,
         grammar,
         word,
+        ...(focus === "word" && (parsed.wordLevel === null || normalizeVocabularyLevel(parsed.wordLevel))
+            ? {wordLevel: normalizeVocabularyLevel(parsed.wordLevel)} : {}),
         otherGrammar: meaning === "uncertain" ? [] : otherGrammar,
         usedWords: meaning === "uncertain" ? [] : usedWords,
         otherWords: meaning === "uncertain" ? [] : otherWords,
@@ -1254,7 +1259,7 @@ ${JSON.stringify(uniqueWords)}
     return translations;
 }
 
-export async function translateVocabularySenses({senses = [], locale = "uk-UA"} = {}) {
+export async function translateVocabularySenses({senses = [], locale = "uk-UA", includeLevels = false} = {}) {
     const items = (Array.isArray(senses) ? senses : []).filter((item) => typeof item?.senseId === "string"
         && item.senseId.length <= 240 && typeof item.word === "string" && item.word.length <= 60 && /^[a-z]+(?:[ '-][a-z]+)*$/i.test(item.word)
         && !isVocabularyArticle(item.word) && typeof item.meaning === "string" && item.meaning.length <= 160).slice(0, 24)
@@ -1271,7 +1276,8 @@ export async function translateVocabularySenses({senses = [], locale = "uk-UA"} 
             `Translate each English headword into ${getLanguageNameFromLocale(locale)} in its specified sense.
 Use one short dictionary equivalent, not an English definition. Preserve senseId exactly.
 If an existing entry has the same sense, reuse its translation and return its recordId; never merge different senses.
-Return JSON: {"translations":[{"senseId":string,"translation":string,"recordId"?:string}]}.`} ]},
+${includeLevels ? VOCABULARY_LEVEL_GUIDANCE : ""}
+Return JSON: {"translations":[{"senseId":string,"translation":string,"recordId"?:string${includeLevels ? ',"level":"A1"|"A2"|"B1"|"B2"|"C1"|"C2"|null' : ""}}]}.`} ]},
         {role: "user", content: [{type: "input_text", text: JSON.stringify(items)}]}],
     }));
     const result = {};
@@ -1280,7 +1286,10 @@ Return JSON: {"translations":[{"senseId":string,"translation":string,"recordId"?
         if (items.some((input) => input.senseId === item.senseId) && typeof item.translation === "string"
             && item.translation.trim() && item.translation.length <= 160) {
             const known = items.find((input) => input.senseId === item.senseId)?.existing?.find((entry) => entry.recordId === item.recordId);
-            result[item.senseId] = known ? {translation: item.translation.trim(), recordId: known.recordId} : item.translation.trim();
+            const value = {translation: item.translation.trim(), ...(known && {recordId: known.recordId})};
+            result[item.senseId] = includeLevels
+                ? {...value, word: items.find((input) => input.senseId === item.senseId).word, ...vocabularyLevelMetadata(item.level)}
+                : known ? value : value.translation;
         }
     }
     return result;
@@ -1337,13 +1346,8 @@ export async function evaluateVocabularyUsage({
     targetSentence = "",
     userAnswer = "",
     targetLocale = "uk-UA",
-    fallbackLevel = "A1",
     model = OPENAI_RUNTIME_MODEL,
 } = {}) {
-    const validCefrLevels = new Set(["A1", "A2", "B1", "B2", "C1", "C2"]);
-    const safeFallbackLevel = validCefrLevels.has(String(fallbackLevel).toUpperCase())
-        ? String(fallbackLevel).toUpperCase()
-        : "A1";
     const words = [...new Set([
         ...extractVocabularyEvaluationWords(targetSentence),
         ...extractVocabularyEvaluationWords(userAnswer),
@@ -1388,7 +1392,7 @@ The "word" field must always be a basic vocabulary headword, never the surface f
 - Return other parts of speech in their neutral dictionary form.
 Judge whether the learner used the surface word correctly before reducing it to its base form. A required
 tense, number, or possessive inflection is not a vocabulary mistake.
-Assign each word its English vocabulary CEFR level: A1, A2, B1, B2, C1, or C2.
+${VOCABULARY_LEVEL_GUIDANCE}
 Do not omit a supplied real English word because it is correct. Correct real words must also be
 returned with correct=true, mistakeType=null, and lexicalStatus="real". The requirement to return
 correct words never applies to nonsense or unresolved tokens; those must be omitted.
@@ -1440,16 +1444,13 @@ ${JSON.stringify(words)}
             : null;
         const isExplicitMistake = item?.correct === false && explicitMistakeType !== null;
         const mistakeType = isExplicitMistake ? explicitMistakeType : null;
-        const level = validCefrLevels.has(String(item?.level).toUpperCase())
-            ? String(item.level).toUpperCase()
-            : safeFallbackLevel;
         evaluated.push({
             word,
             correct: !isExplicitMistake,
             mistakeType,
             lexicalStatus,
             isRealEnglishWord: true,
-            level,
+            ...vocabularyLevelMetadata(item?.level),
         });
     }
     const mistakes = evaluated.filter((item) => item.correct !== true);

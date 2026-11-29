@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {beforeEach, test} from "node:test";
 import {canUseTranslationExercise, chooseTranslationTargets, recordTranslationOutcome} from "../src/services/translationPractice.js";
+import {vocabularyLevelMetadata} from "../../../shared/vocabularyLevels.mjs";
 import {
     getLocalVocabularyRecords, getLocalVocabularyWords, markLocalVocabularySynced,
     buildLocalVocabularySummary, mergeVocabularyWords, recordVocabularyPracticeOutcome, saveLocalVocabularyEvaluation,
@@ -27,6 +28,54 @@ beforeEach(() => {
 function learn() {
     recordVocabularyPracticeOutcome(task("first"), "correct", {now: start});
 }
+
+test("new lexical errors use their own level and never inherit B2 from a grammar or word exercise", () => {
+    recordTranslationOutcome({id: "advanced-grammar", focus: "grammar", rule: "MIXED_CONDITIONALS", level: "B2", sentence: "Я запізнюся."},
+        {meaning: "incorrect", grammar: "correct", otherWords: [
+            {word: "be late", meaning: "arrive after the expected time", kind: "word_fit", level: "A1"},
+            {word: "exit", meaning: "a way out", kind: "word_fit"},
+        ]}, {now: start});
+    const words = getLocalVocabularyWords();
+    assert.equal(words.find(({word}) => word === "be late").level, "A1");
+    assert.equal(words.find(({word}) => word === "exit").level, null);
+    assert.ok(words.every(({status}) => status === "needsPractice"));
+    recordTranslationOutcome({id: "advanced-word", focus: "word", level: "B2", sentence: "Я мав на увазі саме це.",
+        target: {id: "mean:intend", word: "mean", meaning: "intend", level: "B2"}},
+        {meaning: "correct", word: "correct", wordLevel: "B1"}, {now: start});
+    assert.equal(getLocalVocabularyWords().find(({word}) => word === "mean").level, "B1");
+});
+
+test("old fallback levels can be corrected on a duplicate evaluation without adding an attempt", () => {
+    const occurredAt = new Date(start).toISOString();
+    localStorage.setItem("goodlang_vocabulary_local_version", "8");
+    localStorage.setItem("goodlang_vocabulary_local", JSON.stringify({lie: {word: "lie", definition: "be in a flat position",
+        level: "B2", levelSource: "evaluation", attempts: 1, mistakeCount: 1, lastPracticeAt: occurredAt,
+        usageHistory: [{id: "old-lie", occurredAt, outcome: "incorrect", sentence: "Книжка лежить на столі."}]}}));
+    assert.equal(getLocalVocabularyWords()[0].level, null);
+    saveLocalVocabularyEvaluation({exerciseId: "old-lie", now: start + DAY,
+        words: [{word: "lie", meaning: "be in a flat position", isRealEnglishWord: true, outcome: "incorrect", level: "A2"}]});
+    const [corrected] = getLocalVocabularyWords();
+    assert.equal(corrected.level, "A2");
+    assert.equal(corrected.attempts, 1);
+    assert.equal(corrected.previousMistakes, 1);
+    assert.equal(corrected.lastPracticeAt, occurredAt);
+    assert.equal(corrected.status, "needsPractice");
+    mergeVocabularyWords([{word: "lie", definition: "be in a flat position", level: "B2", levelSource: "evaluation",
+        updatedAt: new Date(start + 2 * DAY).toISOString()}]);
+    assert.equal(getLocalVocabularyWords()[0].level, "A2");
+});
+
+test("an omitted provider level stays pending through both observed words and active target recording", () => {
+    const unassessed = {word: "chair", meaning: "a seat for one person", translation: "стілець", ...vocabularyLevelMetadata(undefined)};
+    recordTranslationOutcome({id: "chair-grammar", focus: "grammar", rule: "MIXED_CONDITIONALS", level: "B2", sentence: "Я купив стілець."},
+        {meaning: "correct", grammar: "correct", usedWords: [unassessed]}, {now: start});
+    assert.equal(getLocalVocabularyWords()[0].levelVersion, 0);
+    recordTranslationOutcome({id: "chair-word", focus: "word", level: "B2", sentence: "Це мій стілець.",
+        target: {id: "chair", word: "chair", meaning: unassessed.meaning, level: "B2"}},
+        {meaning: "correct", word: "correct", usedWords: [unassessed]}, {now: start + 1000});
+    assert.equal(getLocalVocabularyWords()[0].level, null);
+    assert.equal(getLocalVocabularyWords()[0].levelVersion, 0);
+});
 
 test("sleep with oversleep meaning is repaired in the dictionary, learns from overslept and survives stale sync", () => {
     const old = {word: "sleep", senseId: "sleep:oversleep", definition: "oversleep; sleep longer than intended",

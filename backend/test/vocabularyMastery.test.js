@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {after, mock, test} from "node:test";
 import {MongoClient} from "mongodb";
 import {correctVocabularyRecord} from "../../shared/vocabularyRecords.mjs";
+import {vocabularyLevelMetadata} from "../../shared/vocabularyLevels.mjs";
 
 const oldKey = process.env.OPENAI_API_KEY;
 process.env.OPENAI_API_KEY = "unit-test-key";
@@ -55,6 +56,23 @@ const collection = {
 };
 mock.method(MongoClient.prototype, "connect", async function () {return this;});
 mock.method(MongoClient.prototype, "db", () => ({collection: () => collection}));
+
+test("reassessed lexical levels survive storage and stale lesson-level uploads without altering practice", async () => {
+    const userId = "lexical-level-account";
+    const old = {word: "be late", senseId: "late:arrive", definition: "arrive after the expected time",
+        level: "B2", levelSource: "evaluation", attempts: 1, mistakeCount: 1, usageHistory: [attempt("late-error", 0, "incorrect")]};
+    await upsertLocalVocabularyRecords(userId, [old], new Date(start));
+    assert.equal((await getVocabularyForUser(userId))[0].level, null);
+    await upsertLocalVocabularyRecords(userId, [{...old, ...vocabularyLevelMetadata("A1")}], new Date(start + DAY));
+    await upsertLocalVocabularyRecords(userId, [old], new Date(start + 2 * DAY));
+    const [restored] = await getVocabularyForUser(userId);
+    assert.equal(restored.level, "A1");
+    assert.equal(restored.levelSource, "lexical");
+    assert.equal(restored.attempts, 1);
+    assert.equal(restored.previousMistakes, 1);
+    assert.equal(restored.status, "needsPractice");
+    assert.equal(new Date(restored.lastPracticeAt).getTime(), start);
+});
 
 test("a corrected headword remains canonical across sync while preserving the old record's history and counts", async () => {
     const userId = "target-correction-account";

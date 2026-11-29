@@ -5,10 +5,10 @@ import {findVocabularyRecord} from "../../../../shared/vocabularyRecords.mjs";
 import {getGrammarMastery} from "../../../../shared/grammarMastery.mjs";
 import {getGrammarMasteries} from "./grammarService.js";
 import {GrammarRule} from "../utils/rules.js";
+import {getVocabularyLevelMetadata, hasVocabularyLevelAssessment} from "../../../../shared/vocabularyLevels.mjs";
 
 const STORAGE_KEY = "goodlang_translation_practice_v1";
 const GENERATION_RETRY_DELAY = 15 * 60 * 1000;
-const LEVELS = ["A1", "A2", "B1", "B2"];
 const GRAMMAR_RULES = new Set(Object.values(GrammarRule));
 const wordId = (word, meaning) => `${word}:${meaning}`;
 
@@ -21,10 +21,10 @@ function dueVocabularyRecords(knownWords, now) {
             ? mastery.status === "needsPractice" : mastery.dueAt <= now);
 }
 
-function vocabularyTarget(record, level = "A1") {
+function vocabularyTarget(record) {
     const meaning = record.definition || record.meaning;
     return {id: record.senseId || wordId(record.word, meaning), word: record.word, meaning,
-        level: LEVELS.includes(record.level) ? record.level : level};
+        ...getVocabularyLevelMetadata(record)};
 }
 
 const empty = () => ({ grammar: {}, vocabulary: {}, recent: [], position: 0, nextFocus: "grammar", generationDeferrals: {} });
@@ -102,7 +102,9 @@ export function recordTranslationOutcome(task, result, {
     if (task.focus === "word" && result.word) {
         const observed = result.usedWords?.find((item) => item.word === task.target.word);
         const item = recordVocabularyPracticeOutcome(task, result.word, {assisted: assisted || wordHint, now, locale,
-            translation: observed?.translation, recordId: observed?.recordId});
+            translation: observed?.translation, recordId: observed?.recordId,
+            level: Object.hasOwn(result, "wordLevel") ? result.wordLevel
+                : observed && (!Object.hasOwn(observed, "levelVersion") || hasVocabularyLevelAssessment(observed)) ? observed.level : undefined});
         if (item) {
             if (state.generationDeferrals) delete state.generationDeferrals[task.target.id];
             state.vocabulary[task.target.id] = {
@@ -142,11 +144,11 @@ export function recordTranslationOutcome(task, result, {
         }
         for (const item of result.otherWords ?? []) {
             const matching = findVocabularyRecord(getLocalVocabularyWords(locale), {word: item.word, definition: item.meaning});
-            const target = vocabularyTarget(matching || {word: item.word, meaning: item.meaning}, task.level);
+            const target = vocabularyTarget(matching || {word: item.word, meaning: item.meaning});
             const previous = state.vocabulary[target.id];
             if (previous?.history.some(({ id }) => id === task.id)) continue;
             const observation = recordVocabularyPracticeOutcome({...task, target},
-                ["word_fit", "spelling", "omission"].includes(item.kind) ? "incorrect" : "untested", {now, targeted: false, locale});
+                ["word_fit", "spelling", "omission"].includes(item.kind) ? "incorrect" : "untested", {now, targeted: false, locale, level: item.level});
             if (observation) state.vocabulary[target.id] = {
                 ...observation.mastery, stage: observation.mastery.successfulUses, target,
                 history: observation.usageHistory.slice(-16).map((entry) => ({...entry, at: Date.parse(entry.occurredAt)})),
@@ -159,10 +161,10 @@ export function recordTranslationOutcome(task, result, {
 
 export function chooseTranslationTargets({
     state = readTranslationPractice(), rulePool, fixedRule, grammarStats = [],
-    knownWords = getLocalVocabularyWords(), level = "A1", previous = "", excluded = [], now = Date.now(), random = Math.random,
+    knownWords = getLocalVocabularyWords(), previous = "", excluded = [], now = Date.now(), random = Math.random,
 }) {
     const due = dueVocabularyRecords(knownWords, now).map((record) => ({
-        target: vocabularyTarget(record, level), mastery: record.mastery,
+        target: vocabularyTarget(record), mastery: record.mastery,
         priorSentences: (record.usageHistory ?? []).slice(-5).reverse().map((attempt) => attempt.sentence).filter(Boolean),
     })).filter(({target}) => !(state.generationDeferrals?.[target.id] > now)
         && !excluded.some((item) => item.focus === "word" && item.target.id === target.id));

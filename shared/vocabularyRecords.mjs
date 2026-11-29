@@ -1,5 +1,6 @@
 import {mergeVocabularyHistory} from "./vocabularyMastery.mjs";
 import {isVocabularyArticle} from "./vocabularyWords.mjs";
+import {getVocabularyLevelMetadata, hasVocabularyLevelAssessment, vocabularyLevelMetadata} from "./vocabularyLevels.mjs";
 
 export const vocabularyRecordKey = (record) => record.senseId || String(record.word ?? "").trim().toLowerCase();
 const normalized = (value) => String(value ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -29,7 +30,7 @@ export function correctVocabularyRecord(record, target, {locale = "uk-UA"} = {})
     const history = mergeVocabularyHistory(record.usageHistory);
     return {...record, word, senseId, definition, meaning: definition,
         translations: target.translation ? {[locale]: target.translation} : {},
-        level: target.level || record.level,
+        ...(Object.hasOwn(target, "levelVersion") ? getVocabularyLevelMetadata(target) : vocabularyLevelMetadata(target.level)),
         targetCorrections: [...correctionSources(record), source],
         identityAliases: [...new Set([...aliases(record), senseId])].sort(),
         baselineCounts: baselineCounts(record, history), usageHistory: history, _synced: false};
@@ -63,6 +64,8 @@ function mergeRecords(records) {
         || vocabularyRecordKey(a).localeCompare(vocabularyRecordKey(b))
         || (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0));
     const base = ordered[0];
+    const assessed = ordered.filter((record) => normalized(record.word) === normalized(base.word)
+        && hasVocabularyLevelAssessment(record)).sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0))[0];
     const history = mergeVocabularyHistory(...ordered.map((record) => record.usageHistory));
     const baselines = new Map();
     for (const record of ordered) {
@@ -82,6 +85,7 @@ function mergeRecords(records) {
     return {
         ...Object.assign({}, ...ordered.slice().reverse()),
         word: String(base.word).trim().toLowerCase(), senseId: base.senseId || null,
+        ...getVocabularyLevelMetadata(assessed),
         definition: base.definition || base.meaning || "",
         translations: Object.assign({}, ...ordered.slice().reverse()
             .filter((record) => normalized(record.word) === normalized(base.word)).map((record) => record.translations)),

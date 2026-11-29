@@ -6,6 +6,7 @@ import {
 } from "../src/services/translationPractice.js";
 
 import {getLocalVocabularyWords, mergeVocabularyWords} from "../src/services/vocabularyService.js";
+import {vocabularyLevelMetadata} from "../../../shared/vocabularyLevels.mjs";
 
 const DAY = 86400000;
 const now = 50 * DAY;
@@ -404,7 +405,7 @@ test("starter words and saved stale vocabulary tasks are rejected even if the ol
 
 test("legacy mistakes without dated events are due; unassessed correct records are not", () => {
     mergeVocabularyWords([{word: "home", meaning: "a place", attempts: 1, correctCount: 1},
-        {word: "reschedule", meaning: "arrange another time", level: "B2", previousMistakes: 1}]);
+        {word: "reschedule", meaning: "arrange another time", ...vocabularyLevelMetadata("B2"), previousMistakes: 1}]);
     const selected = pickWord(now, {level: "A1"});
     assert.equal(selected.target.word, "reschedule");
     assert.equal(selected.target.level, "B2");

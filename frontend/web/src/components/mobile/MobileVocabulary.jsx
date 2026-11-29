@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { ArrowRight, MagnifyingGlass, Stack } from "@phosphor-icons/react";
 import Pagination from "../Pagination.jsx";
 import { mobileCopy as t } from "./mobileCopy.js";
-import {formatVocabularyWord} from "../../../../../shared/vocabularyWords.mjs";
+import {formatVocabularyWord, getVocabularyTranslation} from "../../../../../shared/vocabularyWords.mjs";
 
 function statusLabel(status) {
     if (status === "learned") return t("Засвоєно", "Learned");
@@ -10,7 +10,7 @@ function statusLabel(status) {
     return t("Вивчається", "In progress");
 }
 
-export default function MobileVocabulary({ words, totalWords, loading, error, query, setQuery, statusFilter, setStatusFilter, filterLevel, setFilterLevel, sortKey, setSortKey, sortDir, setSortDir, page, totalPages, setPage, theme, getStatus, formatDate, summary, sentencesLeft }) {
+export default function MobileVocabulary({ words, totalWords, loading, error, query, setQuery, statusFilter, setStatusFilter, filterLevel, setFilterLevel, sortKey, setSortKey, sortDir, setSortDir, page, totalPages, setPage, theme, getStatus, formatDate, summary, sentencesLeft, locale = "uk-UA" }) {
     const navigate = useNavigate();
     return <main className="gl-mobile-page">
         <p className="gl-vocab-intro">{t("Слова з вашої практики", "Words from your practice")}</p>
@@ -29,7 +29,10 @@ export default function MobileVocabulary({ words, totalWords, loading, error, qu
             <p>{t("Ваш словник починається з практики. Перекладайте речення — тут з’являтимуться слова, які варто запам’ятати.", "Your vocabulary starts with practice. Translate sentences to collect words to remember here.")}</p>
         </div> : <div className="gl-list">
             {words.map((word) => <details className="gl-word" key={word.id || word.word}>
-                <summary><strong>{formatVocabularyWord(word.word)}</strong><span className="gl-row-subtitle">{word.meaning || "—"}{word.partOfSpeech ? ` · ${word.partOfSpeech}` : ""}</span></summary>
+                <summary>
+                    <span style={{fontSize: 22}}><strong>{formatVocabularyWord(word.word)}</strong> / {getVocabularyTranslation(word, locale) || "—"}</span>
+                    {word.definition && <span className="gl-row-subtitle" lang="en">{word.definition}{word.partOfSpeech ? ` · ${word.partOfSpeech}` : ""}</span>}
+                </summary>
                 <div className="gl-word-details"><p>{t("Рівень", "Level")}: {word.level || "—"} · {statusLabel(getStatus(word))}</p><p>{t("Спроб", "Attempts")}: {word.attempts || 0}</p><p>{t("Остання практика", "Last practice")}: {formatDate(word.lastPracticeAt)}</p></div>
             </details>)}
             {words.length === 0 && <p className="gl-empty">{t("За цими фільтрами слів немає.", "No words match these filters.")}</p>}

@@ -37,6 +37,51 @@ function lastPrompt(offset = -1) {
     return requests.at(offset).input.map((item) => item.content[0].text).join("\n");
 }
 
+test("incidental mistakes and the active word carry lexical levels independently of a B2 exercise", async () => {
+    const {evaluateTranslationPractice} = await import("../core/core.js");
+    replies.push({meaning: "incorrect", grammar: "correct", otherWords: [
+        {word: "be late", meaning: "arrive after the expected time", kind: "word_fit", level: "A1"},
+        {word: "exit", meaning: "a way out", kind: "word_fit", level: "A2"},
+    ]});
+    const result = await evaluateTranslationPractice({exercise: {focus: "grammar", rule: "MIXED_CONDITIONALS", level: "B2"},
+        source: "Якби я вийшов через інші двері, то не запізнився б.", userEnglish: "If I had used another entrance, I would not come lately."});
+    assert.deepEqual(result.otherWords.map(({word, level, levelSource}) => ({word, level, levelSource})),
+        [{word: "be late", level: "A1", levelSource: "lexical"}, {word: "exit", level: "A2", levelSource: "lexical"}]);
+    replies.push({meaning: "correct", word: "correct", wordLevel: "A1"});
+    const active = await evaluateTranslationPractice({exercise: {focus: "word", level: "B2", target: {word: "be late", meaning: "arrive after the expected time"}},
+        source: "Я запізнюся.", userEnglish: "I'll be late."});
+    assert.equal(active.wordLevel, "A1");
+});
+
+test("sense metadata reclassifies old words by meaning and never invents a level for an unclassified name", async () => {
+    const {translateVocabularySenses} = await import("../core/core.js");
+    replies.push({translations: [
+        {senseId: "late", translation: "запізнюватися", level: "A1"},
+        {senseId: "lie", translation: "розташовуватися", level: "B1"},
+        {senseId: "marina", translation: "Марина", level: null},
+    ]});
+    const result = await translateVocabularySenses({includeLevels: true, senses: [
+        {senseId: "late", word: "be late", meaning: "arrive after the expected time"},
+        {senseId: "lie", word: "lie", meaning: "be located somewhere"},
+        {senseId: "marina", word: "marina", meaning: "a female given name"},
+    ]});
+    assert.equal(result.late.level, "A1");
+    assert.equal(result.late.word, "be late");
+    assert.equal(result.lie.level, "B1");
+    assert.equal(result.marina.level, null);
+    assert.equal(result.marina.levelVersion, 1);
+    assert.match(lastPrompt(), /independently of the exercise/);
+});
+
+test("a missing per-word level in legacy vocabulary evaluation does not inherit the supplied B2 fallback", async () => {
+    const {evaluateVocabularyUsage} = await import("../core/core.js");
+    replies.push({words: [{word: "bag", correct: true, lexicalStatus: "real"}]},
+        {translations: [{word: "bag", translation: "сумка"}]});
+    const result = await evaluateVocabularyUsage({userAnswer: "bag", fallbackLevel: "B2"});
+    assert.equal(result.words[0].level, null);
+    assert.equal(result.words[0].levelVersion, 0);
+});
+
 test("generation repairs an incoherent sleep target to oversleep before validating its English example", async () => {
     const original = {word: "sleep", meaning: "oversleep; sleep longer than intended", level: "A2"};
     replies.push({text: "Я сегодня проспал.", en: ["I overslept today."], target: {

@@ -15,6 +15,7 @@ import {
     LEARNED_STATUS_COLOR,
 } from "../../theme.js";
 import { callVocabularyApi, callVocabularyTranslationsApi } from "../../services/api.js";
+import {refreshVocabularyMetadata} from "../../services/vocabularyMetadata.js";
 import { localizationService } from "../../localization/localizationService.js";
 import { off, on } from "../../services/events.js";
 import { getOverallAccuracy } from "../../services/dataService.js";
@@ -22,11 +23,10 @@ import {
     buildLocalVocabularySummary,
     getLocalVocabularyWords,
     mergeVocabularyWords,
-    saveVocabularySenseTranslations,
 } from "../../services/vocabularyService.js";
 import "./analytics.css";
 import MobileVocabulary from "../mobile/MobileVocabulary.jsx";
-import {formatVocabularyWord} from "../../../../../shared/vocabularyWords.mjs";
+import {formatVocabularyWord, getVocabularyTranslation} from "../../../../../shared/vocabularyWords.mjs";
 
 const WORDS_PER_PAGE = 10;
 
@@ -259,24 +259,12 @@ export default function VocabularyPage({ theme }) {
             setSummary(buildLocalVocabularySummary(items));
             setVocabularyState(items.length > 0 ? "ready" : state);
             setLoadError("");
-            const missing = items.filter((item) => item.senseId && item.definition
-                && !item.translations?.[locale] && !item.translations?.[locale.split("-")[0]]
-                && !requestedTranslations.current.has(`${locale}:${item.senseId}`)).slice(0, 24);
-            if (!missing.length) return;
-            for (const item of missing) requestedTranslations.current.add(`${locale}:${item.senseId}`);
-            void callVocabularyTranslationsApi({locale, senses: missing.map((item) => ({
-                senseId: item.senseId, word: item.word, meaning: item.definition,
-                existing: items.filter((other) => other.word === item.word && other.senseId !== item.senseId)
-                    .map((other) => ({recordId: other.senseId || other.word, meaning: other.definition || other.meaning,
-                        translation: other.meaning})),
-            }))}).then((response) => {
-                if (!response.isSuccess || !response.senseTranslations) return;
-                const translated = saveVocabularySenseTranslations(response.senseTranslations, locale);
-                if (!cancelled) {
+            void refreshVocabularyMetadata(items, {locale, request: callVocabularyTranslationsApi,
+                requested: requestedTranslations.current, isCancelled: () => cancelled, onUpdate: (translated) => {
                     setWords(translated);
                     setSummary(buildLocalVocabularySummary(translated));
-                }
-            }).catch((error) => console.error("Could not translate vocabulary senses:", error));
+                },
+            }).catch((error) => console.error("Could not refresh vocabulary metadata:", error));
         };
 
         if (!silent) setLoading(true);
@@ -628,6 +616,7 @@ export default function VocabularyPage({ theme }) {
                 filterLevel={filterLevel} setFilterLevel={setFilterLevel} sortKey={sortKey} setSortKey={setSortKey}
                 sortDir={sortDir} setSortDir={setSortDir} page={page} totalPages={totalPages} setPage={setPage}
                 theme={theme} getStatus={getDisplayStatus} formatDate={formatLastPractice}
+                locale={localizationService.getLocale() || "uk-UA"}
                 summary={summary} sentencesLeft={sentencesLeft} />
         </AppShell>;
     }
@@ -706,6 +695,7 @@ export default function VocabularyPage({ theme }) {
                                         paginatedWords.map((item, index) => {
                                             const isLastRow = index === paginatedWords.length - 1;
                                             const lastPractice = formatLastPractice(item.lastPracticeAt);
+                                            const translation = getVocabularyTranslation(item, localizationService.getLocale() || "uk-UA");
 
                                             if (isMobile) {
                                                 return (
@@ -719,10 +709,9 @@ export default function VocabularyPage({ theme }) {
                                                         <div style={{ ...wordNameStyle, flex: "1 1 auto" }}>
                                                             <span style={wordStyle}>
                                                                 {formatVocabularyWord(item.word)}
-                                                                {item.meaning && (
-                                                                    <span style={translationStyle}> / {item.meaning}</span>
-                                                                )}
+                                                                <span style={translationStyle}> / {translation || "—"}</span>
                                                             </span>
+                                                            {item.definition && <div lang="en" style={{...metaStyle, lineHeight: 1.45}}>{item.definition}</div>}
                                                             <div style={{ marginTop: 8 }}>
                                                                 <StatusChip status={getDisplayStatus(item)} />
                                                             </div>
@@ -758,10 +747,9 @@ export default function VocabularyPage({ theme }) {
                                                     <div style={wordNameStyle}>
                                                         <span style={wordStyle}>
                                                             {formatVocabularyWord(item.word)}
-                                                            {item.meaning && (
-                                                                <span style={translationStyle}> / {item.meaning}</span>
-                                                            )}
+                                                            <span style={translationStyle}> / {translation || "—"}</span>
                                                         </span>
+                                                        {item.definition && <div lang="en" style={{...metaStyle, lineHeight: 1.45}}>{item.definition}</div>}
                                                     </div>
                                                     <div style={tableDataStyle}>{item.attempts || 0}</div>
                                                     <div style={tableDataStyle}>{lastPractice}</div>

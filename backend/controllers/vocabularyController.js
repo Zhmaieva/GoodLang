@@ -87,7 +87,6 @@ export const vocabularyController = {
                     targetSentence: req.body?.targetSentence,
                     userAnswer: req.body?.userAnswer,
                     targetLocale: req.body?.targetLocale ?? "uk-UA",
-                    fallbackLevel: req.body?.level ?? "A1",
                 });
                 return res.json({ isSuccess: true, ...result });
             } catch (error) {
@@ -102,7 +101,7 @@ export const vocabularyController = {
 
                 if (Array.isArray(req.body?.senses)) {
                     const senseTranslations = await translateVocabularySenses({senses: req.body.senses,
-                        locale: req.body.locale ?? "uk-UA"});
+                        locale: req.body.locale ?? "uk-UA", includeLevels: req.body.includeLevels === true});
                     return res.json({isSuccess: true, senseTranslations});
                 }
                 const words = Array.isArray(req.body?.words) ? req.body.words : [];

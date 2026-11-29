@@ -3,6 +3,7 @@ import { normalizeVocabularyCandidate } from "../../core/vocabulary.js";
 import {getVocabularyMastery, mergeVocabularyHistory} from "../../../shared/vocabularyMastery.mjs";
 import {isVocabularyArticle} from "../../../shared/vocabularyWords.mjs";
 import {mergeVocabularyRecords} from "../../../shared/vocabularyRecords.mjs";
+import {getVocabularyLevelMetadata, hasVocabularyLevelAssessment} from "../../../shared/vocabularyLevels.mjs";
 
 const COLLECTION = "good_lang_vocabulary";
 const CAPTURE_VERSION = 5;
@@ -41,7 +42,7 @@ export function toVocabularyItem(doc) {
         word: doc.word,
         meaning: doc.translations?.uk ?? doc.meaning ?? "",
         translations: doc.translations ?? {},
-        level: doc.level ?? "",
+        ...getVocabularyLevelMetadata(doc),
         status,
         displayStatus: status,
         mastery,
@@ -74,7 +75,6 @@ export async function upsertVocabularyCandidates(userId, candidates = [], update
         const setFields = {
             userId,
             word: candidate.word,
-            level: candidate.level,
             partOfSpeech: candidate.partOfSpeech,
             source: candidate.source,
             example: candidate.example,
@@ -152,7 +152,7 @@ export async function upsertLocalVocabularyRecords(userId, records = [], updated
         bulk.find({ userId, word, senseId }).upsert().updateOne({
             $set: {
                 userId, word, senseId, ...(record.meaning && { meaning: record.meaning }), definition: record.definition || record.meaning || "",
-                level: record.level ?? null, levelSource: record.levelSource ?? null,
+                ...(hasVocabularyLevelAssessment(record) ? getVocabularyLevelMetadata(record) : {}),
                 translations: record.translations ?? {}, example: record.example ?? "",
                 correctStreak: Math.max(0, Number(record.correctStreak) || 0),
                 lastMistakeAt: record.lastMistakeAt ? new Date(record.lastMistakeAt) : null,
