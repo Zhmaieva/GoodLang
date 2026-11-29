@@ -51,6 +51,10 @@ function parsePractice(value) {
             ? { id: `${word}:${meaning}`, word, meaning, level: PRACTICE_LEVELS.has(target.level) ? target.level : "A1" } : null,
         recentSentences: strings(value.recentSentences, 5),
         examples: strings(value.examples, 2),
+        targetUses: (Array.isArray(value.targetUses) ? value.targetUses : []).slice(0, 2).map((use) => ({
+            word: typeof use?.word === "string" ? use.word.toLowerCase().slice(0, 60) : "",
+            fragment: typeof use?.fragment === "string" ? use.fragment.slice(0, 100) : "",
+        })),
         context: typeof value.context === "string" ? value.context.slice(0, 160) : "",
         knownVocabulary: (Array.isArray(value.knownVocabulary) ? value.knownVocabulary : []).filter((item) =>
             typeof item?.recordId === "string" && item.recordId.length <= 240 && typeof item.word === "string"
@@ -216,8 +220,9 @@ async function buildRuntimeTask({
         hint: sample.hint,
         ...(practice && {
             exercise: {
-                id: randomUUID(), focus: practice.focus, rule: sample.rules[0] ?? null, target: practice.target,
+                id: randomUUID(), focus: practice.focus, rule: sample.rules[0] ?? null, target: sample.target ?? practice.target,
                 reason: practice.reason, examples: sample.en, context: sample.context, level,
+                ...(sample.targetUses && {targetUses: sample.targetUses}),
             },
         }),
         options: undefined,

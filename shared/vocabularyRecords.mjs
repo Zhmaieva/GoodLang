@@ -1,4 +1,5 @@
 import {mergeVocabularyHistory} from "./vocabularyMastery.mjs";
+import {isVocabularyArticle} from "./vocabularyWords.mjs";
 
 export const vocabularyRecordKey = (record) => record.senseId || String(record.word ?? "").trim().toLowerCase();
 const normalized = (value) => String(value ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -6,6 +7,33 @@ const number = (value) => Math.max(0, Number(value) || 0);
 const aliases = (record) => [...new Set([vocabularyRecordKey(record), ...(record.identityAliases || [])])].sort();
 const meanings = (record) => new Set([record.definition, record.meaning, ...Object.values(record.translations || {})]
     .map(normalized).filter((value) => value && value !== normalized(record.word)));
+
+function correctionSources(record) {
+    return (Array.isArray(record.targetCorrections) ? record.targetCorrections : [])
+        .filter((source) => source && typeof source.word === "string" && typeof source.definition === "string")
+        .map((source) => ({word: source.word, senseId: String(source.senseId || source.word), definition: source.definition}));
+}
+
+function correctsRecord(corrected, original) {
+    return correctionSources(corrected).some((source) => normalized(source.word) === normalized(original.word)
+        && aliases(original).includes(source.senseId) && meanings(original).has(normalized(source.definition)));
+}
+
+export function correctVocabularyRecord(record, target, {locale = "uk-UA"} = {}) {
+    const word = String(target?.word ?? "").trim().toLowerCase();
+    const definition = String(target?.meaning ?? "").trim();
+    if (!/^[a-z]+(?:[ '-][a-z]+)*$/.test(word) || word.length > 60 || isVocabularyArticle(word)
+        || !definition || definition.length > 160 || normalized(word) === normalized(record.word)) return null;
+    const source = {word: record.word, senseId: vocabularyRecordKey(record), definition: record.definition || record.meaning || ""};
+    const senseId = typeof target.id === "string" && target.id ? target.id : `${word}:${definition}`;
+    const history = mergeVocabularyHistory(record.usageHistory);
+    return {...record, word, senseId, definition, meaning: definition,
+        translations: target.translation ? {[locale]: target.translation} : {},
+        level: target.level || record.level,
+        targetCorrections: [...correctionSources(record), source],
+        identityAliases: [...new Set([...aliases(record), senseId])].sort(),
+        baselineCounts: baselineCounts(record, history), usageHistory: history, _synced: false};
+}
 
 export function findVocabularyRecord(records, probe) {
     const word = normalized(probe.word);
@@ -30,7 +58,8 @@ function baselineCounts(record, history) {
 
 function mergeRecords(records) {
     // Prefer a stable, explicit sense ID; the bare word remains an alias for its old statistics.
-    const ordered = [...records].sort((a, b) => Number(Boolean(b.senseId)) - Number(Boolean(a.senseId))
+    const ordered = [...records].sort((a, b) => correctionSources(b).length - correctionSources(a).length
+        || Number(Boolean(b.senseId)) - Number(Boolean(a.senseId))
         || vocabularyRecordKey(a).localeCompare(vocabularyRecordKey(b))
         || (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0));
     const base = ordered[0];
@@ -54,7 +83,9 @@ function mergeRecords(records) {
         ...Object.assign({}, ...ordered.slice().reverse()),
         word: String(base.word).trim().toLowerCase(), senseId: base.senseId || null,
         definition: base.definition || base.meaning || "",
-        translations: Object.assign({}, ...ordered.slice().reverse().map((record) => record.translations)),
+        translations: Object.assign({}, ...ordered.slice().reverse()
+            .filter((record) => normalized(record.word) === normalized(base.word)).map((record) => record.translations)),
+        targetCorrections: [...new Map(ordered.flatMap(correctionSources).map((source) => [JSON.stringify(source), source])).values()],
         identityAliases: [...new Set(ordered.flatMap(aliases))].sort(), baselineCounts: baseline,
         usageHistory: history,
         attempts: count("attempts", (entry) => typeof entry.correct === "boolean"),
@@ -70,12 +101,14 @@ function mergeRecords(records) {
 export function mergeVocabularyRecords(records = []) {
     const groups = [];
     // Resolve explicit senses before assigning old records that have no sense identifier.
-    const ordered = records.filter((record) => record?.word).sort((a, b) => Number(Boolean(b.senseId)) - Number(Boolean(a.senseId)));
+    const ordered = records.filter((record) => record?.word).sort((a, b) => correctionSources(b).length - correctionSources(a).length
+        || Number(Boolean(b.senseId)) - Number(Boolean(a.senseId)));
     for (const record of ordered) {
         const sameWord = groups.filter((group) => normalized(group.word) === normalized(record.word));
         const recordAliases = new Set(aliases(record));
         const exact = sameWord.find((group) => aliases(group).some((key) => recordAliases.has(key)));
-        const matching = exact || findVocabularyRecord(sameWord, record);
+        const matching = groups.find((group) => correctsRecord(group, record) || correctsRecord(record, group))
+            || exact || findVocabularyRecord(sameWord, record);
         if (matching) groups[groups.indexOf(matching)] = mergeRecords([matching, record]);
         else groups.push(mergeRecords([record]));
     }

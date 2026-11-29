@@ -22,7 +22,7 @@ export function buildTrainingTaskCacheKey({
                                               locale = "",
                                           }) {
     const parts = [
-        "trainer-task-v8",
+        "trainer-task-v10",
         `scope:${scope || "level"}`,
         `level:${level || ""}`,
         `rule:${ruleId || ""}`,
@@ -95,6 +95,7 @@ export function prefetchTrainingTask(key, fetcher) {
         .then(fetcher)
         .then((task) => setCachedTrainingTask(key, task))
         .catch((error) => {
+            if (error?.code === "PRACTICE_QUEUE_EMPTY") throw error;
             console.error(error);
             return null;
         })

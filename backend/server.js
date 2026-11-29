@@ -53,6 +53,11 @@ app.use(async (req, res) => {
 // Global error handler (Catches all unhandled exceptions)
 app.use(errorHandler);
 
-app.listen(port, () => {
+app.listen(port, (error) => {
+    if (error) {
+        console.error(`Could not start server on port ${port}: ${error.message}`);
+        process.exitCode = 1;
+        return;
+    }
     console.log(`Server is running on port ${port}`);
 });

@@ -1,7 +1,9 @@
-import { LEVEL_RULES, RULE_LABELS } from "../utils/rules";
+import { LEVEL_RULES, RULE_LABELS } from "../utils/rules.js";
 import {callDataSyncApi} from "./api.js";
 import {emit} from "./events.js";
 import {getLocalVocabularyRecords, markLocalVocabularySynced, mergeVocabularyWords} from "./vocabularyService.js";
+import {getGrammarMasteries, repairGrammarAnswers} from "./grammarService.js";
+import {getGrammarMastery, grammarAnswerMetadata} from "../../../../shared/grammarMastery.mjs";
 
 const STORAGE_KEY = "answers_data";
 const STORAGE_KEY_SEED = "samples_seed";
@@ -78,6 +80,9 @@ function mergeAnswersById(localAll, serverAnswers, serverTime) {
             date: a.date,
             deviceId: a.deviceId ?? null,
             _serverUpdatedAt: serverTime ?? null,
+            ...grammarAnswerMetadata(map.get(a.id)),
+            ...grammarAnswerMetadata(a),
+            assisted: a.assisted === true || map.get(a.id)?.assisted === true,
         });
     }
 
@@ -117,7 +122,7 @@ export async function syncWithServer() {
         const server = await callDataSyncApi(payload);
         if (!server?.isSuccess) return;
 
-        mergedAll = mergeAnswersById(mergedAll, server.answers, server.serverTime);
+        mergedAll = mergeAnswersById(getAnswers(), server.answers, server.serverTime);
         saveAnswers(mergedAll);
         if (localVocabulary.length) markLocalVocabularySynced(localVocabulary);
         if (server.vocabulary) mergeVocabularyWords(server.vocabulary);
@@ -156,7 +161,7 @@ export async function syncWithServer() {
         if (!server?.isSuccess) return;
 
         // merge and persist after each chunk
-        mergedAll = mergeAnswersById(mergedAll, server.answers, server.serverTime);
+        mergedAll = mergeAnswersById(getAnswers(), server.answers, server.serverTime);
         saveAnswers(mergedAll);
         if (localVocabulary.length) markLocalVocabularySynced(localVocabulary);
         if (server.vocabulary) mergeVocabularyWords(server.vocabulary);
@@ -233,20 +238,23 @@ export function getSeed() {
 }
 
 
-export function addAnswer(scores, rules, level) {
+export function addAnswer(scores, rules, level, {now = Date.now(), ...context} = {}) {
     const deviceId = getDeviceId();
-    const now = new Date().toISOString();
+    const date = new Date(now).toISOString();
 
     const data = [...getAnswers()];
 
     for (let i = 0; i < rules.length; i++) {
+        if (context.practiceId && data.some((answer) => answer.rule === rules[i]
+            && answer.practiceId === context.practiceId)) continue;
         const answer = {
             id: uuidv4(),    // stable unique id for this answer
             rule: rules[i],
             score: Number(scores[i]) * 100,
             level: level ?? null,
-            date: now,                  // original creation time
+            date,
             deviceId,
+            ...grammarAnswerMetadata(context),
         };
         data.push(answer);
     }
@@ -258,7 +266,16 @@ export function addAnswer(scores, rules, level) {
 export function getAnswers() {
     try {
         const data = localStorage.getItem(STORAGE_KEY);
-        return JSON.parse(data) ?? [];
+        const stored = JSON.parse(data) ?? [];
+        const answers = repairGrammarAnswers(stored);
+        if (answers !== stored) {
+            try {
+                saveAnswers(answers);
+            } catch {
+                // Keep recovered results visible even when local storage is temporarily full.
+            }
+        }
+        return answers;
     } catch {
         return []
     }
@@ -315,14 +332,8 @@ function latestDateISO(items) {
     return new Date(Math.max(...ts)).toISOString();
 }
 
-export function statusFor(accuracy, attempts) {
-    if (attempts === 0)
-        return "not defined";
-    // needs practice: (<5 attempts AND accuracy < 75) OR accuracy < 30
-    if (accuracy < 50) return "needs practice";
-    // learned: accuracy > 80 AND attempts > 5
-    if (accuracy > 70) return "learned";
-    return "in progress";
+export function statusFor(answers, history = []) {
+    return getGrammarMastery({answers, history}).status;
 }
 
 // --- API ---
@@ -355,6 +366,7 @@ export function getAllStatistics() {
     const validAnswers = allAnswers.filter(
         a => a && a.rule && KNOWN_RULES.has(a.rule)
     );
+    const masteries = getGrammarMasteries(validAnswers);
 
     // 3️⃣ Final list of rules to report on
     const ruleIds = [...KNOWN_RULES];
@@ -395,7 +407,8 @@ export function getAllStatistics() {
                 attemptsNumber,
                 lastAttemptDate,
                 attemptsLast7Days: attemptsLast7DaysForRule(ruleId),
-                status: statusFor(accuracy, attemptsNumber),
+                mastery: masteries[ruleId] ?? getGrammarMastery(),
+                status: masteries[ruleId]?.status ?? "not defined",
             };
         })
         .sort((a, b) =>
@@ -493,26 +506,9 @@ export function getAllAnswersCount() {
 
 // Count of learned rules (all levels combined)
 export function getLearnedRulesCount() {
-    const all = getAnswers();
-
-    // All known rules from LEVEL_RULES
-    const allRules = Object.values(LEVEL_RULES).flat();
-
-    // Group attempts by rule (ignore level)
-    const byRule = new Map();
-    for (const a of all) {
-        if (!byRule.has(a.rule)) byRule.set(a.rule, []);
-        byRule.get(a.rule).push(a);
-    }
-
-    let learned = 0;
-    for (const rule of allRules) {
-        const attempts = byRule.get(rule) || [];
-        const acc = averageAccuracyPercent(attempts);
-        const n = attempts.length;
-        if (statusFor(acc, n) === "learned") learned++;
-    }
-    return learned;
+    const masteries = getGrammarMasteries(getAnswers());
+    return [...new Set(Object.values(LEVEL_RULES).flat())]
+        .filter((rule) => masteries[rule]?.status === "learned").length;
 }
 
 /**
@@ -611,6 +607,7 @@ export function inferUserLevel() {
     }
 
     const answers = getAnswers(); // [{score, rule, level, date}, ...]
+    const grammarMasteries = getGrammarMasteries(answers);
     if (!answers.length) {
         return {
             level: "a1",
@@ -697,9 +694,7 @@ export function inferUserLevel() {
             for (const r of rulesInLevel) {
                 const attempts = byRule.get(r) || [];
                 if (attempts.length >= minAttemptsPerRule) rulesWithMinAttempts++;
-                const accR = averageAccuracyPercent(attempts);
-                const statusR = statusFor(accR, attempts.length);
-                if (statusR === "learned") learnedCount++;
+                if (grammarMasteries[r]?.status === "learned") learnedCount++;
             }
 
             const attempts = lvlAnswers.length;

@@ -18,6 +18,7 @@ import { CaretDown, CaretUp, Printer, SpinnerGap } from "@phosphor-icons/react";
 export default function RulesTable({
                                        account,
                                        rows,
+                                       filterKey = "",
                                        pct,
                                        statusOf,
                                        fmtDate,
@@ -164,7 +165,7 @@ export default function RulesTable({
 
     useEffect(() => {
         setPage(1);
-    }, [rows, sortKey, sortDir]);
+    }, [filterKey, sortKey, sortDir]);
 
     useEffect(() => {
         setPage((currentPage) => Math.min(currentPage, totalPages));

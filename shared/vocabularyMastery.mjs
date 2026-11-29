@@ -18,8 +18,9 @@ export function mergeVocabularyHistory(...histories) {
                 : typeof item.correct === "boolean" ? (item.correct ? "correct" : "incorrect") : "uncertain";
             const id = String(item.id ?? `legacy:${time}:${outcome}:${item.sentence ?? ""}`);
             const prior = entries.get(id);
-            // A later uncertain response must not erase a completed assessment.
-            const latest = prior && outcome === "uncertain" && prior.outcome !== "uncertain" ? prior : item;
+            // Neutral observations must not erase confirmed use when corrected records or device histories merge.
+            const latest = prior && ((outcome === "uncertain" && prior.outcome !== "uncertain")
+                || (["untested", "seen"].includes(outcome) && ["correct", "incorrect"].includes(prior.outcome))) ? prior : item;
             const resolvedOutcome = latest === prior ? prior.outcome : outcome;
             const assisted = item.assisted === true || prior?.assisted === true;
             entries.set(id, {

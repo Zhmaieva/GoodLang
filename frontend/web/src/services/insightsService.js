@@ -1,4 +1,5 @@
-import {averageAccuracyPercent, getAnswers, inferUserLevel, statusFor} from "./dataService.js";
+import {getAnswers, inferUserLevel} from "./dataService.js";
+import {getGrammarMasteries} from "./grammarService.js";
 import {LEVEL_RULES} from "../utils/rules.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -12,111 +13,20 @@ export const LEVEL_MAP_TO = {
 };
 
 function computeRuleLearningDurations() {
-    const answers = getAnswers();
-    if (!answers.length) return [];
-
-    const byRule = new Map();
-    for (const a of answers) {
-        if (!a?.rule || !a?.date) continue;
-        if (!byRule.has(a.rule)) byRule.set(a.rule, []);
-        byRule.get(a.rule).push(a);
-    }
-
+    const masteries = getGrammarMasteries(getAnswers());
     const durations = [];
-
-    for (const [ruleId, list] of byRule.entries()) {
-
-        if (!list.length) continue;
-
-        // Sort attempts by real timestamp
-        const sorted = [...list].sort(
-            (x, y) => new Date(x.date).getTime() - new Date(y.date).getTime()
-        );
-
-        let firstTs = new Date(sorted[0].date).getTime();
-        if (!Number.isFinite(firstTs)) continue;
-
-        // --- group attempts by day ---
-        const byDay = new Map(); // day string -> { attempts: [], lastTs }
-        for (const a of sorted) {
-            const ts = new Date(a.date).getTime();
-            if (!Number.isFinite(ts)) continue;
-            const day = a.date.slice(0, 10); // YYYY-MM-DD
-
-            if (!byDay.has(day)) {
-                byDay.set(day, { attempts: [], lastTs: ts });
-            }
-            const bucket = byDay.get(day);
-            bucket.attempts.push(a);
-            if (ts > bucket.lastTs) bucket.lastTs = ts;
-        }
-
-        // process days in chronological order
-        const days = [...byDay.entries()].sort(
-            (a, b) => a[1].lastTs - b[1].lastTs
-        );
-
-        let cumulative = [];
-        let lastStatus = null;
-
-        // we keep only the **latest** stable learned moment
-        let latestLearned = null; // { rule, days, learnedAt }
-
-        for (const [, info] of days) {
-            const { attempts, lastTs } = info;
-
-            // accumulate all attempts up to this day
-            cumulative.push(...attempts);
-
-            // accuracy based on all attempts so far
-            const acc = averageAccuracyPercent(cumulative);
-            const status = statusFor(acc, cumulative.length);
-
-            // if 'forgot' the rule, then reset learning clock
-            if (status !== "learned" && lastStatus === "learned") {
-                firstTs = lastTs;
-            }
-
-            // transition: non-learned -> learned
-            if (status === "learned" && lastStatus !== "learned") {
-                let diffDays = (lastTs - firstTs) / DAY_MS;
-                if (!Number.isFinite(diffDays) || diffDays < 0) diffDays = 0;
-
-                // overwrite previous candidate: we only need the **latest** one
-                latestLearned = {
-                    rule: ruleId,
-                    days: diffDays,
-                    learnedAt: lastTs,
-                };
-            }
-
-            lastStatus = status;
-        }
-
-        // overall last timestamp for this rule (last day)
-        const lastGlobalTs = Date.now();
-
-        // CASE 1: rule is currently learned → use the last stable learned moment
-        if (latestLearned && lastStatus === "learned") {
-            durations.push(latestLearned);
-            continue;
-        }
-
-        // CASE 2: rule has attempts but is NOT learned enough → include with penalty
-        if (sorted.length > 0 && Number.isFinite(lastGlobalTs)) {
-            let daysSoFar = (lastGlobalTs - firstTs) / DAY_MS;
-            if (!Number.isFinite(daysSoFar) || daysSoFar < 0) daysSoFar = 0;
-
-            const penalizedDays = daysSoFar * PENALTY_FACTOR;
-
-            durations.push({
-                rule: ruleId,
-                days: penalizedDays,
-                learnedAt: lastGlobalTs, // "current horizon"
-            });
-        }
+    for (const [rule, mastery] of Object.entries(masteries)) {
+        const attempts = mastery.history.filter((attempt) => attempt.outcome === "incorrect"
+            || (!attempt.assisted && attempt.outcome === "correct"));
+        if (!attempts.length) continue;
+        const learned = mastery.status === "learned";
+        const end = learned ? mastery.learnedAt : Date.now();
+        const cycle = attempts.filter((attempt) => attempt.at <= end);
+        const first = [...cycle].reverse().find((attempt) => attempt.outcome === "incorrect") ?? cycle[0];
+        if (!first) continue;
+        const days = Math.max(0, (end - first.at) / DAY_MS);
+        durations.push({rule, days: learned ? days : days * PENALTY_FACTOR, learnedAt: end});
     }
-
     return durations;
 }
 
@@ -218,23 +128,9 @@ export function rawEstimate() {
         return { nextLevels: null, days: null };
     }
 
-    // 3) Поточний статус правил наступного рівня
-    const byRule = new Map();
-    for (const a of answers) {
-        if (!a?.rule) continue;
-        if (!rulesInNextLevel.includes(a.rule)) continue;
-
-        if (!byRule.has(a.rule)) byRule.set(a.rule, []);
-        byRule.get(a.rule).push(a);
-    }
-
-    let learnedNow = 0;
-    for (const ruleId of rulesInNextLevel) {
-        const attempts = byRule.get(ruleId) || [];
-        const acc = averageAccuracyPercent(attempts);
-        const st = statusFor(acc, attempts.length);
-        if (st === "learned") learnedNow++;
-    }
+    // 3) Use the same grammar states as analytics and the exercise queue.
+    const masteries = getGrammarMasteries(answers);
+    const learnedNow = rulesInNextLevel.filter((rule) => masteries[rule]?.status === "learned").length;
 
     const totalRules = rulesInNextLevel.length;
 

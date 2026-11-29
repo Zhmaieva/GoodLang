@@ -1,4 +1,5 @@
 import { connectDB } from "../mongo.js";
+import {grammarAnswerMetadata} from "../../../shared/grammarMastery.mjs";
 
 export async function upsertAnswers(userId, deviceId, answers, updatedOn) {
     if (!answers?.length) return;
@@ -23,6 +24,7 @@ export async function upsertAnswers(userId, deviceId, answers, updatedOn) {
                     score: a.score,
                     date: createdDate,
                     deviceId: a.deviceId ?? deviceId,
+                    ...grammarAnswerMetadata(a),
                     updatedAt: updatedOn, // server authoritative
                 },
                 $setOnInsert: {
@@ -54,6 +56,7 @@ export async function getAnswersSince(userId, since) {
         score: d.score,
         date: d.date instanceof Date ? d.date.toISOString() : d.date,
         deviceId: d.deviceId,
+        ...grammarAnswerMetadata(d),
         updatedAt: d.updatedAt instanceof Date ? d.updatedAt.toISOString() : d.updatedAt,
     }));
 }

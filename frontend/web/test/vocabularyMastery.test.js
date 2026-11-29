@@ -5,6 +5,7 @@ import {
     getLocalVocabularyRecords, getLocalVocabularyWords, markLocalVocabularySynced,
     buildLocalVocabularySummary, mergeVocabularyWords, recordVocabularyPracticeOutcome, saveLocalVocabularyEvaluation,
     saveVocabularySenseTranslations, buildVocabularyContext,
+    correctLocalVocabularyTarget,
 } from "../src/services/vocabularyService.js";
 
 const DAY = 86400000;
@@ -26,6 +27,50 @@ beforeEach(() => {
 function learn() {
     recordVocabularyPracticeOutcome(task("first"), "correct", {now: start});
 }
+
+test("sleep with oversleep meaning is repaired in the dictionary, learns from overslept and survives stale sync", () => {
+    const old = {word: "sleep", senseId: "sleep:oversleep", definition: "oversleep; sleep longer than intended",
+        translations: {"ru-RU": "спать"}, attempts: 1, mistakeCount: 1, lastPracticeAt: new Date(start).toISOString(),
+        usageHistory: [{id: "old-sleep-error", occurredAt: new Date(start).toISOString(), outcome: "incorrect", targeted: false,
+            sentence: "Я заснул.", assisted: false}]};
+    mergeVocabularyWords([old], "ru-RU");
+    const original = {id: old.senseId, word: old.word, meaning: old.definition};
+    const fixed = {id: "oversleep:longer", word: "oversleep", meaning: "sleep longer than intended", translation: "проспать", level: "B1"};
+    const repaired = correctLocalVocabularyTarget(original, fixed, {locale: "ru-RU", now: start + DAY});
+    assert.equal(repaired.word, "oversleep");
+    assert.equal(repaired.meaning, "проспать");
+    assert.equal(repaired.attempts, 1);
+    assert.equal(repaired.lastPracticeAt, old.lastPracticeAt);
+    assert.equal(repaired.status, "needsPractice");
+    const exercise = {id: "overslept-check", focus: "word", target: fixed, level: "B1", sentence: "Я проспал."};
+    recordTranslationOutcome(exercise, {meaning: "correct", word: "correct"}, {locale: "ru-RU", now: start + DAY});
+    mergeVocabularyWords([old], "ru-RU");
+    assert.equal(getLocalVocabularyWords("ru-RU").length, 1);
+    const result = getLocalVocabularyWords("ru-RU")[0];
+    assert.equal(result.word, "oversleep");
+    assert.equal(result.status, "learned");
+    assert.equal(result.attempts, 2);
+    assert.equal(result.mastery.dueAt, start + 15 * DAY);
+    assert.equal(result.translations["ru-RU"], "проспать");
+    assert.equal(canUseTranslationExercise({id: "old-cache", focus: "word", target: original}, undefined, {now: start + DAY}), false);
+});
+
+test("the reported previously accepted overslept observation merges into the corrected record without losing its evidence", () => {
+    mergeVocabularyWords([{word: "sleep", definition: "oversleep; sleep longer than intended", attempts: 1, mistakeCount: 1}]);
+    const oldTarget = {id: "sleep", word: "sleep", meaning: "oversleep; sleep longer than intended"};
+    const exercise = {id: "reported-check", focus: "word", target: oldTarget, level: "B1", sentence: "Я проспал."};
+    recordTranslationOutcome(exercise, {meaning: "correct", word: "untested", usedWords: [
+        {word: "oversleep", meaning: "sleep longer than intended", translation: "проспать", level: "B1"},
+    ]}, {locale: "ru-RU", now: start});
+    const repaired = correctLocalVocabularyTarget(oldTarget, {word: "oversleep", meaning: "sleep longer than intended",
+        translation: "проспать", level: "B1"}, {locale: "ru-RU", now: start + DAY});
+    assert.equal(getLocalVocabularyWords().length, 1);
+    assert.equal(repaired.status, "learned");
+    assert.equal(repaired.attempts, 2);
+    assert.equal(repaired.correctCount, 1);
+    assert.equal(repaired.usageHistory.find((entry) => entry.id === exercise.id).outcome, "correct");
+    assert.equal(repaired.mastery.dueAt, start + 14 * DAY);
+});
 
 test("the reported bread/buy sentence increments both words once and migrates the old buy counter", () => {
     localStorage.setItem("goodlang_vocabulary_local_version", "8");

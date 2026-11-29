@@ -10,6 +10,16 @@ const attempt = (id, days, overrides = {}) => ({
 });
 const mastery = (usageHistory) => getVocabularyMastery({usageHistory});
 
+test("confirmed use cannot be replaced by a neutral observation when a repaired target merges with its old record", () => {
+    const confirmed = {id: "overslept", outcome: "correct", targeted: true, assisted: false,
+        sentence: "Я проспал.", occurredAt: "2026-11-29T12:00:00.000Z"};
+    for (const neutral of ["untested", "uncertain"]) {
+        const result = getVocabularyMastery({usageHistory: [confirmed, {...confirmed, outcome: neutral}]});
+        assert.equal(result.status, "learned");
+        assert.equal(result.successfulUses, 1);
+    }
+});
+
 test("unassessed words stay in progress regardless of their old saved status", () => {
     for (const usageHistory of [[], [attempt("incidental", 0, {targeted: false})],
         [attempt("neutral", 0, {outcome: "untested"})],

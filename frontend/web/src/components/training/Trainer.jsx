@@ -45,7 +45,7 @@ import {
     saveLocalVocabularyTranslations,
 } from "../../services/vocabularyService.js";
 import {
-    chooseTranslationTargets,
+    requestTranslationExercise,
     canUseTranslationExercise,
     recordTranslationHelp,
     recordTranslationOutcome,
@@ -205,6 +205,7 @@ export default function Trainer({
     const [mode, setMode] = useState("check"); // "check" | "next"
     const [isError, setIsError] = useState(false);
     const [loadError, setLoadError] = useState("");
+    const [practiceQueueEmpty, setPracticeQueueEmpty] = useState(false);
     const [locked, setLocked] = useState(false);
 
     const [taskText, setTaskText] = useState("Loading task…");
@@ -801,25 +802,13 @@ export default function Trainer({
         const taskType = Number(overrideTaskType ?? getRequestedTaskType());
         const settings = {
             rulePool: LEVEL_RULES[level], fixedRule, grammarStats: getAllStatistics(),
-            knownWords: getLocalVocabularyWords(locale), level, previous: avoidSentence,
+            knownWords: taskType === 0 ? getLocalVocabularyWords(locale) : [], level, locale, previous: avoidSentence,
         };
-        const excluded = [];
-        let result;
-        for (let attempt = 0; attempt < 3; attempt += 1) {
-            const practice = chooseTranslationTargets({ ...settings, excluded });
-            if (!practice) throw new Error("No available exercise targets.");
-            try {
-                result = await callTranslateAPI({
-                    rules: practice.rule ? [practice.rule] : [], level, seed, skip, task_type: taskType,
-                    use_same_task_type: getUseSameTaskType(), userLocale: locale, avoidSentence,
-                    ...(taskType === 0 && { practice }),
-                });
-                break;
-            } catch (error) {
-                if (error.code !== "AI_PRACTICE_PAIR" || attempt === 2) throw error;
-                excluded.push(practice);
-            }
-        }
+        const result = await requestTranslationExercise(settings, (practice) => callTranslateAPI({
+            rules: practice.rule ? [practice.rule] : [], level, seed, skip, task_type: taskType,
+            use_same_task_type: getUseSameTaskType(), userLocale: locale, avoidSentence,
+            ...(taskType === 0 && { practice }),
+        }));
 
         if (!result.allowed && !suppressLimitState) {
             setLocked(true);
@@ -890,6 +879,9 @@ export default function Trainer({
 
         try {
             setControlsDisabled(true);
+            setPracticeQueueEmpty(false);
+            setIsError(false);
+            setLoadError("");
             setAnswer("");
             setGapSelected(null);
             setWeakRules([]);
@@ -912,10 +904,15 @@ export default function Trainer({
                 taskTypeOverride: overrideTaskType,
             });
             const cachedTaskCandidate = getCachedTrainingTask(cacheKey);
+            const cachedGap = Number(cachedTaskCandidate?.taskType ?? 0) === 1;
+            const cachedExercise = cachedTaskCandidate?.exercise ?? (cachedGap
+                ? {focus: "grammar", rule: cachedTaskCandidate?.rules?.[0]} : null);
             const cachedTask = cachedTaskCandidate?.allowed === false
-                || (!gapsAvailable && Number(cachedTaskCandidate?.taskType ?? 0) === 1)
-                || (Number(cachedTaskCandidate?.taskType ?? 0) === 0
-                    && !canUseTranslationExercise(cachedTaskCandidate?.exercise)) ? null : cachedTaskCandidate;
+                || (!gapsAvailable && cachedGap)
+                || !canUseTranslationExercise(cachedExercise, undefined, {
+                    fixedRule: nextRule, rulePool: LEVEL_RULES[selectedDifficulty],
+                    knownWords: cachedGap ? [] : undefined,
+                }) ? null : cachedTaskCandidate;
 
             if (cachedTaskCandidate && !cachedTask) {
                 clearCachedTrainingTask(cacheKey);
@@ -986,6 +983,10 @@ export default function Trainer({
                 setNextOptions([]);
             }
         } catch (e) {
+            if (e?.code === "PRACTICE_QUEUE_EMPTY") {
+                setPracticeQueueEmpty(true);
+                return;
+            }
             console.error(e);
             setLoadError(translationFailureMessage(e, e?.code?.startsWith("AI_")
                 ? mobileText("Генерація речень тимчасово недоступна.", "Sentence generation is temporarily unavailable.")
@@ -1084,15 +1085,26 @@ export default function Trainer({
                 if (!data.allowed || !data.assessment) throw new Error("Missing translation assessment.");
                 const result = data.assessment;
                 const wordHint = assistanceRef.current === "wordHint";
+                const grammarHint = assistanceRef.current === "grammarHint";
+                const evaluatedAt = Date.now();
+                const prevAttemptsLeft = exercise.focus === "grammar" && ["correct", "incorrect"].includes(result.grammar)
+                    ? getOverallAccuracy()?.attemptsLeft : undefined;
                 const recorded = recordTranslationOutcome({ ...exercise, sentence: textToTranslate }, result, {
-                    wordHint, locale: localizationService.getLocale(),
+                    wordHint, grammarHint, now: evaluatedAt, locale: localizationService.getLocale(),
                 });
-                if (recorded.grammar && ["correct", "incorrect"].includes(result.grammar)) {
-                    const prevAttemptsLeft = getOverallAccuracy()?.attemptsLeft;
-                    addAnswer([Number(result.grammar === "correct")], [exercise.rule], exercise.level);
+                const primaryGrammarScored = recorded.grammar && ["correct", "incorrect"].includes(result.grammar);
+                if (primaryGrammarScored) {
+                    addAnswer([Number(result.grammar === "correct")], [exercise.rule], exercise.level, {
+                        practiceId: exercise.id, sentence: textToTranslate, assisted: grammarHint, now: evaluatedAt,
+                    });
                     if (prevAttemptsLeft === 1 && getOverallAccuracy()?.attemptsLeft === 0) trackMetaCustomEvent("CompleteEvaluation");
-                    emit("weeklyProgressUpdate");
                 }
+                for (const rule of recorded.otherGrammar ?? []) {
+                    const level = Object.entries(LEVEL_RULES).find(([, rules]) => rules.includes(rule))?.[0];
+                    addAnswer([0], [rule], level, {practiceId: exercise.id, sentence: textToTranslate,
+                        assisted: grammarHint || wordHint, now: evaluatedAt});
+                }
+                if (primaryGrammarScored || recorded.otherGrammar?.length) emit("weeklyProgressUpdate");
                 if (recorded.word || recorded.vocabulary || result.otherWords?.length) emit("vocabularyUpdated");
                 if (freeTraining) emit("marathonProgressUpdateHardRefresh");
                 if (result.meaning !== "uncertain") clearCurrentTaskCache();
@@ -1197,7 +1209,9 @@ export default function Trainer({
             setIsDetailedFeedbackLoading(false);
 
             const prevAttemptsLeft = getOverallAccuracy()?.attemptsLeft ?? 0;
-            addAnswer(data.scores || [], rules, data.level);
+            addAnswer(data.scores || [], rules, data.level, {
+                sentence: taskType === "gap" ? (gapSentence || "").toString() : textToTranslate,
+            });
             const newAttemptsLeft = getOverallAccuracy()?.attemptsLeft ?? 0;
             if (prevAttemptsLeft === 1 && newAttemptsLeft === 0) trackMetaCustomEvent("CompleteEvaluation");
 
@@ -1278,7 +1292,9 @@ export default function Trainer({
                     selectedDifficulty: difficulty,
                     overrideTaskType: Number(currentTaskTypeParam),
                     avoidSentence: taskType === "gap" ? (gapSentence || "") : (textToTranslate || ""),
-                }).then();
+                }).catch((error) => {
+                    if (error?.code !== "PRACTICE_QUEUE_EMPTY") console.error(error);
+                });
             }
 
             saveSeed({seed, skip: data.skip ?? (skip + 1)});
@@ -1516,7 +1532,19 @@ export default function Trainer({
         if (taskMode === "combined") setNextRequestedTaskType(0);
     }
 
-    return isError ? (
+    return practiceQueueEmpty ? (
+        <div role="status" style={{width: "100%", maxWidth: 520, margin: "auto", textAlign: "center", color: theme.text}}>
+            <h2>{mobileText("Усі доступні завдання виконано", "All available exercises are complete")}</h2>
+            <p>{mobileText(
+                "Повернися до повторення пізніше або обери інший рівень чи окреме правило.",
+                "Come back for your next review, or choose another level or a specific rule.",
+            )}</p>
+            <button type="button" onClick={() => reloadApp()} style={{
+                marginTop: 16, padding: "12px 20px", border: 0, borderRadius: 12,
+                background: theme.accent, color: "#fff", cursor: "pointer", font: "inherit",
+            }}>{mobileText("Перевірити знову", "Check again")}</button>
+        </div>
+    ) : isError ? (
         <div
             role="alert"
             style={{
@@ -1558,6 +1586,7 @@ export default function Trainer({
                     targetRule={exercise ? exercise.rule : rules[0]}
                     exerciseFocus={exercise?.focus}
                     exerciseContext={exercise?.context}
+                    exerciseExamples={exercise?.examples}
                     onHint={exercise?.focus === "grammar" ? () => {
                         assistanceRef.current = "grammarHint";
                         recordTranslationHelp(exercise.id, "grammarHint");

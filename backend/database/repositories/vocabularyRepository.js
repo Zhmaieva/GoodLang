@@ -36,6 +36,7 @@ export function toVocabularyItem(doc) {
         senseId: doc.senseId ?? null,
         definition: doc.definition || doc.meaning || "",
         identityAliases: doc.identityAliases,
+        targetCorrections: doc.targetCorrections,
         baselineCounts: doc.baselineCounts,
         word: doc.word,
         meaning: doc.translations?.uk ?? doc.meaning ?? "",
@@ -159,6 +160,7 @@ export async function upsertLocalVocabularyRecords(userId, records = [], updated
             },
             // Merge events rather than replacing another device's learning history.
             $addToSet: {usageHistory: {$each: usageHistory},
+                targetCorrections: {$each: record.targetCorrections},
                 identityAliases: {$each: record.identityAliases}, baselineCounts: {$each: record.baselineCounts}},
             $max: {
                 attempts: Math.max(0, Number(record.attempts) || 0),

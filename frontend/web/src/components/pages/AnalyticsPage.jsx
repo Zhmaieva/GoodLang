@@ -218,6 +218,7 @@ export default function AnalyticsPage({theme}) {
                                 account={account}
                                 theme={theme}
                                 rows={tableRows}
+                                filterKey={JSON.stringify([filterLevel, statusFilter, query])}
                                 pct={pct}
                                 statusOf={statusOf}
                                 fmtDate={fmtDate}

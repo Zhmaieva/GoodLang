@@ -1,6 +1,6 @@
 import {getVocabularyMastery, mergeVocabularyHistory} from "../../../../shared/vocabularyMastery.mjs";
 import {isVocabularyArticle} from "../../../../shared/vocabularyWords.mjs";
-import {findVocabularyRecord, mergeVocabularyRecords, vocabularyRecordKey} from "../../../../shared/vocabularyRecords.mjs";
+import {correctVocabularyRecord, findVocabularyRecord, mergeVocabularyRecords, vocabularyRecordKey} from "../../../../shared/vocabularyRecords.mjs";
 
 const STORAGE_KEY = "goodlang_vocabulary_local";
 const STORAGE_VERSION_KEY = "goodlang_vocabulary_local_version";
@@ -159,6 +159,7 @@ function toVocabularyItem(record, locale = record.displayLocale) {
         senseId: record.senseId || null,
         definition: record.definition || record.meaning || "",
         identityAliases: record.identityAliases,
+        targetCorrections: record.targetCorrections,
         baselineCounts: record.baselineCounts,
         word,
         meaning: record.translations?.[displayLocale]
@@ -187,6 +188,23 @@ export function getLocalVocabularyWords(locale = null) {
         .filter((record) => !isVocabularyArticle(record.word))
         .map((record) => toVocabularyItem(record, locale || record.displayLocale))
         .filter((item) => item.word && item.displayStatus);
+}
+
+export function correctLocalVocabularyTarget(original, target, {locale = "uk-UA", now = Date.now()} = {}) {
+    const records = Object.values(readMap());
+    const previous = findVocabularyRecord(records, {word: original.word, senseId: original.id, definition: original.meaning});
+    if (!previous) return getLocalVocabularyWords(locale).find((item) => item.word === target.word
+        && item.identityAliases?.includes(original.id)) ?? null;
+    const corrected = correctVocabularyRecord(previous, target, {locale});
+    if (!corrected) return null;
+    corrected.lastPracticeAt = previous.lastPracticeAt || previous.usageHistory?.at(-1)?.occurredAt
+        || previous.updatedAt || previous.createdAt;
+    corrected.updatedAt = new Date(now).toISOString();
+    corrected.displayLocale = locale;
+    const merged = mergeVocabularyRecords([...records.filter((item) => item !== previous), corrected]);
+    writeMap(Object.fromEntries(merged.map((item) => [vocabularyRecordKey(item), item])));
+    return getLocalVocabularyWords(locale).find((item) => item.word === corrected.word
+        && item.identityAliases?.includes(vocabularyRecordKey(previous))) ?? null;
 }
 
 export function buildLocalVocabularySummary(words = []) {

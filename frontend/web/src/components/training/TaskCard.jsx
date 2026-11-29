@@ -15,7 +15,7 @@ import {
 import { localizationService } from "../../localization/localizationService.js";
 import { Lightbulb } from "@phosphor-icons/react";
 import MobileExerciseTask from "../mobile/MobileExerciseTask.jsx";
-import { RULE_LABELS } from "../../utils/rules.js";
+import { getGrammarConstruction } from "../../utils/grammarConstructions.js";
 import { mobileCopy as t } from "../mobile/mobileCopy.js";
 
 const NON_LATIN_LETTER_PATTERN = /[^\W\d_A-Za-z]/u;
@@ -65,6 +65,7 @@ export default function TaskCard({
                                      targetRule,
                                      exerciseFocus,
                                      exerciseContext,
+                                     exerciseExamples,
                                      onHint,
                                      onShowExample,
                                      onReplaceExercise,
@@ -174,12 +175,12 @@ export default function TaskCard({
         ? `Subscribe or wait ${formatTime(secondsLeft)}`
         : mainBtnText;
     const cleanHint = exerciseFocus === "word" ? "" : String(hint ?? "").replace(/^hint:\s*/i, "").trim();
-    const grammarLabel = taskType !== "gap" && exerciseFocus !== "word" && RULE_LABELS[targetRule]
-        ? RULE_LABELS[targetRule].replace(/\s*\([^)]*\)/g, "").trim()
+    const grammarConstruction = taskType !== "gap" && exerciseFocus !== "word"
+        ? getGrammarConstruction(targetRule, exerciseExamples)
         : "";
     const grammarInstruction = exerciseFocus === "word"
-        ? t("Практика словникового запасу.", "Vocabulary practice.") : grammarLabel
-        ? <>{t("Використай", "Use")} <strong>{grammarLabel}</strong>.</>
+        ? t("Практика словникового запасу.", "Vocabulary practice.") : grammarConstruction
+        ? <>{t("Використай", "Use")} <strong>{grammarConstruction}</strong></>
         : null;
     const showHintLabel = localizationService.localize("showHint");
     const exerciseActions = onShowExample && (

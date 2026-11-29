@@ -348,7 +348,17 @@ export function preEvaluate({
     };
 }
 
-async function checkTranslationSample({ locale, text, context, en, focus, rule, target }) {
+function containsVocabularyFragment(text, fragment) {
+    const source = String(text).toLowerCase().replace(/[’‘]/g, "'");
+    const value = String(fragment ?? "").trim().toLowerCase().replace(/[’‘]/g, "'");
+    if (!value) return false;
+    for (let index = source.indexOf(value); index >= 0; index = source.indexOf(value, index + 1)) {
+        if (!/[\p{L}\p{N}'-]/u.test(source[index - 1] || "") && !/[\p{L}\p{N}'-]/u.test(source[index + value.length] || "")) return true;
+    }
+    return false;
+}
+
+async function checkTranslationSample({ locale, text, context, en, focus, rule, target, requestedTarget }) {
     const response = await getOpenAIClient().responses.create(buildJsonResponseRequest({
         model: OPENAI_RUNTIME_MODEL,
         reasoningEffort: "medium",
@@ -362,26 +372,38 @@ It must sound like ordinary native speech as written. Reject wording that needs 
 even if grammatical and understandable: calques, forced phrasing, or material ambiguity. Do not reject
 merely for a stylistic preference. Then check that every English example is natural and conveys the same
 meaning, without adding, removing, or changing an idea. Both languages may use different constructions.
-${focus === "word" ? "Check the English examples use the target word in its specified sense; there is no target grammar."
+${focus === "word" ? `Check that the target headword genuinely has the specified meaning, and every English example actually
+uses that headword or its grammatical inflection in that sense. A different word containing the same root
+does not count: "overslept" is a form of "oversleep", not "sleep". Do not accept a synonym as use of the target.
+When requestedTarget is supplied, the corrected target must preserve its intended meaning; do not replace
+the meaning with an unrelated ordinary sense of the old word. There is no target grammar.
+Also return targetUses, one item per English example in the same order: {word,fragment}. word is the actual
+dictionary headword used, and fragment quotes its exact surface form in that example. For a single-word
+headword quote only its inflected word, not the whole answer. Reject if it is not the target headword.`
     : "Check the English examples use the target grammar; no particular vocabulary is required."}
-Judge only. Return JSON with a short "reason" followed by "verdict" set to "ok" or "reject".`,
+Judge only. Return JSON with a short "reason" followed by "verdict" set to "ok" or "reject"${focus === "word" ? ', and "targetUses" as [{"word":string,"fragment":string}]' : ""}.`,
                 }],
             },
             {
                 role: "user",
                 content: [{ type: "input_text", text: JSON.stringify({ locale, text, context, en,
-                    ...(focus === "word" ? { target } : { rule: RULE_LABELS[rule] ?? rule }),
+                    ...(focus === "word" ? { target, ...(requestedTarget && {requestedTarget}) } : { rule: RULE_LABELS[rule] ?? rule }),
                 }) }],
             },
         ],
     }));
-    const { verdict, reason } = parseJsonObject(response.output_text);
-    if (verdict === "ok") return true;
+    const { verdict, reason, targetUses } = parseJsonObject(response.output_text);
+    const verifiedTarget = focus !== "word" || (Array.isArray(targetUses) && targetUses.length === en.length
+        && targetUses.every((use, index) => String(use?.word ?? "").trim().toLowerCase() === target.word.toLowerCase()
+            && typeof use.fragment === "string" && containsVocabularyFragment(en[index], use.fragment)
+            && (target.word.includes(" ") || /^[a-z]+(?:['’‘-][a-z]+)*$/i.test(use.fragment.trim()))));
+    if (verdict === "ok" && verifiedTarget) return focus === "word" ? targetUses : true;
     await recordTranslationRejection({
         locale, text, context, en, focus,
         ...(focus === "word" ? { target } : { rule }),
         verdict: verdict === "reject" ? "reject" : "invalid",
-        reason: typeof reason === "string" && reason.trim() ? reason.trim() : "Quality check returned no reason.",
+        reason: verdict === "ok" && !verifiedTarget ? "The examples do not provide verified uses of the target headword."
+            : typeof reason === "string" && reason.trim() ? reason.trim() : "Quality check returned no reason.",
     });
     return false;
 }
@@ -412,7 +434,13 @@ export async function generateTranslationSample({
     const systemPrompt = `
 Create one translation exercise with one target.
 ${focus === "word"
-    ? "The English answer must use TARGET_WORD in TARGET_MEANING, inflected naturally. Use simple surrounding grammar; do not impose a grammar target."
+    ? `The English answer must practice the intended meaning TARGET_MEANING using a real, coherent dictionary headword.
+First check TARGET_WORD and TARGET_MEANING agree. If an old record pairs the wrong word with the intended
+meaning, return a corrected target headword for that same intended meaning, and use it in the answer.
+For example, TARGET_WORD "sleep" with meaning "oversleep; sleep longer than intended" must be corrected to
+"oversleep", whose past form is "overslept". Never invent a sense of "sleep" meaning "oversleep".
+If the target is already coherent, keep its word and meaning unchanged. If the intended word is ambiguous,
+return {"incompatible":true}. Use simple surrounding grammar; do not impose a grammar target.`
     : "The English answer must demonstrate TARGET_GRAMMAR. Choose ordinary vocabulary freely; there is no target word. The learner separately sees the grammar instruction."}
 Think of an everyday situation for that target. First express its meaning as a short, ordinary conversational
 turn in SOURCE_LANGUAGE, then give an English translation satisfying the target. Each version must sound
@@ -424,9 +452,10 @@ wording, choose another situation; return {"incompatible":true} if no natural ex
 Do not closely repeat PREVIOUS_SENTENCE or RECENT_SENTENCES. If needed, add one short situation as
 "context" in SOURCE_LANGUAGE to clarify meaning. Keep instructions, grammar labels, and untranslated
 English out of the source. The source need not rule out other valid English translations.
-Return JSON only: {"text":string,"en":string[],"context"?:string${focus === "grammar" ? ',"hint":string' : ""}}.
+Return JSON only: {"text":string,"en":string[],"context"?:string${focus === "grammar" ? ',"hint":string' : ',"target":{"word":string,"meaning":string,"translation":string,"level":string}'}}.
 "text" is the source. "en" contains one natural translation meeting the single target; add a second only
 if equally natural and equivalent in meaning.
+${focus === "word" ? '"target" contains the validated dictionary headword, its precise English meaning, a short translation of that meaning in SOURCE_LANGUAGE, and its CEFR level. A corrected word must preserve the requested intended meaning, not silently change it.' : ""}
 ${focus === "grammar"
     ? '"hint" is a short grammar hint in SOURCE_LANGUAGE. Explain the relevant rule or construction for this sentence; a compact English formula is allowed. Do not give the full English translation or vocabulary clues. The hint is shown only when the learner requests it.'
     : "Do not provide a hint for a vocabulary exercise."}
@@ -462,6 +491,24 @@ ${practice ? `RECENT_SENTENCES: ${JSON.stringify(practice.recentSentences)}` : "
         throw new Error("MODEL_RETURNED_INVALID_TRANSLATION_SAMPLE");
     }
 
+    let resolvedTarget = target;
+    let correctedTarget;
+    if (focus === "word" && parsed.target) {
+        const word = String(parsed.target.word ?? "").trim().toLowerCase();
+        const meaning = String(parsed.target.meaning ?? "").trim();
+        if (!/^[a-z]+(?:[ '-][a-z]+)*$/.test(word) || word.length > 60 || isVocabularyArticle(word)
+            || !meaning || meaning.length > 160) {
+            throw Object.assign(new Error("The exercise has no valid dictionary target."), {code: "AI_PRACTICE_PAIR"});
+        }
+        if (word !== target.word.toLowerCase()) {
+            resolvedTarget = {word, meaning};
+            correctedTarget = {...practice.target, ...resolvedTarget, id: `${word}:${meaning}`,
+                translation: String(parsed.target.translation ?? "").trim().slice(0, 160),
+                level: ["A1", "A2", "B1", "B2", "C1", "C2"].includes(parsed.target.level)
+                    ? parsed.target.level : practice.target.level};
+        }
+    }
+
     if (practice) {
         const normalizeSentence = (value) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
         if (practice.recentSentences.some((sentence) => normalizeSentence(sentence) === normalizeSentence(text))) {
@@ -470,11 +517,15 @@ ${practice ? `RECENT_SENTENCES: ${JSON.stringify(practice.recentSentences)}` : "
     }
 
     const context = practice ? String(parsed.context ?? "").trim().slice(0, 160) : "";
-    if (!(await checkTranslationSample({ locale: sourceLocale, text, context, en, focus, rule: primaryRule, target }))) {
+    const verifiedUses = await checkTranslationSample({ locale: sourceLocale, text, context, en, focus, rule: primaryRule,
+        target: resolvedTarget, ...(correctedTarget && {requestedTarget: target}) });
+    if (!verifiedUses) {
         throw Object.assign(new Error("The exercise did not pass the translation quality check."), { code: "AI_PRACTICE_PAIR" });
     }
     const hint = focus === "grammar" && typeof parsed.hint === "string" ? parsed.hint.trim().slice(0, 600) : "";
-    return { rules: primaryRule ? [primaryRule] : [], text, en, hint, ...(practice && { context }) };
+    return { rules: primaryRule ? [primaryRule] : [], text, en, hint, ...(practice && { context }),
+        ...(focus === "word" && {targetUses: verifiedUses}),
+        ...(correctedTarget && {target: correctedTarget}) };
 }
 
 const PRACTICE_OUTCOMES = new Set(["correct", "incorrect", "untested", "uncertain"]);
@@ -489,7 +540,7 @@ export async function evaluateTranslationPractice({ exercise, userEnglish, sourc
         answer: userEnglish,
         ...(focus === "word"
             ? { target: { word: exercise.target.word, meaning: exercise.target.meaning } }
-            : { rule: RULE_LABELS[exercise.rule] ?? exercise.rule }),
+            : { rule: RULE_LABELS[exercise.rule] ?? exercise.rule, ruleId: exercise.rule }),
         examples: exercise.examples,
         knownVocabulary: exercise.knownVocabulary || [],
         locale,
@@ -502,30 +553,78 @@ export async function evaluateTranslationPractice({ exercise, userEnglish, sourc
             content: [{
                 type: "input_text",
                 text: `Assess meaning and the single target identified by focus. Use correct, incorrect, untested, or uncertain.
-${focus === "word" ? "Assess only the target word in the given sense; return grammar as untested. There is no required grammar construction."
-    : "Assess only the target grammar; return word as untested. There is no required vocabulary word."}
+${focus === "word" ? "Assess the target word in the given sense; return grammar as untested. There is no required grammar construction."
+    : "Assess the target grammar; return word as untested. There is no required vocabulary word."}
+In both modes also assess meaning, incidental vocabulary errors, and incidental grammar errors independently
+of the target. The single required target does not limit which actual errors should be recorded.
 Accept accurate natural alternatives, including British and American variants. A valid alternative construction
 or synonym preserves correct meaning but leaves the unused target untested. Examples are suggestions, not
 the only valid answers. Distinguish an actual failed attempt ("I have lose") from an accurate alternative
 ("I lost" when the source permits Past Simple). A tense or inflection error alone does not make word choice wrong.
-Minor spelling slips do not count as wrong meaning or target usage. Use uncertain when the source or answer
+Identify the actual dictionary headword before judging word use. Accept its irregular inflections:
+"overslept" uses "oversleep". A different compound is not an inflection of its root: "overslept" does not use "sleep".
+Spelling errors alone do not make meaning or grammar incorrect. However, a confidently identified
+misspelling of the active vocabulary target makes word incorrect, even if its intended meaning is clear.
+Quote the misspelled fragment as wordEvidence with kind "attempt_error"; for example "othervise" when
+TARGET_WORD is "otherwise". Do not treat spelling mistakes as correct target-word usage.
+Use uncertain when the source or answer
 is ambiguous; do not blame the learner for the exercise. Changed time references, meaning, or broken grammar
 that prevents an acceptable translation are not correct meaning.
 An incorrect target requires a quoted malformed or misused fragment from the answer,
 with evidence {kind:"attempt_error",fragment:string}; otherwise use {kind:"alternative"|"none",fragment:string}.
 Give concise feedback in the requested locale about actual errors or an untested active target only.
+Report up to three confidently identified errors in other grammar rules as otherGrammar:
+[{rule: a rule ID from the list below, outcome:"incorrect", fragment: exact incorrect wording from the answer,
+correction: that fragment with the grammar fixed}]. Report errors only, not correct or unused incidental rules.
+Use the most specific matching rule once per distinct error; do not penalize the same mistake under several
+overlapping rules. Never repeat the active grammar rule here; assess it in grammar instead.
+Missing articles are grammar errors, not vocabulary omissions or word-choice errors. For example, source
+"Візьми книжку, яка лежить на столі" and answer "Take the book that's on table." demonstrate RELATIVE_CLAUSES
+correctly but omit the required definite article. Return grammar:"correct" for that target, and
+otherGrammar:[{rule:"ARTICLES",outcome:"incorrect",fragment:"on table",correction:"on the table"}].
+Meaning can remain correct when the message is preserved despite this incidental grammar error.
+Likewise, in a vocabulary exercise, do not fail a correctly used target word because of an unrelated grammar
+error; report that rule in otherGrammar while returning grammar as untested.
+Do not report stylistic preferences, valid alternatives, spelling-only mistakes, or uncertain diagnoses as
+grammar errors. Include a short explanation of confirmed incidental errors in feedback.
+Available grammar rule IDs:
+${formatRulesForPrompt()}
 Give correctAnswer only when meaning is incorrect. An optional naturalAnswer may improve an already correct
-translation, but must not merely substitute the target. Optionally report up to two incidental vocabulary
-errors in otherWords: real English lemmas/phrases and intended senses, kind "spelling" or "word_fit".
-Do not infer an error from absence alone or repeat the active word target in otherWords.
+translation, but must not merely substitute the target. Report up to two confidently identified incidental
+vocabulary errors in otherWords, including spelling mistakes even when the sentence is understandable:
+real English lemmas/phrases and intended senses, kind "spelling" or "word_fit".
+For spelling, word must be the corrected real dictionary headword, never the misspelling. For example,
+"othervise" becomes {word:"otherwise",meaning:"if not; in a different situation",kind:"spelling"}.
+For word_fit, word must likewise be the corrected headword for the intended meaning, not the misused word.
+If "sleep" was used where "oversleep" was intended, report word:"oversleep" with its coherent meaning,
+never word:"sleep" with meaning:"oversleep". Include fragment quoting the learner's actual mistaken wording.
+Also check whether concrete source content (an action, object, or property) was lost through an omission or
+a vague substitute such as "do it", "do something", "thing", or "stuff". If the source clearly specifies that
+content and the answer does not convey it, report kind "omission" in otherWords. Use one common real English
+headword or phrase for the missing meaning, not the vague substitute; include the exact sourceFragment
+whose meaning was lost. Quote the answer's vague wording in fragment, or use an empty fragment for a complete
+omission. For example, for "Если бы я раньше записался, сейчас бы уже был у врача." and "If I had done it sooner,
+I would be at the doctor's now", report {word:"book an appointment",meaning:"arrange a time to see a doctor",
+kind:"omission",sourceFragment:"записался",fragment:"done it"}. The mixed conditional is still correct.
+For a confirmed omission, meaning is incorrect; give a complete correctAnswer and explain the missing meaning.
+Keep grammar correct if its construction is correct despite the lexical gap.
+Do not flag an accurate synonym, a complete descriptive paraphrase, or a pronoun/"do it" with a clear
+antecedent in the supplied source/context. For example, "I arranged to see the doctor" conveys an appointment;
+"I needed to book an appointment. I did it yesterday" can use "did it" when the source/context establishes
+that appointment. A stylistic preference in naturalAnswer is not a vocabulary error. Missing content must
+be a lexical gap, not just a tense, inflection, or other grammar error.
+If the intended real word is ambiguous, omit it rather than guess. Choose one correction per missing meaning,
+reusing a knownVocabulary headword in that sense when suitable; do not report several synonyms as separate errors.
+Do not infer an error merely because an example's word is absent: require a demonstrable loss of source meaning.
+Do not repeat the active word target in otherWords.
 Also list correctly used real headwords actually present in the answer as usedWords:
 {word,meaning,translation,level,fragment}. Give a short English definition in meaning, a short translation
 in the requested locale, its CEFR level, and quote the actual answer fragment (including inflected forms).
 The fragment must be that word or its inflection, never a synonym.
 Include the active word when used correctly. Omit articles, absent words, guesses, and lexical mistakes.
 When a used word has the same meaning as a knownVocabulary entry, reuse its recordId. Do not match different senses.
-Return JSON with meaning, grammar, word, feedback, correctAnswer, naturalAnswer, grammarEvidence, wordEvidence and
-otherWords as [{word, meaning, kind}], and usedWords.`,
+Return JSON with meaning, grammar, word, feedback, correctAnswer, naturalAnswer, grammarEvidence, wordEvidence, otherGrammar,
+otherWords as [{word, meaning, kind, fragment, sourceFragment?}], and usedWords.`,
             }],
         }, {
             role: "user",
@@ -535,10 +634,32 @@ otherWords as [{word, meaning, kind}], and usedWords.`,
     const parsed = parseJsonObject(resp.output_text);
     const outcome = (value) => PRACTICE_OUTCOMES.has(value) ? value : "uncertain";
     const reportedMeaning = outcome(parsed.meaning);
-    const meaning = reportedMeaning === "untested" ? "uncertain" : reportedMeaning;
+    const otherWords = (Array.isArray(parsed.otherWords) ? parsed.otherWords : []).filter((item) =>
+        typeof item?.word === "string" && item.word.length <= 60 && /^[a-z]+(?:[ '-][a-z]+)*$/i.test(item.word)
+        && !isVocabularyArticle(item.word)
+        && item.word.toLowerCase() !== exercise.target?.word?.toLowerCase()
+        && typeof item.meaning === "string" && item.meaning.trim() && item.meaning.length <= 160
+        && ["spelling", "word_fit", "omission"].includes(item.kind)
+        // Missing words need source evidence; replacements must also quote the actual answer.
+        && (item.kind !== "omission" || (typeof item.sourceFragment === "string"
+            && containsVocabularyFragment(source, item.sourceFragment)
+            && (item.fragment == null || (typeof item.fragment === "string"
+                && (!item.fragment.trim() || containsVocabularyFragment(userEnglish, item.fragment))))))
+    ).slice(0, 2).map(({ word, meaning, kind, fragment, sourceFragment }) => ({ word: word.toLowerCase(), meaning: meaning.trim(), kind,
+        ...(typeof fragment === "string" && containsVocabularyFragment(userEnglish, fragment) ? {fragment: fragment.trim()} : {}),
+        ...(kind === "omission" ? {sourceFragment: sourceFragment.trim()} : {}),
+    }));
+    const meaning = reportedMeaning === "untested" ? "uncertain"
+        : reportedMeaning === "correct" && otherWords.some(({kind}) => kind === "omission") ? "incorrect" : reportedMeaning;
+    const normalizedAnswer = (text) => String(text ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    const verifiedExample = focus === "word" && meaning === "correct"
+        && exercise.examples?.some((example, index) => normalizedAnswer(example) === normalizedAnswer(userEnglish)
+            && exercise.targetUses?.[index]?.word?.toLowerCase() === exercise.target.word.toLowerCase()
+            && containsVocabularyFragment(example, exercise.targetUses[index].fragment));
     const targetOutcome = (key) => {
         if (key !== activeKey) return "untested";
         if (meaning === "uncertain") return "uncertain";
+        if (key === "word" && verifiedExample) return "correct";
         const value = outcome(parsed[key]);
         if (key === "word" && parsed.wordEvidence?.kind === "alternative") return "untested";
         if (value !== "incorrect" || (meaning !== "correct" && key !== "word")) return value;
@@ -549,15 +670,21 @@ otherWords as [{word, meaning, kind}], and usedWords.`,
     };
     const grammar = targetOutcome("grammar");
     const word = targetOutcome("word");
+    const otherGrammar = [];
+    for (const item of Array.isArray(parsed.otherGrammar) ? parsed.otherGrammar : []) {
+        if (!PROJECT_RULE_SET.has(item?.rule) || item.outcome !== "incorrect"
+            || (focus === "grammar" && item.rule === exercise.rule)
+            || otherGrammar.some(({rule}) => rule === item.rule)
+            || typeof item.fragment !== "string" || item.fragment.length > 300
+            || !containsVocabularyFragment(userEnglish, item.fragment)
+            || typeof item.correction !== "string" || !item.correction.trim() || item.correction.length > 300) continue;
+        const normalizeQuote = (text) => text.trim().toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ");
+        if (normalizeQuote(item.fragment) === normalizeQuote(item.correction)) continue;
+        otherGrammar.push({rule: item.rule, outcome: "incorrect", fragment: item.fragment.trim(), correction: item.correction.trim()});
+        if (otherGrammar.length === 3) break;
+    }
     const inconsistentFeedback = parsed[activeKey] === "incorrect"
         && (activeKey === "grammar" ? grammar : word) === "untested";
-    const otherWords = (Array.isArray(parsed.otherWords) ? parsed.otherWords : []).filter((item) =>
-        typeof item?.word === "string" && item.word.length <= 60 && /^[a-z]+(?:[ '-][a-z]+)*$/i.test(item.word)
-        && !isVocabularyArticle(item.word)
-        && item.word.toLowerCase() !== exercise.target?.word?.toLowerCase()
-        && typeof item.meaning === "string" && item.meaning.trim() && item.meaning.length <= 160
-        && ["spelling", "word_fit"].includes(item.kind)
-    ).slice(0, 2).map(({ word, meaning, kind }) => ({ word: word.toLowerCase(), meaning: meaning.trim(), kind }));
     const usedWords = [];
     for (const item of Array.isArray(parsed.usedWords) ? parsed.usedWords : []) {
         const word = String(item?.word ?? "").trim().toLowerCase();
@@ -569,7 +696,10 @@ otherWords as [{word, meaning, kind}], and usedWords.`,
             || !fragment || index < 0 || /[a-z]/i.test(userEnglish[index - 1] || "")
             || /[a-z]/i.test(userEnglish[index + fragment.length] || "")
             || !definition || definition.length > 160 || translation.length > 160
-            || otherWords.some((error) => error.word === word) || usedWords.some((entry) => entry.word === word)) continue;
+            || otherWords.some((error) => error.word === word || (error.fragment
+                && (error.fragment.toLowerCase() === fragment.toLowerCase()
+                    || (error.kind === "omission" && containsVocabularyFragment(error.fragment, fragment)))))
+            || usedWords.some((entry) => entry.word === word)) continue;
         const known = exercise.knownVocabulary?.find((entry) => entry.recordId === item.recordId && entry.word.toLowerCase() === word);
         usedWords.push({word, meaning: definition, translation, ...(known && {recordId: known.recordId}),
             level: ["A1", "A2", "B1", "B2", "C1", "C2"].includes(item.level) ? item.level : "A1"});
@@ -579,10 +709,11 @@ otherWords as [{word, meaning, kind}], and usedWords.`,
         meaning,
         grammar,
         word,
+        otherGrammar: meaning === "uncertain" ? [] : otherGrammar,
         usedWords: meaning === "uncertain" ? [] : usedWords,
         otherWords: meaning === "uncertain" ? [] : otherWords,
-        feedback: inconsistentFeedback ? "" : neutralizeTutorTip(parsed.feedback, locale),
-        correctAnswer: meaning === "incorrect" ? String(parsed.correctAnswer || exercise.examples[0] || "").trim() : "",
+        feedback: inconsistentFeedback || (verifiedExample && parsed.word !== "correct") ? "" : neutralizeTutorTip(parsed.feedback, locale),
+        correctAnswer: meaning === "incorrect" ? String(parsed.correctAnswer || exercise.examples?.[0] || "").trim() : "",
         naturalAnswer: meaning === "correct" && (activeKey === "grammar" ? grammar : word) !== "untested"
             ? String(parsed.naturalAnswer ?? "").trim() : "",
     };
@@ -1264,6 +1395,9 @@ correct words never applies to nonsense or unresolved tokens; those must be omit
 For a spelling mistake, first identify the corrected intended word and then return its neutral base form
 in the "word" field (for example, the learner's "cal" may be returned as "call" when the sentence
 clearly supports that correction). If multiple corrections are plausible, omit the token.
+For a wrong word choice, also return the corrected headword for the intended meaning, not the misused
+word paired with a definition it does not have. For example, using "sleep" to mean "oversleep" must yield
+word="oversleep", correct=false, mistakeType="word_fit", lexicalStatus="clear_correction".
 Also add important English vocabulary words that the target sentence intends the learner to use
 but that are missing from the learner answer. Do not mark a word incorrect merely because it was omitted.
 This applies even when the target sentence is localized and contains no English tokens.

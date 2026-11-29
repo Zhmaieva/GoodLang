@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {after, mock, test} from "node:test";
 import {MongoClient} from "mongodb";
+import {correctVocabularyRecord} from "../../shared/vocabularyRecords.mjs";
 
 const oldKey = process.env.OPENAI_API_KEY;
 process.env.OPENAI_API_KEY = "unit-test-key";
@@ -54,6 +55,24 @@ const collection = {
 };
 mock.method(MongoClient.prototype, "connect", async function () {return this;});
 mock.method(MongoClient.prototype, "db", () => ({collection: () => collection}));
+
+test("a corrected headword remains canonical across sync while preserving the old record's history and counts", async () => {
+    const userId = "target-correction-account";
+    const old = {word: "sleep", definition: "oversleep; sleep longer than intended", attempts: 1, mistakeCount: 1,
+        translations: {"ru-RU": "спать"}, usageHistory: [attempt("sleep-error", 0, "incorrect")]};
+    await upsertLocalVocabularyRecords(userId, [old], new Date(start));
+    const corrected = correctVocabularyRecord((await getVocabularyForUser(userId))[0], {word: "oversleep",
+        meaning: "sleep longer than intended", translation: "проспать", level: "B1"}, {locale: "ru-RU"});
+    await upsertLocalVocabularyRecords(userId, [corrected], new Date(start + DAY));
+    await upsertLocalVocabularyRecords(userId, [old], new Date(start + 2 * DAY));
+    const words = await getVocabularyForUser(userId);
+    assert.equal(words.length, 1);
+    assert.equal(words[0].word, "oversleep");
+    assert.equal(words[0].status, "needsPractice");
+    assert.equal(words[0].attempts, 1);
+    assert.equal(words[0].translations["ru-RU"], "проспать");
+    assert.equal(words[0].targetCorrections[0].word, "sleep");
+});
 
 test("backend learns from one confirmed correct use rather than unverified old streaks or aggregate accuracy", () => {
     assert.equal(toVocabularyItem({word: "book", attempts: 50, correctCount: 50, correctStreak: 50}).status, "inProgress");
