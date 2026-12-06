@@ -1,11 +1,15 @@
 import { RULE_LABELS } from "../../utils/rules.js";
 import { mobileCopy as t } from "../mobile/mobileCopy.js";
 import "./translationPractice.css";
+import {isVocabularyExcluded} from "../../../../../shared/vocabularyWords.mjs";
+import {hasUnusedTargetPhrasalVerb} from "../../services/phrasalVerbPractice.js";
+import {getGrammarVariant} from "../../../../../shared/grammarVariants.mjs";
 
 const labels = {
     correct: ["Правильно", "Correct"],
     incorrect: ["Потрібно виправити", "Needs correction"],
     untested: ["Не перевірено", "Not tested"],
+    notUsed: ["Не використано", "Not used"],
     uncertain: ["Недостатньо даних", "Not enough evidence"],
 };
 
@@ -17,19 +21,37 @@ const reasons = {
 
 export default function TranslationPracticeResult({ assessment, exercise, source, answer, onContinue, onRetry }) {
     const { meaning, grammar, word, feedback, correctAnswer, naturalAnswer, revealed } = assessment;
+    const targetNotUsed = hasUnusedTargetPhrasalVerb(exercise, assessment);
+    const checks = (Array.isArray(assessment.grammarChecks) ? assessment.grammarChecks : [])
+        .filter((check) => getGrammarVariant(check?.rule, check.variantId) && ["correct", "incorrect"].includes(check.outcome));
+    const partLabel = (rule, id) => {
+        const part = getGrammarVariant(rule, id);
+        return `${RULE_LABELS[rule] ?? rule}${part ? ` · ${t(part.uk, part.en)}` : ""}`;
+    };
     const grammarErrors = (Array.isArray(assessment.otherGrammar) ? assessment.otherGrammar : []).filter((item) =>
         item?.outcome === "incorrect" && Object.hasOwn(RULE_LABELS, item.rule)
         && (exercise.focus !== "grammar" || item.rule !== exercise.rule));
+    const usedGrammar = (Array.isArray(assessment.usedGrammar) ? assessment.usedGrammar : []).filter((item) =>
+        item?.outcome === "correct" && Object.hasOwn(RULE_LABELS, item.rule)
+        && (exercise.focus !== "grammar" || item.rule !== exercise.rule) && !grammarErrors.some(({rule}) => rule === item.rule));
+    const targetIncorrect = exercise.focus === "word" ? word === "incorrect" : grammar === "incorrect";
+    const vocabularyErrors = (Array.isArray(assessment.otherWords) ? assessment.otherWords : [])
+        .some((item) => ["spelling", "word_fit", "omission"].includes(item?.kind));
     const title = revealed ? t("Приклад перекладу", "Example translation")
-        : meaning === "incorrect" || grammarErrors.length ? t("Є що виправити", "A few things to fix")
+        : meaning === "incorrect" || targetIncorrect || grammarErrors.length || checks.some(({outcome}) => outcome === "incorrect") || vocabularyErrors ? t("Є що виправити", "A few things to fix")
             : meaning === "correct" ? t("Переклад зараховано", "Translation accepted")
                 : t("Потрібна ще одна перевірка", "Needs another check");
     const outcomes = [
         ["meaning", t("Зміст перекладу", "Meaning"), meaning],
-        exercise.focus === "word"
-            ? ["word", exercise.target.word, word]
-            : ["grammar", RULE_LABELS[exercise.rule] ?? exercise.rule, grammar],
-        ...grammarErrors.map(({rule}) => [`grammar:${rule}`, RULE_LABELS[rule], "incorrect"]),
+        ...(exercise.focus === "word"
+            ? isVocabularyExcluded(exercise.target) ? [] : [["word", exercise.target.word, targetNotUsed ? "notUsed" : word]]
+            : [["grammar", partLabel(exercise.rule, exercise.variantId), grammar]]),
+        ...grammarErrors.filter(({rule}) => !checks.some((check) => check.rule === rule))
+            .map(({rule}) => [`grammar:${rule}`, RULE_LABELS[rule], "incorrect"]),
+        ...usedGrammar.filter(({rule}) => !checks.some((check) => check.rule === rule))
+            .map(({rule}) => [`grammar:${rule}`, RULE_LABELS[rule], "correct"]),
+        ...checks.filter((check) => exercise.focus !== "grammar" || check.rule !== exercise.rule || check.variantId !== exercise.variantId)
+            .map(({rule, variantId, outcome}) => [`part:${rule}:${variantId}`, partLabel(rule, variantId), outcome]),
     ];
 
     return (
@@ -50,13 +72,22 @@ export default function TranslationPracticeResult({ assessment, exercise, source
             {!revealed && grammarErrors.map(({rule, fragment, correction}) => (
                 <p key={rule}><span lang="en">{fragment}</span> → <span lang="en">{correction}</span></p>
             ))}
+            {!revealed && checks.filter((check) => check.outcome === "incorrect" && check.correction
+                && !grammarErrors.some((error) => error.fragment === check.fragment && error.correction === check.correction))
+                .map(({rule, variantId, fragment, correction}) => <p key={`${rule}:${variantId}`}>
+                    <span lang="en">{fragment}</span> → <span lang="en">{correction}</span>
+                </p>)}
             {feedback && <p>{feedback}</p>}
+            {!revealed && targetNotUsed && assessment.queuedPhrasalVerb && <p>
+                {t("Фразове дієслово", "The phrasal verb")} <strong lang="en">{exercise.target.word}</strong>{" "}
+                {t("додано до Vocabulary → Needs practice.", "was added to Vocabulary → Needs practice.")}
+            </p>}
             {correctAnswer && <p><strong>{t("Приклад", "Example")}</strong> <span lang="en">{correctAnswer}</span></p>}
             {naturalAnswer && <p><strong>{t("Природніший варіант", "A more natural phrasing")}</strong> <span lang="en">{naturalAnswer}</span></p>}
             <details>
                 <summary>{t("Чому ця вправа", "Why this exercise")}</summary>
                 <p>{t(...(reasons[exercise.reason] ?? reasons.review))}</p>
-                {exercise.target && <p lang="en">{exercise.target.word} — {exercise.target.meaning}</p>}
+                {exercise.target && !isVocabularyExcluded(exercise.target) && <p lang="en">{exercise.target.word} — {exercise.target.meaning}</p>}
             </details>
             <div className="translation-practice-actions">
                 {onRetry && <button type="button" onClick={onRetry}>{t("Перевірити ще раз", "Check again")}</button>}

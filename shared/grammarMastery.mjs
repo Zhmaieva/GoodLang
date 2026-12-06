@@ -1,11 +1,14 @@
 import {normalizePracticeSentence} from "./vocabularyMastery.mjs";
+import {getGrammarVariants, normalizeGrammarVariants} from "./grammarVariants.mjs";
 
-export const GRAMMAR_MASTERY_VERSION = 1;
+export const GRAMMAR_MASTERY_VERSION = 3;
 const REVIEW_INTERVAL = 14 * 86400000;
 const OUTCOMES = new Set(["correct", "incorrect", "untested", "uncertain", "seen"]);
 
 export function grammarAnswerMetadata(answer = {}) {
+    const variants = normalizeGrammarVariants(answer.variants, answer.rule);
     return {
+        ...(variants.length ? {variants} : {}),
         ...(typeof answer.practiceId === "string" && answer.practiceId.trim()
             ? {practiceId: answer.practiceId.trim().slice(0, 200)} : {}),
         ...(typeof answer.sentence === "string" && answer.sentence.trim()
@@ -21,7 +24,8 @@ function normalizeAttempt(item, id = item?.id) {
     const outcome = OUTCOMES.has(item.outcome) ? item.outcome
         : Number.isFinite(item.score) ? (item.score === 100 ? "correct" : "incorrect") : "uncertain";
     return {id: String(id ?? `legacy:${at}:${outcome}`), at, outcome,
-        sentence: String(item.sentence ?? ""), assisted: item.assisted === true};
+        sentence: String(item.sentence ?? ""), assisted: item.assisted === true,
+        ...grammarAnswerMetadata({variants: ["correct", "incorrect"].includes(outcome) ? item.variants : []})};
 }
 
 function reconcileGrammarHistory({history = [], answers = []} = {}) {
@@ -32,7 +36,9 @@ function reconcileGrammarHistory({history = [], answers = []} = {}) {
         const prior = entries.get(attempt.id);
         // A correction or stale sync must not replace a completed exercise's result.
         const resolved = prior && prior.outcome !== "uncertain" ? prior : attempt;
-        entries.set(attempt.id, {...resolved, assisted: prior?.assisted === true || attempt.assisted});
+        const variants = normalizeGrammarVariants([...(prior?.variants || []), ...(attempt.variants || [])]);
+        entries.set(attempt.id, {...resolved, assisted: prior?.assisted === true || attempt.assisted,
+            ...(variants.length ? {variants} : {})});
     };
     for (const item of Array.isArray(history) ? history : []) put(normalizeAttempt(item));
     const linked = new Set();
@@ -49,7 +55,8 @@ function reconcileGrammarHistory({history = [], answers = []} = {}) {
                 .sort((a, b) => Math.abs(a.at - attempt.at) - Math.abs(b.at - attempt.at))[0];
             if (match) {
                 linked.add(match.id);
-                attempt = {...match, assisted: match.assisted || attempt.assisted};
+                attempt = {...match, assisted: match.assisted || attempt.assisted,
+                    variants: normalizeGrammarVariants([...(match.variants || []), ...(attempt.variants || [])])};
             }
         }
         if (!attempt.sentence.trim() && !answer.practiceId) {
@@ -74,11 +81,11 @@ export function getMissingGrammarAnswers({rule, level = null, ...record}) {
         score: attempt.outcome === "correct" ? 100 : 0,
         date: new Date(attempt.at).toISOString(), deviceId: null,
         practiceId: attempt.id, sentence: attempt.sentence, assisted: attempt.assisted,
+        ...grammarAnswerMetadata({...attempt, rule}),
     }));
 }
 
-export function getGrammarMastery(record = {}) {
-    const history = mergeGrammarHistory(record);
+function singleMastery(history) {
     let hadMistake = false;
     let learnedAt = null;
     let reviewedAt = null;
@@ -104,11 +111,12 @@ export function getGrammarMastery(record = {}) {
         }
         if (outcome !== "correct" || !sentence || sentences.has(sentence)) continue;
         sentences.add(sentence);
-        if (reviewedAt !== null || (dueAt !== null && at < dueAt)) continue;
+        if (learnedAt !== null && (dueAt === null || at < dueAt)) continue;
         lastIndependent = attempt;
         if (learnedAt === null) {
             learnedAt = at;
-            dueAt = at + REVIEW_INTERVAL;
+            // A first-pass success completes the rule; only recovery from a mistake needs a review.
+            dueAt = hadMistake ? at + REVIEW_INTERVAL : null;
         } else {
             reviewedAt = at;
             dueAt = null;
@@ -118,4 +126,38 @@ export function getGrammarMastery(record = {}) {
     return {version: GRAMMAR_MASTERY_VERSION,
         status: learnedAt !== null ? "learned" : hadMistake ? "needs practice" : "not defined",
         learnedAt, reviewedAt, dueAt, successfulUses, stage: successfulUses, lastIndependent, history};
+}
+
+export function getGrammarMastery(record = {}) {
+    const history = mergeGrammarHistory(record);
+    const definitions = getGrammarVariants(record.rule);
+    if (!definitions.length) return singleMastery(history);
+    const variants = definitions.map((definition) => {
+        const attempts = history.flatMap((attempt) => {
+            const evidence = normalizeGrammarVariants(attempt.variants, record.rule).find(({id}) => id === definition.id);
+            return evidence ? [{...attempt, outcome: evidence.outcome}] : [];
+        });
+        return {...definition, ...singleMastery(attempts),
+            tested: attempts.some(({assisted, outcome}) => outcome === "incorrect" || (!assisted && outcome === "correct"))};
+    });
+    const learned = variants.filter(({status}) => status === "learned").length;
+    const tested = variants.filter((variant) => variant.tested).length;
+    const complete = learned === variants.length;
+    const legacy = singleMastery(history.filter((attempt) => !normalizeGrammarVariants(attempt.variants, record.rule).length));
+    // Unclassified old results retain their statistics but cannot prove every part of a broad rule.
+    const classifiedAt = Math.max(-Infinity, ...history.filter((attempt) => !attempt.assisted
+        && normalizeGrammarVariants(attempt.variants, record.rule).length).map(({at}) => at));
+    const legacyPending = legacy.status === "needs practice" && (!complete || legacy.lastIndependent.at >= classifiedAt);
+    const weak = variants.some(({status}) => status === "needs practice") || legacyPending;
+    const due = variants.map(({dueAt}) => dueAt).filter((value) => value !== null);
+    const independent = variants.map(({lastIndependent}) => lastIndependent).filter(Boolean).sort((a, b) => b.at - a.at)[0];
+    return {version: GRAMMAR_MASTERY_VERSION, status: weak ? "needs practice" : complete ? "learned"
+        : tested || legacy.status === "learned" ? "in progress" : "not defined",
+        coverage: {tested, learned, total: variants.length}, variants,
+        legacyReview: complete && legacyPending,
+        learnedAt: complete ? Math.max(...variants.map(({learnedAt}) => learnedAt)) : null,
+        reviewedAt: complete ? Math.max(0, ...variants.map(({reviewedAt}) => reviewedAt || 0)) || null : null,
+        dueAt: due.length ? Math.min(...due) : null,
+        successfulUses: complete ? Math.min(...variants.map(({successfulUses}) => successfulUses)) : 0,
+        stage: learned, lastIndependent: independent || legacy.lastIndependent, history};
 }

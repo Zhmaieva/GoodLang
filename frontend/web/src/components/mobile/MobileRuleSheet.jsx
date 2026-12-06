@@ -3,6 +3,7 @@ import * as rulePages from "../../services/rulePages.js";
 import { RULE_LABELS } from "../../utils/rules.js";
 import MobileSheet from "./MobileSheet.jsx";
 import { mobileCopy as t } from "./mobileCopy.js";
+import GrammarCoverage from "../GrammarCoverage.jsx";
 
 const pagesById = Object.fromEntries(Object.values(rulePages).filter((page) => page?.id).map((page) => [page.id, page]));
 
@@ -15,6 +16,7 @@ export default function MobileRuleSheet({ rule, statistics, onClose, returnToAns
         footer={<button className="gl-primary" onClick={onClose}>{returnToAnswer ? t("До відповіді", "Back to answer") : t("Зрозуміло", "Got it")}</button>}>
         {meaning?.html && <p className="gl-rule-meaning" dangerouslySetInnerHTML={{ __html: meaning.html }} />}
         {examples?.items?.length > 0 && <div className="gl-rule-example">{examples.items.slice(0, 2).map((example, index) => <p key={index} dangerouslySetInnerHTML={{ __html: Array.isArray(example) ? example.join(" ") : example }} />)}</div>}
+        <GrammarCoverage mastery={statistics?.mastery} />
         <details className="gl-rule-details"><summary>{t("Докладне пояснення", "Full explanation")}</summary>
             {statistics && <p>{t("Спроб", "Attempts")}: {statistics.attemptsNumber} · {t("Точність", "Accuracy")}: {statistics.attemptsNumber ? `${Math.round(statistics.accuracy)}%` : "—"}<br />{t("Остання практика", "Last practice")}: {statistics.lastAttemptDate ? new Date(statistics.lastAttemptDate).toLocaleDateString() : "—"}</p>}
             {page?.sections.filter((section) => section !== meaning && section !== examples && section.type !== "trainer").map((section, index) => <section key={index}>

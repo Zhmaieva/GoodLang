@@ -1,0 +1,997 @@
+[
+  {
+    "word": "get up",
+    "meaning": "leave your bed after sleeping",
+    "priority": 1
+  },
+  {
+    "word": "wake up",
+    "meaning": "stop sleeping",
+    "priority": 1
+  },
+  {
+    "word": "turn on",
+    "meaning": "make a device or light start working",
+    "priority": 1
+  },
+  {
+    "word": "turn off",
+    "meaning": "make a device or light stop working",
+    "priority": 1
+  },
+  {
+    "word": "put on",
+    "meaning": "dress yourself in an item of clothing",
+    "priority": 1
+  },
+  {
+    "word": "take off",
+    "meaning": "remove an item of clothing",
+    "priority": 1
+  },
+  {
+    "word": "pick up",
+    "meaning": "collect someone or something from a place",
+    "priority": 1
+  },
+  {
+    "word": "put down",
+    "meaning": "place something you are holding onto a surface",
+    "priority": 1
+  },
+  {
+    "word": "sit down",
+    "meaning": "move into a sitting position",
+    "priority": 1
+  },
+  {
+    "word": "stand up",
+    "meaning": "rise into a standing position",
+    "priority": 1
+  },
+  {
+    "word": "lie down",
+    "meaning": "move into a resting position with your body flat",
+    "priority": 1
+  },
+  {
+    "word": "look for",
+    "meaning": "try to find someone or something",
+    "priority": 1
+  },
+  {
+    "word": "look after",
+    "meaning": "take care of someone or something",
+    "priority": 1
+  },
+  {
+    "word": "find out",
+    "meaning": "learn information that you did not know",
+    "priority": 1
+  },
+  {
+    "word": "give up",
+    "meaning": "stop trying or stop doing an activity",
+    "priority": 1
+  },
+  {
+    "word": "come back",
+    "meaning": "return to the place where someone is",
+    "priority": 1
+  },
+  {
+    "word": "go back",
+    "meaning": "return to a place you were before",
+    "priority": 1
+  },
+  {
+    "word": "go out",
+    "meaning": "leave home for a social activity",
+    "priority": 1
+  },
+  {
+    "word": "come in",
+    "meaning": "enter the place where the speaker is",
+    "priority": 1
+  },
+  {
+    "word": "get in",
+    "meaning": "enter a car or another small enclosed space",
+    "priority": 1
+  },
+  {
+    "word": "get out",
+    "meaning": "leave a car or another enclosed space",
+    "priority": 1
+  },
+  {
+    "word": "get on",
+    "meaning": "enter a bus, train or other public transport",
+    "priority": 1
+  },
+  {
+    "word": "get off",
+    "meaning": "leave a bus, train or other public transport",
+    "priority": 1
+  },
+  {
+    "word": "call back",
+    "meaning": "phone someone who called you earlier",
+    "priority": 1
+  },
+  {
+    "word": "call off",
+    "meaning": "cancel a planned event or activity",
+    "priority": 1
+  },
+  {
+    "word": "put off",
+    "meaning": "delay doing something until later",
+    "priority": 1
+  },
+  {
+    "word": "run out of",
+    "meaning": "have no more of something left",
+    "priority": 1
+  },
+  {
+    "word": "hang out",
+    "meaning": "spend relaxed time with other people",
+    "priority": 1
+  },
+  {
+    "word": "come over",
+    "meaning": "visit someone at their home",
+    "priority": 1
+  },
+  {
+    "word": "write down",
+    "meaning": "record information in writing",
+    "priority": 1
+  },
+  {
+    "word": "fill in",
+    "meaning": "write the required information in a form",
+    "priority": 1
+  },
+  {
+    "word": "fill out",
+    "meaning": "complete a form with the required information",
+    "priority": 1
+  },
+  {
+    "word": "check in",
+    "meaning": "register your arrival at a hotel or airport",
+    "priority": 1
+  },
+  {
+    "word": "check out",
+    "meaning": "leave a hotel after settling your account",
+    "priority": 1
+  },
+  {
+    "word": "sign up",
+    "meaning": "register to join an activity or service",
+    "priority": 1
+  },
+  {
+    "word": "log in",
+    "meaning": "enter your details to access an online account",
+    "priority": 1
+  },
+  {
+    "word": "log out",
+    "meaning": "end your session in an online account",
+    "priority": 1
+  },
+  {
+    "word": "set up",
+    "meaning": "prepare or arrange something so it can be used",
+    "priority": 1
+  },
+  {
+    "word": "clean up",
+    "meaning": "make a dirty or untidy place clean",
+    "priority": 1
+  },
+  {
+    "word": "tidy up",
+    "meaning": "put things into their proper places",
+    "priority": 1
+  },
+  {
+    "word": "wash up",
+    "meaning": "wash the dishes after a meal",
+    "priority": 1
+  },
+  {
+    "word": "eat out",
+    "meaning": "have a meal in a restaurant instead of at home",
+    "priority": 1
+  },
+  {
+    "word": "throw away",
+    "meaning": "get rid of something by putting it in the rubbish",
+    "priority": 1
+  },
+  {
+    "word": "try on",
+    "meaning": "put on clothing briefly to see whether it fits",
+    "priority": 1
+  },
+  {
+    "word": "try out",
+    "meaning": "use or test something to see whether you like it",
+    "priority": 1
+  },
+  {
+    "word": "bring back",
+    "meaning": "return something to the place it came from",
+    "priority": 1
+  },
+  {
+    "word": "take back",
+    "meaning": "return something to the place you got it from",
+    "priority": 1
+  },
+  {
+    "word": "give back",
+    "meaning": "return something to the person it belongs to",
+    "priority": 1
+  },
+  {
+    "word": "work out",
+    "meaning": "find a solution by thinking about a problem",
+    "priority": 1
+  },
+  {
+    "word": "sort out",
+    "meaning": "deal with a problem and put things in order",
+    "priority": 1
+  },
+  {
+    "word": "figure out",
+    "meaning": "understand something after thinking about it",
+    "priority": 2
+  },
+  {
+    "word": "deal with",
+    "meaning": "take action to manage a problem or situation",
+    "priority": 2
+  },
+  {
+    "word": "look up",
+    "meaning": "find information in a reference source",
+    "priority": 2
+  },
+  {
+    "word": "look into",
+    "meaning": "investigate a problem or situation",
+    "priority": 2
+  },
+  {
+    "word": "look around",
+    "meaning": "explore a place to see what is there",
+    "priority": 2
+  },
+  {
+    "word": "look out",
+    "meaning": "be careful because there may be danger",
+    "priority": 2
+  },
+  {
+    "word": "watch out",
+    "meaning": "be alert to possible danger",
+    "priority": 2
+  },
+  {
+    "word": "calm down",
+    "meaning": "become less upset or excited",
+    "priority": 2
+  },
+  {
+    "word": "slow down",
+    "meaning": "move or do something less quickly",
+    "priority": 2
+  },
+  {
+    "word": "speed up",
+    "meaning": "move or do something more quickly",
+    "priority": 2
+  },
+  {
+    "word": "keep up with",
+    "meaning": "stay at the same pace or standard as someone",
+    "priority": 2
+  },
+  {
+    "word": "catch up with",
+    "meaning": "reach someone who is ahead of you",
+    "priority": 2
+  },
+  {
+    "word": "carry on",
+    "meaning": "continue doing something",
+    "priority": 2
+  },
+  {
+    "word": "go on",
+    "meaning": "continue an activity or situation",
+    "priority": 2
+  },
+  {
+    "word": "move on",
+    "meaning": "leave a situation behind and start something new",
+    "priority": 2
+  },
+  {
+    "word": "hold on",
+    "meaning": "wait for a short time",
+    "priority": 2
+  },
+  {
+    "word": "hang on",
+    "meaning": "wait briefly",
+    "priority": 2
+  },
+  {
+    "word": "hang up",
+    "meaning": "end a phone call",
+    "priority": 2
+  },
+  {
+    "word": "break down",
+    "meaning": "stop working because of a fault",
+    "priority": 2
+  },
+  {
+    "word": "break up",
+    "meaning": "end a romantic relationship",
+    "priority": 2
+  },
+  {
+    "word": "make up",
+    "meaning": "become friendly again after an argument",
+    "priority": 2
+  },
+  {
+    "word": "turn up",
+    "meaning": "increase the level of sound, heat or another setting",
+    "priority": 2
+  },
+  {
+    "word": "turn down",
+    "meaning": "reduce the level of sound, heat or another setting",
+    "priority": 2
+  },
+  {
+    "word": "turn out",
+    "meaning": "have a particular result that becomes clear later",
+    "priority": 2
+  },
+  {
+    "word": "end up",
+    "meaning": "reach a situation that was not originally planned",
+    "priority": 2
+  },
+  {
+    "word": "grow up",
+    "meaning": "develop from a child into an adult",
+    "priority": 2
+  },
+  {
+    "word": "bring up",
+    "meaning": "mention a subject in a conversation",
+    "priority": 2
+  },
+  {
+    "word": "show up",
+    "meaning": "arrive at a place where you are expected",
+    "priority": 2
+  },
+  {
+    "word": "turn around",
+    "meaning": "change direction to face the opposite way",
+    "priority": 2
+  },
+  {
+    "word": "come along",
+    "meaning": "go somewhere with another person",
+    "priority": 2
+  },
+  {
+    "word": "join in",
+    "meaning": "take part in an activity that other people are doing",
+    "priority": 2
+  },
+  {
+    "word": "drop off",
+    "meaning": "take someone or something to a place and leave them there",
+    "priority": 2
+  },
+  {
+    "word": "drop by",
+    "meaning": "visit someone briefly without a formal arrangement",
+    "priority": 2
+  },
+  {
+    "word": "pop in",
+    "meaning": "make a short informal visit",
+    "priority": 2
+  },
+  {
+    "word": "stop by",
+    "meaning": "visit a place briefly while going somewhere else",
+    "priority": 2
+  },
+  {
+    "word": "stay in",
+    "meaning": "remain at home instead of going out",
+    "priority": 2
+  },
+  {
+    "word": "stay up",
+    "meaning": "go to bed later than usual",
+    "priority": 2
+  },
+  {
+    "word": "sleep in",
+    "meaning": "sleep until later in the morning than usual",
+    "priority": 2
+  },
+  {
+    "word": "nod off",
+    "meaning": "fall asleep without intending to",
+    "priority": 2
+  },
+  {
+    "word": "doze off",
+    "meaning": "fall into a light sleep",
+    "priority": 2
+  },
+  {
+    "word": "do up",
+    "meaning": "fasten buttons or another fastening",
+    "priority": 2
+  },
+  {
+    "word": "zip up",
+    "meaning": "close something using its zip",
+    "priority": 2
+  },
+  {
+    "word": "wrap up",
+    "meaning": "cover something in paper or another material",
+    "priority": 2
+  },
+  {
+    "word": "pack up",
+    "meaning": "put your belongings together before leaving",
+    "priority": 2
+  },
+  {
+    "word": "clear up",
+    "meaning": "make a place tidy by removing things left around",
+    "priority": 2
+  },
+  {
+    "word": "clear out",
+    "meaning": "empty a place by removing things you no longer need",
+    "priority": 2
+  },
+  {
+    "word": "put away",
+    "meaning": "return something to the place where it is normally kept",
+    "priority": 2
+  },
+  {
+    "word": "put back",
+    "meaning": "return something to its previous place",
+    "priority": 2
+  },
+  {
+    "word": "take out",
+    "meaning": "remove something from inside another thing",
+    "priority": 2
+  },
+  {
+    "word": "bring in",
+    "meaning": "carry or introduce something into a place",
+    "priority": 2
+  },
+  {
+    "word": "let in",
+    "meaning": "allow someone to enter a place",
+    "priority": 2
+  },
+  {
+    "word": "let out",
+    "meaning": "allow someone to leave an enclosed place",
+    "priority": 2
+  },
+  {
+    "word": "lock up",
+    "meaning": "secure a building by locking its doors",
+    "priority": 2
+  },
+  {
+    "word": "shut down",
+    "meaning": "stop a machine or computer from operating",
+    "priority": 2
+  },
+  {
+    "word": "start up",
+    "meaning": "begin operating a machine or computer",
+    "priority": 2
+  },
+  {
+    "word": "plug in",
+    "meaning": "connect a device to an electrical supply",
+    "priority": 2
+  },
+  {
+    "word": "pull out",
+    "meaning": "remove something by pulling it from its position",
+    "priority": 2
+  },
+  {
+    "word": "hand in",
+    "meaning": "give completed work to the person responsible for it",
+    "priority": 2
+  },
+  {
+    "word": "hand out",
+    "meaning": "give something to each person in a group",
+    "priority": 2
+  },
+  {
+    "word": "send back",
+    "meaning": "return something by sending it to its original place",
+    "priority": 2
+  },
+  {
+    "word": "send out",
+    "meaning": "send something to several people or places",
+    "priority": 2
+  },
+  {
+    "word": "pay back",
+    "meaning": "return money that you borrowed",
+    "priority": 2
+  },
+  {
+    "word": "pay off",
+    "meaning": "finish paying all the money that you owe",
+    "priority": 2
+  },
+  {
+    "word": "save up",
+    "meaning": "keep money over time so you can buy something",
+    "priority": 2
+  },
+  {
+    "word": "cut down on",
+    "meaning": "reduce the amount of something you use or do",
+    "priority": 2
+  },
+  {
+    "word": "cut out",
+    "meaning": "stop consuming or doing something completely",
+    "priority": 2
+  },
+  {
+    "word": "get over",
+    "meaning": "recover from an illness or an upsetting experience",
+    "priority": 2
+  },
+  {
+    "word": "go through",
+    "meaning": "experience a difficult situation",
+    "priority": 2
+  },
+  {
+    "word": "sign in",
+    "meaning": "record your arrival or access an account",
+    "priority": 2
+  },
+  {
+    "word": "sign out",
+    "meaning": "record your departure or leave an account",
+    "priority": 2
+  },
+  {
+    "word": "come out",
+    "meaning": "become available to the public",
+    "priority": 2
+  },
+  {
+    "word": "ask for",
+    "meaning": "request something from someone",
+    "priority": 2
+  },
+  {
+    "word": "ask out",
+    "meaning": "invite someone on a romantic date",
+    "priority": 2
+  },
+  {
+    "word": "back up",
+    "meaning": "make an extra copy of digital information",
+    "priority": 2
+  },
+  {
+    "word": "back out",
+    "meaning": "decide not to do something you had agreed to do",
+    "priority": 2
+  },
+  {
+    "word": "break in",
+    "meaning": "enter a building by force",
+    "priority": 3
+  },
+  {
+    "word": "break into",
+    "meaning": "enter a place illegally by force",
+    "priority": 3
+  },
+  {
+    "word": "break out",
+    "meaning": "start suddenly, especially a fire or conflict",
+    "priority": 3
+  },
+  {
+    "word": "bring along",
+    "meaning": "take someone or something with you when you go somewhere",
+    "priority": 3
+  },
+  {
+    "word": "bring out",
+    "meaning": "release a new product or publication",
+    "priority": 3
+  },
+  {
+    "word": "bump into",
+    "meaning": "meet someone unexpectedly",
+    "priority": 3
+  },
+  {
+    "word": "burn out",
+    "meaning": "become exhausted after working too hard",
+    "priority": 3
+  },
+  {
+    "word": "carry out",
+    "meaning": "perform a task or follow a plan",
+    "priority": 3
+  },
+  {
+    "word": "catch on",
+    "meaning": "begin to understand something",
+    "priority": 3
+  },
+  {
+    "word": "check over",
+    "meaning": "examine something to make sure it is correct",
+    "priority": 3
+  },
+  {
+    "word": "cheer up",
+    "meaning": "become happier after feeling sad",
+    "priority": 3
+  },
+  {
+    "word": "chop up",
+    "meaning": "cut food into small pieces",
+    "priority": 3
+  },
+  {
+    "word": "come across",
+    "meaning": "find or meet something by chance",
+    "priority": 3
+  },
+  {
+    "word": "come down with",
+    "meaning": "begin to feel ill with a particular illness",
+    "priority": 3
+  },
+  {
+    "word": "come up",
+    "meaning": "arise as a subject or an unexpected issue",
+    "priority": 3
+  },
+  {
+    "word": "come up with",
+    "meaning": "think of an idea or solution",
+    "priority": 3
+  },
+  {
+    "word": "count on",
+    "meaning": "rely on someone or something",
+    "priority": 3
+  },
+  {
+    "word": "cross out",
+    "meaning": "draw a line through written text to remove it",
+    "priority": 3
+  },
+  {
+    "word": "cut back on",
+    "meaning": "reduce the amount of something you spend or use",
+    "priority": 3
+  },
+  {
+    "word": "dress up",
+    "meaning": "wear formal or special clothes",
+    "priority": 3
+  },
+  {
+    "word": "drop out",
+    "meaning": "leave a course or organised activity before finishing",
+    "priority": 3
+  },
+  {
+    "word": "fall apart",
+    "meaning": "break into pieces or stop holding together",
+    "priority": 3
+  },
+  {
+    "word": "fall behind",
+    "meaning": "make less progress than other people",
+    "priority": 3
+  },
+  {
+    "word": "fall out",
+    "meaning": "have an argument and stop being friendly",
+    "priority": 3
+  },
+  {
+    "word": "follow up",
+    "meaning": "take further action after an earlier conversation or event",
+    "priority": 3
+  },
+  {
+    "word": "get along with",
+    "meaning": "have a friendly relationship with someone",
+    "priority": 3
+  },
+  {
+    "word": "get around",
+    "meaning": "travel from place to place",
+    "priority": 3
+  },
+  {
+    "word": "get away",
+    "meaning": "leave your usual surroundings for a short break",
+    "priority": 3
+  },
+  {
+    "word": "get away with",
+    "meaning": "avoid punishment for something wrong you did",
+    "priority": 3
+  },
+  {
+    "word": "get back to",
+    "meaning": "contact someone again with a reply",
+    "priority": 3
+  },
+  {
+    "word": "get by",
+    "meaning": "manage despite having limited money or resources",
+    "priority": 3
+  },
+  {
+    "word": "get down to",
+    "meaning": "begin giving serious attention to a task",
+    "priority": 3
+  },
+  {
+    "word": "get together",
+    "meaning": "meet socially with other people",
+    "priority": 3
+  },
+  {
+    "word": "give away",
+    "meaning": "give something to someone without asking for payment",
+    "priority": 3
+  },
+  {
+    "word": "go ahead",
+    "meaning": "start or continue after getting permission",
+    "priority": 3
+  },
+  {
+    "word": "go away",
+    "meaning": "leave a place or disappear",
+    "priority": 3
+  },
+  {
+    "word": "go off",
+    "meaning": "make a sudden warning sound",
+    "priority": 3
+  },
+  {
+    "word": "go over",
+    "meaning": "review information carefully",
+    "priority": 3
+  },
+  {
+    "word": "go without",
+    "meaning": "manage while not having something you normally need",
+    "priority": 3
+  },
+  {
+    "word": "head back",
+    "meaning": "start returning to a place",
+    "priority": 3
+  },
+  {
+    "word": "head out",
+    "meaning": "leave a place to go somewhere",
+    "priority": 3
+  },
+  {
+    "word": "help out",
+    "meaning": "give someone practical help",
+    "priority": 3
+  },
+  {
+    "word": "hold up",
+    "meaning": "delay a person or activity",
+    "priority": 3
+  },
+  {
+    "word": "keep on",
+    "meaning": "continue doing an action",
+    "priority": 3
+  },
+  {
+    "word": "leave out",
+    "meaning": "fail to include someone or something",
+    "priority": 3
+  },
+  {
+    "word": "let down",
+    "meaning": "disappoint someone who trusted or expected help from you",
+    "priority": 3
+  },
+  {
+    "word": "look back on",
+    "meaning": "think about something that happened in the past",
+    "priority": 3
+  },
+  {
+    "word": "look forward to",
+    "meaning": "feel pleased about something that will happen",
+    "priority": 3
+  },
+  {
+    "word": "look through",
+    "meaning": "examine a group of things or read something quickly",
+    "priority": 3
+  },
+  {
+    "word": "make out",
+    "meaning": "see or hear something with difficulty",
+    "priority": 3
+  },
+  {
+    "word": "make up for",
+    "meaning": "do something good to compensate for a problem",
+    "priority": 3
+  },
+  {
+    "word": "miss out on",
+    "meaning": "lose an opportunity to enjoy or benefit from something",
+    "priority": 3
+  },
+  {
+    "word": "pass on",
+    "meaning": "give information or an item to another person",
+    "priority": 3
+  },
+  {
+    "word": "point out",
+    "meaning": "draw someone's attention to a fact or detail",
+    "priority": 3
+  },
+  {
+    "word": "put together",
+    "meaning": "assemble parts or prepare a complete piece of work",
+    "priority": 3
+  },
+  {
+    "word": "put up with",
+    "meaning": "accept an unpleasant situation without stopping it",
+    "priority": 3
+  },
+  {
+    "word": "reach out",
+    "meaning": "contact someone to offer or ask for help",
+    "priority": 3
+  },
+  {
+    "word": "rule out",
+    "meaning": "decide that something is not possible or suitable",
+    "priority": 3
+  },
+  {
+    "word": "run into",
+    "meaning": "meet someone unexpectedly",
+    "priority": 3
+  },
+  {
+    "word": "see off",
+    "meaning": "go with someone to say goodbye when they leave",
+    "priority": 3
+  },
+  {
+    "word": "settle down",
+    "meaning": "become calm and comfortable in one place or routine",
+    "priority": 3
+  },
+  {
+    "word": "show around",
+    "meaning": "take someone through a place and explain what is there",
+    "priority": 3
+  },
+  {
+    "word": "speak up",
+    "meaning": "speak more loudly so people can hear you",
+    "priority": 3
+  },
+  {
+    "word": "stick to",
+    "meaning": "continue following a plan or rule",
+    "priority": 3
+  },
+  {
+    "word": "switch on",
+    "meaning": "make a device start operating",
+    "priority": 3
+  },
+  {
+    "word": "switch off",
+    "meaning": "make a device stop operating",
+    "priority": 3
+  },
+  {
+    "word": "take after",
+    "meaning": "resemble an older family member",
+    "priority": 3
+  },
+  {
+    "word": "take over",
+    "meaning": "begin having control or responsibility for something",
+    "priority": 3
+  },
+  {
+    "word": "take up",
+    "meaning": "start a new hobby or regular activity",
+    "priority": 3
+  },
+  {
+    "word": "think over",
+    "meaning": "consider a decision carefully",
+    "priority": 3
+  },
+  {
+    "word": "use up",
+    "meaning": "consume all of something",
+    "priority": 3
+  },
+  {
+    "word": "wear out",
+    "meaning": "become too damaged or tired to be used",
+    "priority": 3
+  },
+  {
+    "word": "wind down",
+    "meaning": "relax gradually after being busy",
+    "priority": 3
+  },
+  {
+    "word": "work on",
+    "meaning": "spend time trying to improve or complete something",
+    "priority": 3
+  }
+]

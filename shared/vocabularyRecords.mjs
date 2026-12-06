@@ -1,6 +1,7 @@
 import {mergeVocabularyHistory} from "./vocabularyMastery.mjs";
 import {isVocabularyArticle} from "./vocabularyWords.mjs";
 import {getVocabularyLevelMetadata, hasVocabularyLevelAssessment, vocabularyLevelMetadata} from "./vocabularyLevels.mjs";
+import {differentVocabularyUsageFamilies, sameVocabularyUsageFamily, vocabularyUsageFamily} from "./vocabularyUsage.mjs";
 
 export const vocabularyRecordKey = (record) => record.senseId || String(record.word ?? "").trim().toLowerCase();
 const normalized = (value) => String(value ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -8,6 +9,20 @@ const number = (value) => Math.max(0, Number(value) || 0);
 const aliases = (record) => [...new Set([vocabularyRecordKey(record), ...(record.identityAliases || [])])].sort();
 const meanings = (record) => new Set([record.definition, record.meaning, ...Object.values(record.translations || {})]
     .map(normalized).filter((value) => value && value !== normalized(record.word)));
+
+export function legacyVocabularyTargetCorrection(record = {}) {
+    // Repair only the known corrupt sense, never ordinary sleep or arbitrary synonyms.
+    if (normalized(record?.word) !== "sleep" || ![
+        "oversleep", "oversleep sleep longer than intended", "sleep longer than intended",
+    ].includes(normalized(record.definition || record.meaning))) return null;
+    return {id: "oversleep:sleep longer than intended", word: "oversleep", meaning: "sleep longer than intended",
+        translations: {uk: "проспати", "uk-UA": "проспати", ru: "проспать", "ru-RU": "проспать"}};
+}
+
+function repairLegacyVocabularyRecord(record) {
+    const target = legacyVocabularyTargetCorrection(record);
+    return target ? {...correctVocabularyRecord(record, target), translations: target.translations} : record;
+}
 
 function correctionSources(record) {
     return (Array.isArray(record.targetCorrections) ? record.targetCorrections : [])
@@ -32,20 +47,22 @@ export function correctVocabularyRecord(record, target, {locale = "uk-UA"} = {})
         translations: target.translation ? {[locale]: target.translation} : {},
         ...(Object.hasOwn(target, "levelVersion") ? getVocabularyLevelMetadata(target) : vocabularyLevelMetadata(target.level)),
         targetCorrections: [...correctionSources(record), source],
-        identityAliases: [...new Set([...aliases(record), senseId])].sort(),
+        identityAliases: [...new Set([...aliases(record), `${source.word}:${source.definition}`, senseId])].sort(),
         baselineCounts: baselineCounts(record, history), usageHistory: history, _synced: false};
 }
 
 export function findVocabularyRecord(records, probe) {
     const word = normalized(probe.word);
-    const candidates = records.filter((record) => normalized(record.word) === word);
+    const candidates = records.filter((record) => normalized(record.word) === word && !differentVocabularyUsageFamilies(record, probe));
     if (probe.senseId) {
         const exact = candidates.find((record) => aliases(record).includes(probe.senseId));
         if (exact) return exact;
     }
     const values = meanings(probe);
     const matching = candidates.filter((record) => [...meanings(record)].some((value) => values.has(value)));
-    return matching.length === 1 ? matching[0] : null;
+    if (matching.length === 1) return matching[0];
+    const related = candidates.filter((record) => sameVocabularyUsageFamily(record, probe));
+    return related.length === 1 ? related[0] : null;
 }
 
 function baselineCounts(record, history) {
@@ -105,16 +122,30 @@ function mergeRecords(records) {
 export function mergeVocabularyRecords(records = []) {
     const groups = [];
     // Resolve explicit senses before assigning old records that have no sense identifier.
-    const ordered = records.filter((record) => record?.word).sort((a, b) => correctionSources(b).length - correctionSources(a).length
+    const ordered = records.filter((record) => record?.word).map(repairLegacyVocabularyRecord)
+        .sort((a, b) => correctionSources(b).length - correctionSources(a).length
         || Number(Boolean(b.senseId)) - Number(Boolean(a.senseId)));
     for (const record of ordered) {
         const sameWord = groups.filter((group) => normalized(group.word) === normalized(record.word));
         const recordAliases = new Set(aliases(record));
-        const exact = sameWord.find((group) => aliases(group).some((key) => recordAliases.has(key)));
+        const exact = sameWord.find((group) => !differentVocabularyUsageFamilies(group, record)
+            && aliases(group).some((key) => recordAliases.has(key)));
         const matching = groups.find((group) => correctsRecord(group, record) || correctsRecord(record, group))
             || exact || findVocabularyRecord(sameWord, record);
         if (matching) groups[groups.indexOf(matching)] = mergeRecords([matching, record]);
         else groups.push(mergeRecords([record]));
     }
-    return groups;
+    // Distinct legacy senses can still share a bare-word key; keep both when saved back to a map.
+    const seen = new Set();
+    const duplicateKeys = new Set();
+    for (const group of groups) {
+        const key = vocabularyRecordKey(group);
+        if (seen.has(key)) duplicateKeys.add(key);
+        seen.add(key);
+    }
+    return groups.map((group) => {
+        const family = vocabularyUsageFamily(group);
+        return family && duplicateKeys.has(vocabularyRecordKey(group)) ? {...group, senseId: family,
+            identityAliases: [...new Set([...aliases(group), family])].sort()} : group;
+    });
 }

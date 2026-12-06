@@ -3,6 +3,19 @@ export function isVocabularyArticle(value) {
     return word === "a" || word === "an" || word === "the";
 }
 
+export function isVocabularyPersonalName(record) {
+    if (record?.isPersonalName === true || record?.lexicalCategory === "personal_name") return true;
+    const meaning = String(record?.definition || record?.meaning || "").trim().toLowerCase();
+    // Recognize explicit descriptions in legacy records, not lists of spellings: marina, rose,
+    // will and similar strings also have legitimate common-word senses.
+    return /^(?:(?:a|an|the)\s+)?(?:female|male|woman'?s|man'?s|girl'?s|boy'?s)\s+(?:(?:given|first|personal)\s+)?name\b/.test(meaning)
+        || /^(?:(?:a|an|the)\s+)?(?:given|first|personal|proper)\s+name\s+(?:for|of|corresponding|used|equivalent)\b/.test(meaning);
+}
+
+export function isVocabularyExcluded(record) {
+    return isVocabularyArticle(record?.word) || isVocabularyPersonalName(record);
+}
+
 export function formatVocabularyWord(value) {
     const word = String(value ?? "").trim();
     return word.toLowerCase() === "i" ? "I" : word;

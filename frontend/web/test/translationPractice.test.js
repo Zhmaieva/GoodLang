@@ -7,6 +7,9 @@ import {
 
 import {getLocalVocabularyWords, mergeVocabularyWords} from "../src/services/vocabularyService.js";
 import {vocabularyLevelMetadata} from "../../../shared/vocabularyLevels.mjs";
+import {GrammarRule} from "../src/utils/rules.js";
+import {grammarPriorityGroup} from "../../../shared/grammarPriorities.mjs";
+import {getGrammarVariants} from "../../../shared/grammarVariants.mjs";
 
 const DAY = 86400000;
 const now = 50 * DAY;
@@ -74,7 +77,7 @@ test("generation replaces the bad sleep target before showing the exercise and o
     const corrected = {id: "oversleep:sleep longer than intended", word: "oversleep", meaning: "sleep longer than intended",
         translation: "проспать", level: "B1"};
     const result = await requestTranslationExercise({rulePool: ["PAST_SIMPLE"], locale: "ru-RU", now}, async (practice) => {
-        assert.equal(practice.target.word, "sleep");
+        assert.equal(practice.target.word, "oversleep");
         return {allowed: true, textToTranslate: "Я проспал.", exercise: {id: "new-oversleep", focus: "word", target: corrected,
             examples: ["I overslept."], targetUses: [{word: "oversleep", fragment: "overslept"}]}};
     });
@@ -104,9 +107,39 @@ test("a repaired sense already demonstrated correctly is not immediately tested 
         }}};
         return {allowed: true, exercise: practice};
     });
-    assert.deepEqual(calls, ["word", "grammar"]);
+    assert.deepEqual(calls, ["grammar"]);
     assert.equal(result.exercise.focus, "grammar");
     assert.equal(getLocalVocabularyWords()[0].status, "learned");
+});
+
+test("stale caller records and already shown cached sleep exercises cannot reintroduce the old target", () => {
+    const legacy = {word: "sleep", definition: "oversleep; sleep longer than intended", mistakeCount: 1};
+    const state = {...readTranslationPractice(), nextFocus: "word"};
+    const stale = {id: "stale-sleep", focus: "word", target: {id: "sleep:oversleep; sleep longer than intended",
+        word: "sleep", meaning: legacy.definition}, sentence: "Я проспав."};
+    state.recent = [{id: stale.id}];
+    const settings = {state, rulePool: ["PAST_SIMPLE"], knownWords: [legacy], now, random: () => 0};
+    assert.equal(chooseTranslationTargets(settings).target.word, "oversleep");
+    assert.equal(canUseTranslationExercise(stale, state, settings), false);
+});
+
+test("a repaired response for an already open sleep exercise updates oversleep once and records real use errors", () => {
+    mergeVocabularyWords([{word: "sleep", definition: "oversleep; sleep longer than intended", attempts: 1, mistakeCount: 1}]);
+    const stale = {id: "already-open", focus: "word", target: {id: "sleep:oversleep; sleep longer than intended",
+        word: "sleep", meaning: "oversleep; sleep longer than intended"}, sentence: "Я проспав будильник."};
+    const corrected = {id: "oversleep:sleep longer than intended", word: "oversleep", meaning: "sleep longer than intended"};
+    const incorrect = {meaning: "correct", word: "incorrect", target: corrected};
+    recordTranslationOutcome(stale, incorrect, {now});
+    recordTranslationOutcome(stale, incorrect, {now});
+    const [word] = getLocalVocabularyWords();
+    assert.equal(word.word, "oversleep");
+    assert.equal(word.status, "needsPractice");
+    assert.equal(word.attempts, 2);
+    recordTranslationOutcome({...stale, id: "correct-use", sentence: "Я сьогодні проспав."},
+        {meaning: "correct", word: "correct", target: corrected}, {now: now + 1000});
+    assert.equal(getLocalVocabularyWords()[0].status, "learned");
+    assert.equal(getLocalVocabularyWords()[0].attempts, 3);
+    assert.equal(getLocalVocabularyWords().length, 1);
 });
 
 test("a queued word's earlier source sentences are avoided even after they leave the global recent list", () => {
@@ -177,10 +210,29 @@ test("grammar quality retries stay within the chosen pool and an empty queue ret
         if (calls.length === 1) throw Object.assign(new Error("Repeated sentence."), {code: "AI_PRACTICE_PAIR"});
         return practice;
     });
-    assert.deepEqual(calls, ["PAST_SIMPLE", "WAS_WERE"]);
-    assert.equal(result.rule, "WAS_WERE");
+    assert.deepEqual(calls, ["PAST_SIMPLE", "PAST_SIMPLE"]);
+    assert.equal(result.rule, "PAST_SIMPLE");
+    assert.equal(result.variantId, "irregular");
     await assert.rejects(requestTranslationExercise({rulePool: [], now}, () => assert.fail("No request expected")),
         {code: "PRACTICE_QUEUE_EMPTY"});
+});
+
+test("preparing the next grammar exercise excludes the visible rule and respects any new mistake afterward", async () => {
+    const current = {id: "visible-past", focus: "grammar", rule: "PAST_SIMPLE", sentence: "Вчора я купила книжку."};
+    recordTranslationShown(current, now);
+    const settings = {rulePool: ["PAST_SIMPLE", "WAS_WERE"], excluded: [current], now, random: () => 0, knownWords: []};
+    const prepared = await requestTranslationExercise(settings, async (practice) => ({...practice, id: "ready-was"}));
+    assert.equal(prepared.rule, "WAS_WERE");
+    assert.equal(settings.excluded.length, 1);
+    const before = readTranslationPractice();
+    assert.equal(canUseTranslationExercise(prepared, {...before, grammar: {
+        PAST_SIMPLE: {status: "needs practice", dueAt: now},
+    }}, settings), false);
+    assert.equal(canUseTranslationExercise(prepared, {...before, grammar: {
+        PAST_SIMPLE: {status: "learned", dueAt: now + 14 * DAY},
+    }}, settings), true);
+    assert.equal(canUseTranslationExercise(prepared, before, {...settings, fixedRule: "PAST_SIMPLE"}), false);
+    assert.equal(canUseTranslationExercise(prepared, before, {...settings, rulePool: ["ARTICLES"]}), false);
 });
 
 test("shown exercises alternate grammar and due words, with retries staying on the same focus", () => {
@@ -215,6 +267,20 @@ test("grammar exercises do not record a hidden word target", () => {
     assert.deepEqual(state.vocabulary, {});
 });
 
+test("learning lie in a new physical context removes its existing record from the due-word queue", () => {
+    const meaning = "to be in a flat position or to be located somewhere";
+    mergeVocabularyWords([{word: "lie", senseId: "lie:original", definition: meaning, attempts: 1, mistakeCount: 1}]);
+    const state = {...readTranslationPractice(), nextFocus: "word"};
+    const settings = {state, rulePool: [], now, random: () => 0};
+    const selected = chooseTranslationTargets(settings);
+    assert.equal(selected.target.id, "lie:original");
+    recordTranslationOutcome({...selected, id: "lie-in-bed", sentence: "Я весь день пролежала у ліжку."},
+        {meaning: "correct", word: "correct", usedWords: [{word: "lie", meaning: "rest in a horizontal position", translation: "лежати"}]},
+        {now});
+    assert.equal(getLocalVocabularyWords()[0].status, "learned");
+    assert.equal(chooseTranslationTargets({...settings, state: readTranslationPractice()}), null);
+});
+
 test("the current cached exercise resumes, but stale exercises cannot break alternation", () => {
     seedMistakes();
     const settings = {rulePool: ["PAST_SIMPLE"], now, random: () => 0};
@@ -227,6 +293,31 @@ test("the current cached exercise resumes, but stale exercises cannot break alte
     assert.equal(canUseTranslationExercise(word), true);
     recordTranslationShown(word, now);
     assert.equal(canUseTranslationExercise(first), false);
+});
+
+test("returning from Vocabulary resumes a shown phrasal exercise despite new vocabulary priorities", () => {
+    const phrasalVerbs = [{word: "call off", meaning: "cancel a planned event"}];
+    const settings = {phrasalVerbs, rulePool: [], now, random: () => 0};
+    const current = {...chooseTranslationTargets(settings), id: "current-call-off", sentence: "Ми скасували пікнік."};
+    recordTranslationShown(current, now);
+    mergeVocabularyWords([{word: "picnic", definition: "an outdoor meal", mistakeCount: 1}]);
+    assert.equal(chooseTranslationTargets(settings).target.word, "picnic");
+    assert.equal(canUseTranslationExercise(current, undefined, settings), false);
+    assert.equal(canUseTranslationExercise(current, undefined, {...settings, resume: true}), true);
+    recordTranslationOutcome(current, {meaning: "correct", word: "correct"}, {now: now + 1000});
+    assert.equal(canUseTranslationExercise(current, undefined, {...settings, resume: true}), false);
+});
+
+test("an already displayed legacy grammar task can be resumed but completed and corrupt tasks cannot", () => {
+    const current = {id: "legacy-visible-grammar", focus: "grammar", rule: "PAST_SIMPLE", sentence: "Я вчора працювала."};
+    recordTranslationShown(current, now);
+    assert.equal(canUseTranslationExercise(current, undefined, {resume: true, now}), true);
+    assert.equal(canUseTranslationExercise({...current, variantId: "invented"}, undefined, {resume: true, now}), false);
+    assert.equal(canUseTranslationExercise({...current, focus: "word", target: null}, undefined, {resume: true, now}), false);
+    recordTranslationOutcome(current, {meaning: "uncertain", grammar: "uncertain"}, {now});
+    assert.equal(canUseTranslationExercise(current, undefined, {resume: true, now}), true);
+    recordTranslationOutcome(current, {meaning: "correct", grammar: "correct"}, {now: now + 1000});
+    assert.equal(canUseTranslationExercise(current, undefined, {resume: true, now}), false);
 });
 
 test("repeated Mixed Conditional mistakes leave three other rules before another attempt", () => {
@@ -249,7 +340,7 @@ test("repeated Mixed Conditional mistakes leave three other rules before another
         }
         const word = chooseTranslationTargets(settings);
         recordTranslationShown({...word, id: `word-${round}-last`, sentence: `Last word ${round}`}, now);
-        assert.equal(chooseTranslationTargets(settings).rule, mixed);
+        assert.equal(chooseTranslationTargets({...settings, random: () => 0.9}).rule, mixed);
     }
 });
 
@@ -257,15 +348,127 @@ const wordTurn = () => ({...readTranslationPractice(), nextFocus: "word"});
 const pickWord = (at = now, extra = {}) => chooseTranslationTargets({
     state: wordTurn(), rulePool: ["PAST_SIMPLE"], now: at, random: () => 0, ...extra,
 });
-const grammarTask = (id) => ({id, focus: "grammar", rule: "PAST_SIMPLE", level: "A2", sentence: `Речення ${id}`});
+const grammarTask = (id) => ({id, focus: "grammar", rule: "PAST_SIMPLE", variantId: "regular", level: "A2", sentence: `Речення ${id}`});
 const breadUse = {word: "bread", meaning: "food made from flour", translation: "хліб", level: "A1"};
+
+test("specialist errors stay in the small group while common mistakes and due reviews get priority within theirs", () => {
+    const state = {...readTranslationPractice(), grammar: {
+        ARTICLES: {status: "needs practice", dueAt: now},
+        PAST_SIMPLE: {status: "learned", dueAt: now},
+        ADV_PASSIVES_REPORTING_VERBS: {status: "needs practice", dueAt: now},
+    }};
+    const settings = {state, rulePool: ["ARTICLES", "PAST_SIMPLE", "THIRD_CONDITIONAL", "ADV_PASSIVES_REPORTING_VERBS"], knownWords: [], now};
+    assert.equal(chooseTranslationTargets({...settings, random: () => 0}).rule, "ARTICLES");
+    assert.equal(chooseTranslationTargets({...settings, random: () => 0.9}).rule, "THIRD_CONDITIONAL");
+    assert.equal(chooseTranslationTargets({...settings, random: () => 0.99}).rule, "ADV_PASSIVES_REPORTING_VERBS");
+    assert.equal(chooseTranslationTargets({...settings, fixedRule: "ADV_PASSIVES_REPORTING_VERBS", random: () => 0}).rule, "ADV_PASSIVES_REPORTING_VERBS");
+});
+
+test("shown but untested common rules stay ahead of learned Had better while other groups are pending", () => {
+    recordTranslationOutcome({id: "had-better-learned", focus: "grammar", rule: "HAD_BETTER",
+        sentence: "Тобі краще зараз піти."}, {meaning: "correct", grammar: "correct", grammarChecks: getGrammarVariants("HAD_BETTER")
+            .map(({id}) => ({rule: "HAD_BETTER", variantId: id, outcome: "correct"}))}, {now: now - 2 * DAY});
+    const tasks = [
+        {id: "complex-shown", focus: "grammar", rule: "COMPLEX_PREPOSITIONS", sentence: "Потяг запізнився через поломку."},
+        {id: "rather-shown", focus: "grammar", rule: "WOULD_RATHER_PREFER", sentence: "Я б краще залишився вдома."},
+    ];
+    for (const task of tasks) recordTranslationShown(task, now);
+    const settings = {rulePool: ["HAD_BETTER", "COMPLEX_PREPOSITIONS", "WOULD_RATHER_PREFER", "MIXED_CONDITIONALS"],
+        now, random: () => 0, knownWords: []};
+    const first = chooseTranslationTargets(settings);
+    assert.equal(first.rule, "COMPLEX_PREPOSITIONS");
+    assert.equal(first.reason, "new");
+    recordTranslationOutcome({...first, id: "complex-correct", sentence: "Ми встигли завдяки тобі."},
+        {meaning: "correct", grammar: "correct", grammarChecks: [{rule: first.rule, variantId: first.variantId, outcome: "correct"}]}, {now});
+    const second = chooseTranslationTargets(settings);
+    assert.equal(second.rule, "COMPLEX_PREPOSITIONS");
+    assert.notEqual(second.variantId, first.variantId);
+    assert.equal(second.reason, "new");
+    assert.equal(readTranslationPractice().grammar.HAD_BETTER.dueAt, null);
+});
+
+test("completed common rules stay out of automatic practice while specialist targets remain", () => {
+    const common = {...grammarTask("common-first"), rule: "ARTICLES", sentence: "Це книжка."};
+    recordTranslationOutcome(common, {meaning: "correct", grammar: "correct", grammarChecks: getGrammarVariants("ARTICLES")
+        .map(({id}) => ({rule: "ARTICLES", variantId: id, outcome: "correct"}))}, {now});
+    const reviewAt = now + 14 * DAY;
+    recordTranslationOutcome({...common, id: "common-final", sentence: "Візьми сумку."}, {meaning: "correct", grammar: "correct"}, {now: reviewAt});
+    const settings = {rulePool: ["ARTICLES", "ADV_PASSIVES_REPORTING_VERBS"], now: reviewAt + 1000, random: () => 0, knownWords: []};
+    const selected = chooseTranslationTargets(settings);
+    assert.equal(selected.rule, "ADV_PASSIVES_REPORTING_VERBS");
+    assert.equal(selected.reason, "new");
+    assert.equal(canUseTranslationExercise({...common, id: "old-consolidation", reason: "consolidate"}, undefined, settings), false);
+    assert.equal(readTranslationPractice().grammar.ARTICLES.status, "learned");
+    assert.equal(readTranslationPractice().grammar.ARTICLES.dueAt, null);
+    assert.equal(chooseTranslationTargets({...settings, rulePool: ["ARTICLES"]}), null);
+});
+
+test("automatic practice draws untested beginner rules even when the sentence difficulty is B2", () => {
+    const grammar = Object.fromEntries(Object.values(GrammarRule).map((rule) => [rule,
+        {status: "learned", dueAt: now + 11 * DAY}]));
+    const fresh = ["BE_FROM_NATIONALITY", "COUNT_UNCOUNT", "IMPERATIVES", "ORDINALS_DATES"];
+    for (const rule of fresh) delete grammar[rule];
+    const state = {...readTranslationPractice(), grammar};
+    for (const level of ["A1", "A2", "B1", "B2"]) {
+        const selected = chooseTranslationTargets({state, level, knownWords: [], now, random: () => 0});
+        assert.ok(fresh.includes(selected.rule));
+        assert.equal(selected.reason, "new");
+        assert.equal(canUseTranslationExercise({...selected, id: `cross-level-${level}`}, state, {level, knownWords: [], now}), true);
+    }
+});
+
+test("the global queue preserves 80/15/5 selection independently of sentence difficulty", () => {
+    const grammar = Object.fromEntries(Object.values(GrammarRule).map((rule) => [rule,
+        {status: "learned", dueAt: now + 11 * DAY}]));
+    for (const rule of ["COUNT_UNCOUNT", "PAST_PERFECT", "PARTICIPLE_CLAUSES"]) delete grammar[rule];
+    const state = {...readTranslationPractice(), grammar};
+    const counts = {common: 0, extended: 0, specialist: 0};
+    for (let index = 0; index < 1000; index += 1) {
+        let draw = 0;
+        const selected = chooseTranslationTargets({state, level: "A1", knownWords: [], now,
+            random: () => draw++ % 2 === 0 ? (index + 0.5) / 1000 : 0});
+        counts[grammarPriorityGroup(selected.rule)] += 1;
+    }
+    assert.deepEqual(counts, {common: 800, extended: 150, specialist: 50});
+});
+
+test("mistakes, due reviews and untested rules keep their priority across CEFR levels", () => {
+    const grammar = Object.fromEntries(Object.values(GrammarRule).map((rule) => [rule,
+        {status: "learned", dueAt: null}]));
+    grammar.WOULD_RATHER_PREFER = {status: "needs practice", dueAt: now};
+    grammar.PRESENT_PERFECT = {status: "learned", dueAt: now};
+    delete grammar.COUNT_UNCOUNT;
+    const state = {...readTranslationPractice(), grammar};
+    const pick = () => chooseTranslationTargets({state, level: "B2", knownWords: [], now, random: () => 0});
+    assert.equal(pick().rule, "WOULD_RATHER_PREFER");
+    grammar.WOULD_RATHER_PREFER = {status: "learned", dueAt: now + 11 * DAY};
+    assert.equal(pick().rule, "PRESENT_PERFECT");
+    grammar.PRESENT_PERFECT = {status: "learned", dueAt: null};
+    assert.equal(pick().rule, "COUNT_UNCOUNT");
+});
+
+test("recovered rules wait fourteen days and a completed global queue does not generate another exercise", async () => {
+    const grammar = Object.fromEntries(Object.values(GrammarRule).map((rule) => [rule,
+        {status: "learned", dueAt: null}]));
+    grammar.WOULD_RATHER_PREFER = {status: "learned", dueAt: now + 11 * DAY};
+    const state = {...readTranslationPractice(), grammar};
+    const settings = {state, knownWords: [], now, random: () => 0};
+    assert.equal(chooseTranslationTargets(settings), null);
+    await assert.rejects(requestTranslationExercise(settings, () => assert.fail("Completed rules must not generate a task")),
+        {code: "PRACTICE_QUEUE_EMPTY"});
+    const selected = chooseTranslationTargets({...settings, now: now + 11 * DAY});
+    assert.equal(selected.rule, "WOULD_RATHER_PREFER");
+    assert.equal(selected.reason, "review");
+    assert.equal(chooseTranslationTargets({...settings, fixedRule: "WOULD_RATHER_PREFER"}).rule, "WOULD_RATHER_PREFER");
+});
 
 test("done it in place of booking queues the missing phrase once, preserves grammar, and learns it on a new correct use", () => {
     const exercise = {...grammarTask("vague-booking"), rule: "MIXED_CONDITIONALS",
         sentence: "Если бы я раньше записался, сейчас бы уже был у врача."};
     const missing = {word: "book an appointment", meaning: "arrange a time to see a doctor", kind: "omission",
         sourceFragment: "записался", fragment: "done it"};
-    const assessment = {meaning: "incorrect", grammar: "correct", otherWords: [missing]};
+    const assessment = {meaning: "incorrect", grammar: "correct", otherWords: [missing],
+        grammarChecks: [{rule: "MIXED_CONDITIONALS", variantId: "past_present", outcome: "correct"}]};
     recordTranslationShown(exercise, now);
     recordTranslationOutcome(exercise, assessment, {now});
     recordTranslationOutcome(exercise, assessment, {now: now + 1000});
@@ -273,7 +476,7 @@ test("done it in place of booking queues the missing phrase once, preserves gram
     assert.equal(word.status, "needsPractice");
     assert.equal(word.previousMistakes, 1);
     assert.equal(word.attempts, 1);
-    assert.equal(readTranslationPractice().grammar[exercise.rule].status, "learned");
+    assert.equal(readTranslationPractice().grammar[exercise.rule].status, "in progress");
     assert.equal(readTranslationPractice().grammar[exercise.rule].history[0].outcome, "correct");
     assert.equal(pickWord().target.word, missing.word);
     assert.equal(getLocalVocabularyWords().some(({word}) => word === "do it"), false);
@@ -362,7 +565,7 @@ test("grammar mistakes, hints and uncertain vocabulary do not create a word chec
     assert.equal(getLocalVocabularyWords().some(({word}) => ["water", "buy"].includes(word)), false);
 });
 
-test("a successful grammar use learns a word and its fourteen-day grammar review removes it from the queue", () => {
+test("a word learned in grammar can complete its fourteen-day review in another grammar exercise", () => {
     recordTranslationOutcome(grammarTask("bread-first"), {meaning: "correct", grammar: "correct", usedWords: [breadUse]}, {now});
     assert.equal(getLocalVocabularyWords()[0].status, "learned");
     assert.notEqual(pickWord(now + 14 * DAY - 1)?.focus, "word");

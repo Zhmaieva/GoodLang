@@ -53,6 +53,27 @@ test("score storage round-trips the sentence, exercise ID and assistance needed 
     assert.equal(mastery.dueAt, null);
 });
 
+test("synced first-pass successes require no review, but a later mistake and recovery do", async () => {
+    await upsertAnswers("first-pass-account", "device-one", [answer("first-pass", 0, 100)], new Date(start));
+    let restored = await getAnswersSince("first-pass-account", 0);
+    assert.equal(restored.length, 1);
+    assert.equal(getGrammarMastery({answers: restored}).status, "learned");
+    assert.equal(getGrammarMastery({answers: restored}).dueAt, null);
+    await upsertAnswers("first-pass-account", "device-two", [answer("later-use", 33, 100)], new Date(start + 33 * DAY));
+    restored = await getAnswersSince("first-pass-account", 0);
+    assert.equal(getGrammarMastery({answers: restored}).dueAt, null);
+    assert.equal(getGrammarMastery({answers: restored}).reviewedAt, null);
+    await upsertAnswers("first-pass-account", "device-two", [answer("new-error", 34, 0), answer("recovery", 35, 100)],
+        new Date(start + 35 * DAY));
+    restored = await getAnswersSince("first-pass-account", 0);
+    assert.equal(restored.length, 4);
+    assert.equal(getGrammarMastery({answers: restored}).dueAt, start + 49 * DAY);
+    await upsertAnswers("first-pass-account", "device-one", [answer("first-pass", 0, 100)], new Date(start + 36 * DAY));
+    restored = await getAnswersSince("first-pass-account", 0);
+    assert.equal(restored.length, 4);
+    assert.equal(getGrammarMastery({answers: restored}).dueAt, start + 49 * DAY);
+});
+
 test("an old client re-sending a score does not erase stored practice metadata or create another answer", async () => {
     const original = answer("hint-only", 0, 100, {assisted: true});
     await upsertAnswers("old-client-account", "device-one", [original], new Date(start));
@@ -73,4 +94,19 @@ test("a newer synced mistake restarts a completed rule rather than its historica
     assert.equal(mastery.status, "needs practice");
     assert.equal(mastery.learnedAt, null);
     assert.equal(mastery.dueAt, start + 20 * DAY);
+});
+
+test("score synchronization round-trips part outcomes and an old client cannot erase them", async () => {
+    const original = answer("parts", 0, 0, {rule: "ARTICLES", variants: [
+        {id: "indefinite", outcome: "correct"}, {id: "definite", outcome: "incorrect"},
+    ]});
+    await upsertAnswers("parts-account", "new-device", [original], new Date(start));
+    const {variants, ...oldShape} = original;
+    await upsertAnswers("parts-account", "old-device", [oldShape], new Date(start + DAY));
+    const restored = await getAnswersSince("parts-account", 0);
+    assert.equal(restored.length, 1);
+    assert.equal(restored[0].variants.length, variants.length);
+    const skill = getGrammarMastery({rule: "ARTICLES", answers: restored});
+    assert.deepEqual(skill.coverage, {tested: 2, learned: 1, total: 3});
+    assert.equal(skill.status, "needs practice");
 });

@@ -1,3 +1,4 @@
+import GrammarCoverage from "../GrammarCoverage.jsx";
 import React, { useState, useEffect, useMemo } from "react";
 import {logError, logInfo} from "../../services/logger.js";
 import {dowloadPdf} from "../../services/api.js";
@@ -414,6 +415,7 @@ export default function RulesTable({
                                             <div style={{ fontSize: "0.92rem", fontWeight: 600, opacity: 1, marginBottom: 8, fontFamily: 'var(--font-family-base)', color: muted }}>
                                                 Level: {LEVEL_MAP[r.level]?.label}
                                             </div>
+                                            <GrammarCoverage mastery={r.mastery} />
 
                                             {/*{advanced && <div style={{ fontSize: "1rem", fontWeight: 700, opacity: 0.7 }}>Attempts: {r.attemptsNumber}</div>}*/}
                                             {/*{advanced && <div style={{ fontSize: "1rem", fontWeight: 700, opacity: 0.7 }}>Practice: {fmtDate(r.lastAttemptDate)}</div>}*/}
@@ -461,6 +463,7 @@ export default function RulesTable({
                                 <div>
                                     <div className="rule-name">{r.ruleName}</div>
                                     <div className="sub">Level: {LEVEL_MAP[r.level]?.label}</div>
+                                    <GrammarCoverage mastery={r.mastery} />
                                 </div>
 
                                 <div>

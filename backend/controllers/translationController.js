@@ -20,6 +20,7 @@ import {
     recordTranslationUsage
 } from "../database/repositories/accountLogRepository.js";
 import {GrammarRule, LEVEL_RULES} from "../core/rules.js";
+import {getGrammarVariant, getGrammarVariants} from "../../shared/grammarVariants.mjs";
 import {answerNextMarathonTaskByRuleId} from "../database/repositories/marathonsRepository.js";
 import {getAccountById} from "../database/repositories/accountsRepository.js";
 
@@ -34,6 +35,7 @@ function parsePractice(value) {
     const { id, rule, target, reason, focus = "grammar" } = value;
     if (!["grammar", "word"].includes(focus)) return null;
     if (focus === "grammar" && !PROJECT_RULE_SET.has(rule)) return null;
+    if (focus === "grammar" && value.variantId != null && !getGrammarVariant(rule, value.variantId)) return null;
     if (focus === "word" && (typeof target?.word !== "string"
         || !/^[a-z]+(?:[ '-][a-z]+)*$/i.test(target.word) || target.word.length > 60
         || typeof target.meaning !== "string" || !target.meaning.trim() || target.meaning.length > 160)) return null;
@@ -47,6 +49,7 @@ function parsePractice(value) {
         id: typeof id === "string" ? id.slice(0, 80) : "",
         focus,
         rule: focus === "grammar" ? rule : null,
+        ...(focus === "grammar" && {variantId: value.variantId || getGrammarVariants(rule)[0]?.id}),
         target: focus === "word"
             ? { id: `${word}:${meaning}`, word, meaning, level: PRACTICE_LEVELS.has(target.level) ? target.level : "A1" } : null,
         recentSentences: strings(value.recentSentences, 5),
@@ -221,7 +224,9 @@ async function buildRuntimeTask({
         ...(practice && {
             exercise: {
                 id: randomUUID(), focus: practice.focus, rule: sample.rules[0] ?? null, target: sample.target ?? practice.target,
-                reason: practice.reason, examples: sample.en, context: sample.context, level,
+                ...(practice.focus === "grammar" && {variantId: sample.variantId || practice.variantId}),
+                reason: practice.reason, examples: sample.en, context: sample.context,
+                level: practice.focus === "grammar" ? getRuleLevel(sample.rules[0]) ?? level : level,
                 ...(sample.targetUses && {targetUses: sample.targetUses}),
             },
         }),

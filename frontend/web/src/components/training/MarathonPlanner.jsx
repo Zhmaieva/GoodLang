@@ -3,6 +3,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { getAllStatistics, getOverallAccuracy, inferUserLevel } from "../../services/dataService.js";
 import { LEVEL_RULES, RULE_LABELS } from "../../utils/rules.js";
 
+import {recommendPracticalGrammarRules} from "../../../../../shared/grammarPriorities.mjs";
+
 const LEVEL_ORDER = ["A1", "A2", "B1", "B2"];
 
 
@@ -32,21 +34,11 @@ const LEVEL_MAP = {
     B2: { label: "Advanced", percent: 100 },
 };
 
-const nextLevel = (lvl) => {
-    const i = LEVEL_ORDER.indexOf(lvl);
-    if (i === -1) return null;
-    return LEVEL_ORDER[i + 1] ?? null;
-};
-
 export function normalizeLevel(raw) {
     if (!raw) return "A1";
     const v = String(raw).trim().toUpperCase();
     if (LEVEL_ORDER.includes(v)) return v;
     return "A1";
-}
-
-function levelIndex(lvl) {
-    return Math.max(0, LEVEL_ORDER.indexOf(lvl));
 }
 
 function uniq(arr) {
@@ -184,161 +176,7 @@ export default function MarathonPlanner({
         setUserLevel(LEVEL_MAP[inferred] || LEVEL_MAP.A1);
 
         const buildInitial = () => {
-            const inferredObj = inferUserLevel();
-            const overall = getOverallAccuracy();
-            const accOverall = Number.isFinite(overall?.accuracy) ? overall.accuracy : 0;
-
-            let inferred = inferredObj?.level || "A1";
-            if (inferred === "A1" && accOverall > 40) inferred = "A2";
-            if (inferred !== "B2" && accOverall > 85) inferred = "B2";
-
-            const currentLevel = normalizeLevel(inferred);
-
-            const primaryLevelForRule = (ruleId) => {
-                const r = String(ruleId);
-                for (const L of LEVEL_ORDER) {
-                    if ((LEVEL_RULES?.[L] || []).includes(r)) return L;
-                }
-                return "A1";
-            };
-
-            const levelOf = (r) => statByRule.get(String(r))?.level || primaryLevelForRule(r);
-            const attemptsOf = (r) => Number(statByRule.get(String(r))?.attempts ?? 0) || 0;
-            const accuracyOf = (r) => Number(statByRule.get(String(r))?.accuracy ?? 0) || 0;
-
-            const hasData = (r) => attemptsOf(r) > 0;
-
-            // like AccuracyKpi-ish: low attempts shrink towards 70
-            const adjustedAccuracyOf = (r) => {
-                const a = accuracyOf(r);
-                const n = attemptsOf(r);
-                if (!n) return null;
-                const w = Math.min(1, n / 5);
-                return a * w + 70 * (1 - w);
-            };
-
-            const sortWeak = (a, b) => {
-                const aa = adjustedAccuracyOf(a);
-                const bb = adjustedAccuracyOf(b);
-
-                if (aa === null && bb !== null) return 1;
-                if (aa !== null && bb === null) return -1;
-
-                if (aa !== bb) return (aa ?? 0) - (bb ?? 0);
-
-                const na = attemptsOf(a);
-                const nb = attemptsOf(b);
-                if (na !== nb) return na - nb;
-
-                return String(a).localeCompare(String(b));
-            };
-
-            const pickWeakestWithData = (ruleIds, takeN, extraFilter = null) => {
-                const arr = (ruleIds || []).map(String).filter((r) => hasData(r));
-                const filtered = extraFilter ? arr.filter(extraFilter) : arr;
-                return [...filtered].sort(sortWeak).slice(0, Math.max(0, takeN));
-            };
-
-            const pickRandom = (ruleIds, takeN) => {
-                const arr = [...(ruleIds || [])].map(String);
-                for (let i = arr.length - 1; i > 0; i--) {
-                    const j = Math.floor(Math.random() * (i + 1));
-                    [arr[i], arr[j]] = [arr[j], arr[i]];
-                }
-                return arr.slice(0, Math.max(0, takeN));
-            };
-
-            const currentRules = (LEVEL_RULES?.[currentLevel] || []).map(String);
-            const currentWithData = currentRules.filter(hasData);
-
-            if (!currentWithData.length) {
-                const rnd = pickRandom(currentRules, max);
-                return [...rnd].slice(0, max).sort((a, b) => {
-                    const la = levelIndex(levelOf(a));
-                    const lb = levelIndex(levelOf(b));
-                    if (la !== lb) return la - lb;
-                    const na = attemptsOf(a);
-                    const nb = attemptsOf(b);
-                    if (na !== nb) return na - nb;
-                    return String(a).localeCompare(String(b));
-                });
-            }
-
-            const selectedSet = new Set();
-            const addMany = (arr) => {
-                for (const r of arr || []) {
-                    const id = String(r);
-                    if (!selectedSet.has(id)) selectedSet.add(id);
-                    if (selectedSet.size >= max) break;
-                }
-            };
-
-            const lowerLevels = LEVEL_ORDER.slice(0, Math.max(0, levelIndex(currentLevel)));
-            const aboveLevel = nextLevel(currentLevel);
-
-            // 1) 4 weakest current level
-            addMany(pickWeakestWithData(currentRules, 4));
-
-            // 1b) fill 4 with lower levels if needed
-            if (selectedSet.size < 4) {
-                for (let i = lowerLevels.length - 1; i >= 0 && selectedSet.size < 4; i--) {
-                    const L = lowerLevels[i];
-                    const rulesL = (LEVEL_RULES?.[L] || []).map(String);
-                    addMany(pickWeakestWithData(rulesL, 4 - selectedSet.size));
-                }
-            }
-
-            // 2) +1 weakest lower level with attempts >= 5
-            if (lowerLevels.length) {
-                let lowerCandidates = [];
-                for (let i = lowerLevels.length - 1; i >= 0; i--) {
-                    const L = lowerLevels[i];
-                    lowerCandidates = lowerCandidates.concat((LEVEL_RULES?.[L] || []).map(String));
-                }
-                addMany(pickWeakestWithData(lowerCandidates, 1, (r) => attemptsOf(r) >= 5));
-            }
-
-            // 3) +2 above level if A2 or not enough data
-            const shouldAddAbove = currentLevel === "A2" || currentWithData.length < max;
-            if (shouldAddAbove && aboveLevel) {
-                addMany(pickWeakestWithData((LEVEL_RULES?.[aboveLevel] || []).map(String), 2));
-            }
-
-            // 4) fill remaining
-            if (selectedSet.size < max) {
-                const remainingCurrent = currentRules.filter((r) => !selectedSet.has(String(r)));
-                addMany(pickWeakestWithData(remainingCurrent, max - selectedSet.size));
-            }
-
-            if (selectedSet.size < max) {
-                for (let i = lowerLevels.length - 1; i >= 0 && selectedSet.size < max; i--) {
-                    const L = lowerLevels[i];
-                    const rulesL = (LEVEL_RULES?.[L] || [])
-                        .map(String)
-                        .filter((r) => !selectedSet.has(String(r)));
-                    addMany(pickWeakestWithData(rulesL, max - selectedSet.size));
-                }
-            }
-
-            if (selectedSet.size < max) {
-                const remainingNoData = currentRules.filter((r) => !selectedSet.has(String(r)));
-                addMany(pickRandom(remainingNoData, max - selectedSet.size));
-            }
-
-            const merged = [...selectedSet].slice(0, max);
-
-            // order by level then attempts
-            return merged.sort((a, b) => {
-                const la = levelIndex(levelOf(a));
-                const lb = levelIndex(levelOf(b));
-                if (la !== lb) return la - lb;
-
-                const na = attemptsOf(a);
-                const nb = attemptsOf(b);
-                if (na !== nb) return na - nb;
-
-                return String(a).localeCompare(String(b));
-            });
+            return recommendPracticalGrammarRules({levelRules: LEVEL_RULES, stats: statByRule, max});
         };
 
         setSelected((prev) => {

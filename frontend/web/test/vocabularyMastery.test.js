@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {beforeEach, test} from "node:test";
 import {canUseTranslationExercise, chooseTranslationTargets, recordTranslationOutcome} from "../src/services/translationPractice.js";
 import {vocabularyLevelMetadata} from "../../../shared/vocabularyLevels.mjs";
+import {getVocabularyTranslation} from "../../../shared/vocabularyWords.mjs";
 import {
     getLocalVocabularyRecords, getLocalVocabularyWords, markLocalVocabularySynced,
     buildLocalVocabularySummary, mergeVocabularyWords, recordVocabularyPracticeOutcome, saveLocalVocabularyEvaluation,
@@ -25,9 +26,145 @@ beforeEach(() => {
     globalThis.window = {localStorage: globalThis.localStorage};
 });
 
+test("failed target and incidental vocabulary keep native translations separate from English definitions", () => {
+    recordTranslationOutcome(task("native-target", {id: "mean:intend", word: "mean", meaning: "intend; have in mind"}),
+        {meaning: "incorrect", word: "incorrect", wordTranslation: "иметь в виду", wordLevel: "B1", otherWords: [
+            {word: "picnic", meaning: "an outdoor meal", translation: "пикник", kind: "spelling", level: "A2"},
+            {word: "book an appointment", meaning: "arrange a time to see a doctor", translation: "записаться на приём",
+                kind: "omission", level: "A2"},
+        ]}, {locale: "ru-RU", now: start});
+    const records = getLocalVocabularyWords("ru-RU");
+    for (const [headword, definition, translation] of [
+        ["mean", "intend; have in mind", "иметь в виду"],
+        ["picnic", "an outdoor meal", "пикник"],
+        ["book an appointment", "arrange a time to see a doctor", "записаться на приём"],
+    ]) {
+        const record = records.find(({word}) => word === headword);
+        assert.equal(getVocabularyTranslation(record, "ru-RU"), translation);
+        assert.equal(getVocabularyTranslation(record, "uk-UA"), "");
+        assert.equal(record.definition, definition);
+        assert.equal(record.status, "needsPractice");
+    }
+});
+
 function learn() {
     recordVocabularyPracticeOutcome(task("first"), "correct", {now: start});
 }
+
+const lieDefinition = "to be in a flat position or to be located somewhere";
+const savedLie = () => ({word: "lie", senseId: "lie:position", definition: lieDefinition, attempts: 1, mistakeCount: 1,
+    usageHistory: [{id: "old-lie-error", outcome: "incorrect", targeted: true, assisted: false,
+        occurredAt: new Date(start).toISOString(), sentence: "Моя книга лежить на полиці."}]});
+
+test("natural lie forms in a grammar answer find and learn the existing position record without rewriting its definition", () => {
+    mergeVocabularyWords([savedLie()]);
+    for (const text of ["I lay in bed all day.", "I have lain here for hours.", "She was lying on the sofa."]) {
+        const context = buildVocabularyContext(text, "Інша побутова ситуація.", null, "uk-UA");
+        assert.equal(context.find(({word}) => word === "lie").recordId, "lie:position");
+    }
+    recordTranslationOutcome({id: "bed-grammar", focus: "grammar", rule: "PAST_SIMPLE", level: "A2",
+        sentence: "Я весь день пролежала у ліжку."}, {meaning: "correct", grammar: "correct", usedWords: [
+        {word: "lie", meaning: "rest in a horizontal position", translation: "лежати", recordId: "lie:position", level: "A2"},
+    ]}, {now: start + DAY, locale: "uk-UA"});
+    const words = getLocalVocabularyWords("uk-UA");
+    assert.equal(words.length, 1);
+    assert.equal(words[0].senseId, "lie:position");
+    assert.equal(words[0].definition, lieDefinition);
+    assert.equal(words[0].status, "learned");
+    assert.equal(words[0].attempts, 2);
+    assert.equal(words[0].previousMistakes, 1);
+    assert.equal(words[0].meaning, "лежати");
+    assert.equal(words[0].mastery.dueAt, start + 15 * DAY);
+    assert.equal(chooseTranslationTargets({rulePool: ["PAST_SIMPLE"], now: start + DAY}).focus, "grammar");
+});
+
+test("a varied lie vocabulary exercise keeps the original row, learning history and one-review cycle across stale sync", () => {
+    const original = savedLie();
+    mergeVocabularyWords([original]);
+    const exercise = {id: "new-lie-context", focus: "word", target: {id: original.senseId, word: "lie", meaning: lieDefinition},
+        sentence: "Я весь день пролежала у ліжку."};
+    const result = {meaning: "correct", word: "correct", usedWords: [
+        {word: "lie", meaning: "rest in a horizontal position", translation: "лежати", level: "A2"},
+    ]};
+    recordTranslationOutcome(exercise, result, {now: start + DAY});
+    recordTranslationOutcome(exercise, result, {now: start + DAY + 1000});
+    mergeVocabularyWords([original]);
+    const [learned] = getLocalVocabularyWords();
+    assert.equal(getLocalVocabularyWords().length, 1);
+    assert.equal(learned.senseId, original.senseId);
+    assert.equal(learned.definition, lieDefinition);
+    assert.equal(learned.status, "learned");
+    assert.equal(learned.attempts, 2);
+    assert.equal(learned.usageHistory.length, 2);
+});
+
+test("correct lied/untruth usage stays separate even when an observation carries the physical record's ID", () => {
+    mergeVocabularyWords([savedLie()]);
+    recordTranslationOutcome({id: "lied-answer", focus: "grammar", rule: "PAST_SIMPLE", sentence: "Вона збрехала."},
+        {meaning: "correct", grammar: "correct", usedWords: [{word: "lie", meaning: "say something untrue",
+            translation: "брехати", recordId: "lie:position", level: "A2"}]}, {now: start + DAY});
+    const words = getLocalVocabularyWords();
+    assert.equal(words.length, 2);
+    const physical = words.find((word) => word.senseId === "lie:position");
+    assert.equal(physical.status, "needsPractice");
+    assert.equal(physical.attempts, 1);
+    assert.equal(words.find((word) => word !== physical).status, "learned");
+});
+
+test("two legacy lie meanings sharing a bare-word identity both survive saving and reopening the dictionary", () => {
+    localStorage.setItem("goodlang_vocabulary_local_version", "8");
+    localStorage.setItem("goodlang_vocabulary_local", JSON.stringify({
+        position: {word: "lie", definition: lieDefinition, attempts: 1, mistakeCount: 1},
+        untruth: {word: "lie", definition: "say something untrue", attempts: 3, mistakeCount: 1},
+    }));
+    const first = getLocalVocabularyWords();
+    assert.equal(first.length, 2);
+    assert.equal(new Set(first.map(({senseId}) => senseId)).size, 2);
+    assert.equal(first.find(({definition}) => definition === lieDefinition).attempts, 1);
+    assert.equal(first.find(({definition}) => definition === "say something untrue").attempts, 3);
+    assert.deepEqual(getLocalVocabularyWords(), first);
+});
+
+test("opening the dictionary repairs the screenshot's raw local record and persists the repair without changing attempts", () => {
+    const bad = {word: "sleep", definition: "oversleep; sleep longer than intended", attempts: 1, mistakeCount: 1,
+        updatedAt: new Date(start).toISOString()};
+    const healthy = {word: "sleep", senseId: "sleep:rest", definition: "rest with your eyes closed", attempts: 3};
+    localStorage.setItem("goodlang_vocabulary_local_version", "8");
+    localStorage.setItem("goodlang_vocabulary_local", JSON.stringify({sleep: bad, "sleep:rest": healthy}));
+    const words = getLocalVocabularyWords("uk-UA");
+    const repaired = words.find(({word}) => word === "oversleep");
+    assert.equal(repaired.definition, "sleep longer than intended");
+    assert.equal(repaired.meaning, "проспати");
+    assert.equal(repaired.attempts, 1);
+    assert.equal(repaired.status, "needsPractice");
+    assert.equal(words.find(({word}) => word === "sleep").definition, healthy.definition);
+    const saved = JSON.parse(localStorage.getItem("goodlang_vocabulary_local"));
+    assert.equal(saved.sleep, undefined);
+    assert.equal(saved[repaired.senseId].word, "oversleep");
+    mergeVocabularyWords([bad]);
+    assert.equal(getLocalVocabularyWords().filter(({word}) => word === "oversleep").length, 1);
+    assert.equal(getLocalVocabularyWords().find(({word}) => word === "oversleep").attempts, 1);
+});
+
+test("legacy personal-name senses are hidden from the dictionary, sync and queue while common senses keep their history", () => {
+    const personal = {word: "marina", senseId: "marina:name", definition: "a female given name corresponding to Марина",
+        attempts: 1, mistakeCount: 1, usageHistory: [{id: "old-name", occurredAt: new Date(start).toISOString(), outcome: "incorrect"}]};
+    localStorage.setItem("goodlang_vocabulary_local_version", "8");
+    localStorage.setItem("goodlang_vocabulary_local", JSON.stringify({"marina:name": personal}));
+    assert.deepEqual(getLocalVocabularyWords(), []);
+    assert.deepEqual(getLocalVocabularyRecords(), []);
+    assert.equal(chooseTranslationTargets({rulePool: ["PAST_SIMPLE"], knownWords: [personal], now: start}).focus, "grammar");
+    assert.equal(canUseTranslationExercise({id: "old-name-task", focus: "word", target: {id: personal.senseId, word: "marina", meaning: personal.definition}},
+        undefined, {now: start}), false);
+    saveLocalVocabularyEvaluation({exerciseId: "new-name", words: [{word: "marina", meaning: personal.definition, isRealEnglishWord: true, correct: true}]});
+    saveLocalVocabularyEvaluation({exerciseId: "harbour", words: [{word: "marina", senseId: "marina:harbour", meaning: "a harbour for yachts",
+        isRealEnglishWord: true, correct: true, level: "B2"}], targeted: true});
+    const [common] = getLocalVocabularyWords();
+    assert.equal(common.definition, "a harbour for yachts");
+    assert.equal(common.attempts, 1);
+    assert.equal(getLocalVocabularyRecords().length, 1);
+    assert.equal(JSON.parse(localStorage.getItem("goodlang_vocabulary_local"))["marina:name"].attempts, 1);
+});
 
 test("new lexical errors use their own level and never inherit B2 from a grammar or word exercise", () => {
     recordTranslationOutcome({id: "advanced-grammar", focus: "grammar", rule: "MIXED_CONDITIONALS", level: "B2", sentence: "Я запізнюся."},

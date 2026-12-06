@@ -17,6 +17,7 @@ import { Lightbulb } from "@phosphor-icons/react";
 import MobileExerciseTask from "../mobile/MobileExerciseTask.jsx";
 import { getGrammarConstruction } from "../../utils/grammarConstructions.js";
 import { mobileCopy as t } from "../mobile/mobileCopy.js";
+import {vocabularyExerciseInstruction} from "../../services/phrasalVerbPractice.js";
 
 const NON_LATIN_LETTER_PATTERN = /[^\W\d_A-Za-z]/u;
 const ENGLISH_HINT_FRAGMENT_PATTERN = /['’][A-Za-z]+|[A-Za-z]+(?:[’'][A-Za-z]+)?(?:\s*(?:\/|\+|→|-)\s*[A-Za-z]+(?:[’'][A-Za-z]+)?)*/g;
@@ -64,6 +65,7 @@ export default function TaskCard({
                                      taskText,
                                      targetRule,
                                      exerciseFocus,
+                                     exerciseTarget,
                                      exerciseContext,
                                      exerciseExamples,
                                      onHint,
@@ -179,7 +181,7 @@ export default function TaskCard({
         ? getGrammarConstruction(targetRule, exerciseExamples)
         : "";
     const grammarInstruction = exerciseFocus === "word"
-        ? t("Практика словникового запасу.", "Vocabulary practice.") : grammarConstruction
+        ? t(...vocabularyExerciseInstruction({focus: exerciseFocus, target: exerciseTarget})) : grammarConstruction
         ? <>{t("Використай", "Use")} <strong>{grammarConstruction}</strong></>
         : null;
     const showHintLabel = localizationService.localize("showHint");

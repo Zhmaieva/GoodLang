@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import {after, mock, test} from "node:test";
 import {MongoClient} from "mongodb";
-import {correctVocabularyRecord} from "../../shared/vocabularyRecords.mjs";
 import {vocabularyLevelMetadata} from "../../shared/vocabularyLevels.mjs";
 
 const oldKey = process.env.OPENAI_API_KEY;
@@ -57,6 +56,44 @@ const collection = {
 mock.method(MongoClient.prototype, "connect", async function () {return this;});
 mock.method(MongoClient.prototype, "db", () => ({collection: () => collection}));
 
+test("sync combines related lie contexts while keeping telling an untruth separate", async () => {
+    const userId = "related-lie-contexts";
+    const original = {word: "lie", senseId: "lie:position", definition: "to be in a flat position or to be located somewhere",
+        attempts: 1, mistakeCount: 1, usageHistory: [attempt("lie-error", 0, "incorrect")]};
+    await upsertLocalVocabularyRecords(userId, [original], new Date(start));
+    await upsertLocalVocabularyRecords(userId, [
+        {word: "lie", senseId: "lie:rest", definition: "rest in a horizontal position", attempts: 1, correctCount: 1,
+            usageHistory: [attempt("lie-bed-success", 1)]},
+        {word: "lie", senseId: "lie:untruth", definition: "say something untrue", attempts: 1, correctCount: 1,
+            usageHistory: [attempt("lied-success", 1)]},
+    ], new Date(start + DAY));
+    await upsertLocalVocabularyRecords(userId, [original], new Date(start + 2 * DAY));
+    const words = await getVocabularyForUser(userId);
+    assert.equal(words.length, 2);
+    const physical = words.find((word) => word.senseId === "lie:position" || word.identityAliases?.includes("lie:position"));
+    assert.equal(physical.status, "learned");
+    assert.equal(physical.attempts, 2);
+    assert.equal(physical.previousMistakes, 1);
+    assert.equal(physical.usageHistory.length, 2);
+    assert.equal(words.find((word) => word !== physical).senseId, "lie:untruth");
+});
+
+test("API reads and synchronization exclude personal-name senses without excluding the same common noun", async () => {
+    const userId = "personal-name-filter-account";
+    const name = {userId, word: "marina", senseId: "marina:name", definition: "a female given name corresponding to Марина", captureVersion: 5};
+    documents.set(key(name), name);
+    await upsertLocalVocabularyRecords(userId, [
+        {word: "rose", definition: "a female given name", attempts: 3, mistakeCount: 3},
+        {word: "marina", senseId: "marina:harbour", definition: "a harbour for yachts", attempts: 1, mistakeCount: 1},
+    ]);
+    const words = await getVocabularyForUser(userId);
+    assert.equal(words.length, 1);
+    assert.equal(words[0].definition, "a harbour for yachts");
+    assert.equal(buildVocabularySummary(words).needsPractice.value, 1);
+    assert.equal(documents.has(key(name)), true);
+    assert.equal([...documents.values()].some((doc) => doc.userId === userId && doc.word === "rose"), false);
+});
+
 test("reassessed lexical levels survive storage and stale lesson-level uploads without altering practice", async () => {
     const userId = "lexical-level-account";
     const old = {word: "be late", senseId: "late:arrive", definition: "arrive after the expected time",
@@ -78,9 +115,10 @@ test("a corrected headword remains canonical across sync while preserving the ol
     const userId = "target-correction-account";
     const old = {word: "sleep", definition: "oversleep; sleep longer than intended", attempts: 1, mistakeCount: 1,
         translations: {"ru-RU": "спать"}, usageHistory: [attempt("sleep-error", 0, "incorrect")]};
-    await upsertLocalVocabularyRecords(userId, [old], new Date(start));
-    const corrected = correctVocabularyRecord((await getVocabularyForUser(userId))[0], {word: "oversleep",
-        meaning: "sleep longer than intended", translation: "проспать", level: "B1"}, {locale: "ru-RU"});
+    documents.set(key({...old, userId}), {...old, userId, captureVersion: 5});
+    const corrected = (await getVocabularyForUser(userId))[0];
+    assert.equal(corrected.word, "oversleep");
+    assert.equal(corrected.attempts, 1);
     await upsertLocalVocabularyRecords(userId, [corrected], new Date(start + DAY));
     await upsertLocalVocabularyRecords(userId, [old], new Date(start + 2 * DAY));
     const words = await getVocabularyForUser(userId);

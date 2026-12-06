@@ -2,6 +2,7 @@ import {reloadApp} from "./reloadApp.js";
 import {callAccountInfoApi, callCompleteMarathonDayApi, callUpdateMarathonStatusApi} from "./api.js";
 import { getAllStatistics } from "./dataService.js";
 import {emit} from "./events.js";
+import {selectPracticalGrammar} from "../../../../shared/grammarPriorities.mjs";
 
 const STORAGE_KEY_ACCOUNT_INFO = "account_info";
 const STORAGE_KEY_ACCOUNT_INFO_PREV = "account_info_old";
@@ -182,14 +183,16 @@ function ruleAccuracy(ruleId, statByRule) {
 }
 
 
-function mostRecentWeakRuleFromRulesSoFar(rulesSoFar, statByRule) {
-    // "ordered by the most recent rule" → interpret as the most recent in rulesSoFar array
-    // (rulesSoFar is accumulated chronologically in your backend query)
-    for (let i = rulesSoFar.length - 1; i >= 0; i--) {
-        const r = rulesSoFar[i];
-        if (ruleAccuracy(r, statByRule) < WEAK_BAR) return r;
-    }
-    return null;
+function selectWeakMarathonRule(rulesSoFar, statByRule) {
+    let recentRules = [];
+    try {
+        recentRules = (JSON.parse(localStorage.getItem("goodlang_translation_practice_v1"))?.recent || [])
+            .filter(({rule}) => rule).slice(-3).map(({rule}) => rule);
+    } catch { /* Old or unavailable storage does not block practice. */ }
+    return selectPracticalGrammar(rulesSoFar.map((rule) => ({rule,
+        eligible: ruleAccuracy(rule, statByRule) < WEAK_BAR,
+        priority: ruleAccuracy(rule, statByRule) < WEAK_BAR ? 0 : 3,
+    })), {recentRules})?.rule ?? null;
 }
 
 export const marathonService = {
@@ -321,7 +324,7 @@ export const marathonService = {
     /**
      * Next rule to train:
      * 1) next not-answered task in today's schedule (by ordinal_number)
-     * 2) if none left → from rulesSoFar with accuracy <75%, pick most recent rule
+     * 2) if none left → prioritize practical groups, then weak rules within the group
      * 3) if still none → fallback to today's main rule (or last rulesSoFar)
      */
     getNextMarathonRule() {
@@ -332,11 +335,11 @@ export const marathonService = {
         const nextTask = tasks.find((t) => !t.isAnswered);
         if (nextTask?.ruleId) return nextTask.ruleId;
 
-        // 2) fallback: weak rules so far, most recent first
+        // 2) fallback: practical group first, then weak rules with spacing
         const rulesSoFar = safeArray(a?.rulesSoFar).map(String).filter(Boolean);
         const statByRule = statsMap();
 
-        const recWeak = mostRecentWeakRuleFromRulesSoFar(rulesSoFar, statByRule);
+        const recWeak = selectWeakMarathonRule(rulesSoFar, statByRule);
         if (recWeak) return recWeak;
 
         // 3) fallback: today's rule, else last rulesSoFar

@@ -74,7 +74,6 @@ export const GRAMMAR_CONSTRUCTIONS = Object.freeze({
     LET_MAKE_ALLOW: "let / make someone … / allow someone to …",
     REPORTED_QUESTIONS: "… asked if / whether … / … asked where / why …",
     CAUSATIVE_HAVE_GET: "have / get something done",
-    PHRASAL_VERBS_COMMON: "get up / turn off / look after …",
     EACH_OTHER_ONE_ANOTHER: "each other / one another",
     SO_DO_I_NEITHER_DO_I: "So do I / Neither do I",
     ENOUGH_TOO_MUCH_MANY: "enough … / too much … / too many …",

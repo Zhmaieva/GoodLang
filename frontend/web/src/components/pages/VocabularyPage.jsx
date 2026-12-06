@@ -19,6 +19,7 @@ import {refreshVocabularyMetadata} from "../../services/vocabularyMetadata.js";
 import { localizationService } from "../../localization/localizationService.js";
 import { off, on } from "../../services/events.js";
 import { getOverallAccuracy } from "../../services/dataService.js";
+import {fmtLastPractice as formatLastPractice} from "./analyticsLogic.js";
 import {
     buildLocalVocabularySummary,
     getLocalVocabularyWords,
@@ -75,22 +76,6 @@ const VOCABULARY_LEVEL_NAMES = {
 function getDisplayStatus(word) {
     const status = word?.displayStatus || word?.status;
     return STATUS_META[status] ? status : "inProgress";
-}
-
-function formatLastPractice(value) {
-    if (!value) return "—";
-
-    const timestamp = new Date(value).getTime();
-    if (!Number.isFinite(timestamp)) return "—";
-
-    const days = Math.max(0, Math.floor((Date.now() - timestamp) / 86400000));
-    if (days > 30) return "Ages ago";
-    if (days === 0) return "Today";
-    if (days === 1) return "Yesterday";
-    if (days < 7) return `${days} days ago`;
-
-    const weeks = Math.floor(days / 7);
-    return `${weeks} ${weeks === 1 ? "week" : "weeks"} ago`;
 }
 
 function getVocabularyLevelName(level) {
@@ -282,9 +267,7 @@ export default function VocabularyPage({ theme }) {
                 if (cancelled) return;
                 console.error("Failed to load vocabulary", error);
                 const localWords = getLocalVocabularyWords(localizationService.getLocale() || "uk-UA");
-                setWords(localWords);
-                setSummary(buildLocalVocabularySummary(localWords));
-                setVocabularyState(localWords.length > 0 ? "ready" : "error");
+                displayWords(localWords, "error");
                 setLoadError(localWords.length > 0
                     ? ""
                     : "Vocabulary is not available right now. Please try again later.");

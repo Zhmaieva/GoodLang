@@ -1,10 +1,50 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {correctVocabularyRecord, mergeVocabularyRecords} from "./vocabularyRecords.mjs";
+import {correctVocabularyRecord, findVocabularyRecord, mergeVocabularyRecords} from "./vocabularyRecords.mjs";
 import {getVocabularyMastery} from "./vocabularyMastery.mjs";
 
 const usage = {id: "answer-one", outcome: "correct", targeted: true, assisted: false,
     occurredAt: "2026-11-24T16:41:30.000Z", sentence: "Я хочу купить хлеб."};
+
+test("a person's new lie/rest context learns the old object-position record without merging lie/untruth", () => {
+    const old = {word: "lie", senseId: "lie:position", definition: "to be in a flat position or to be located somewhere",
+        attempts: 1, mistakeCount: 1, usageHistory: [{...usage, id: "old-position-error", outcome: "incorrect"}]};
+    const rest = {word: "lie", senseId: "lie:rest", definition: "rest in a horizontal position", attempts: 1, correctCount: 1,
+        usageHistory: [{...usage, id: "rest-success", occurredAt: "2026-11-25T16:41:30.000Z", sentence: "Я весь день пролежала в ліжку."}]};
+    const untruth = {word: "lie", senseId: "lie:untruth", definition: "say something that is not true", attempts: 1};
+    const merged = mergeVocabularyRecords([old, rest, untruth]);
+    assert.equal(merged.length, 2);
+    const learned = findVocabularyRecord(merged, {word: "lie", senseId: old.senseId, definition: old.definition});
+    assert.equal(learned.attempts, 2);
+    assert.equal(learned.mistakeCount, 1);
+    assert.equal(learned.usageHistory.length, 2);
+    assert.equal(getVocabularyMastery(learned).status, "learned");
+    assert.notEqual(findVocabularyRecord(merged, {word: "lie", definition: untruth.definition}), learned);
+    assert.deepEqual(mergeVocabularyRecords([...merged, old, rest]), merged);
+});
+
+test("a misleading record ID cannot bind an untruth observation to physical lie", () => {
+    const old = {word: "lie", senseId: "lie:position", definition: "be in a flat position"};
+    assert.equal(findVocabularyRecord([old], {word: "lie", senseId: old.senseId, definition: "say something untrue"}), null);
+});
+
+test("the legacy sleep sense repairs itself on merge without requiring an AI correction", () => {
+    const old = {word: "sleep", definition: "oversleep; sleep longer than intended", attempts: 1,
+        mistakeCount: 1, translations: {"uk-UA": "спати"}, updatedAt: usage.occurredAt,
+        usageHistory: [{...usage, outcome: "incorrect"}]};
+    const [repaired] = mergeVocabularyRecords([old]);
+    assert.equal(repaired.word, "oversleep");
+    assert.equal(repaired.definition, "sleep longer than intended");
+    assert.equal(repaired.translations["uk-UA"], "проспати");
+    assert.ok(repaired.identityAliases.includes("sleep:oversleep; sleep longer than intended"));
+    assert.equal(repaired.attempts, 1);
+    assert.equal(repaired.mistakeCount, 1);
+    assert.equal(repaired.updatedAt, old.updatedAt);
+    assert.deepEqual(repaired.usageHistory.map(({id, outcome}) => ({id, outcome})), [{id: usage.id, outcome: "incorrect"}]);
+    assert.equal(getVocabularyMastery(repaired).status, "needsPractice");
+    assert.deepEqual(mergeVocabularyRecords([repaired, old, repaired]), [repaired]);
+    assert.equal(old.word, "sleep");
+});
 
 test("correcting sleep/oversleep preserves history and counts, and stale sleep records cannot reappear", () => {
     const old = {word: "sleep", definition: "oversleep; sleep longer than intended", attempts: 4, correctCount: 2,

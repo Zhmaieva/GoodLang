@@ -37,6 +37,210 @@ function lastPrompt(offset = -1) {
     return requests.at(offset).input.map((item) => item.content[0].text).join("\n");
 }
 
+test("phrasal expressions use the existing word generator and their mistakes stay outside Grammar", async () => {
+    const target = {word: "put the kettle on", meaning: "start heating water in a kettle"};
+    replies.push({text: "Постав чайник.", en: ["Put the kettle on."], target},
+        {verdict: "ok", targetUses: [{word: target.word, fragment: "Put the kettle on"}]});
+    const generated = await generateTranslationSample({level: "A2", practice: {focus: "word", target, recentSentences: []}});
+    assert.equal(generated.targetUses[0].word, target.word);
+    assert.deepEqual(generated.rules, []);
+    assert.match(lastPrompt(-2), /TARGET_WORD: "put the kettle on"/);
+    assert.match(lastPrompt(-2), /Do not provide a hint for a vocabulary exercise/);
+
+    replies.push({meaning: "incorrect", grammar: "correct", otherGrammar: [{rule: "PHRASAL_VERBS_COMMON", outcome: "incorrect",
+        fragment: "put the kettle", correction: "put the kettle on"}], otherWords: [{word: target.word, meaning: target.meaning,
+        kind: "word_fit", fragment: "put the kettle"}]});
+    const {evaluateTranslationPractice} = await import("../core/core.js");
+    const assessed = await evaluateTranslationPractice({exercise: {focus: "grammar", rule: "ZERO_CONDITIONAL"},
+        source: "Якщо поставиш чайник, вода швидко закипить.", userEnglish: "If you put the kettle, the water boils quickly."});
+    assert.equal(assessed.grammar, "correct");
+    assert.deepEqual(assessed.otherGrammar, []);
+    assert.equal(assessed.otherWords[0].word, target.word);
+    assert.doesNotMatch(lastPrompt(), /PHRASAL_VERBS_COMMON/);
+});
+
+const lieMeaning = "to be in a flat position or to be located somewhere";
+
+test("grammar generation and quality review receive the requested part without requiring several constructions", async () => {
+    replies.push({text: "Вона не п'є каву.", en: ["She doesn't drink coffee."]}, {verdict: "ok"});
+    const generated = await generateTranslationSample({targetRules: ["PRESENT_SIMPLE_FREQ"], practice: {
+        focus: "grammar", variantId: "negative", recentSentences: [],
+    }});
+    assert.equal(generated.variantId, "negative");
+    assert.match(lastPrompt(-2), /TARGET_PART: negative/);
+    assert.match(lastPrompt(-2), /one short, natural translation; other parts are optional/);
+    const reviewed = JSON.parse(requests.at(-1).input[1].content[0].text);
+    assert.equal(reviewed.variant.id, "negative");
+    assert.equal(reviewed.variant.instruction, "Use a natural negative form of this construction.");
+});
+
+test("the evaluator reports only evidenced grammar parts and permits several parts of one rule", async () => {
+    const {evaluateTranslationPractice} = await import("../core/core.js");
+    replies.push({meaning: "correct", grammar: "correct", grammarChecks: [
+        {rule: "ARTICLES", variantId: "indefinite", outcome: "correct", fragment: "a book"},
+        {rule: "ARTICLES", variantId: "definite", outcome: "incorrect", fragment: "from shop", correction: "from the shop"},
+        {rule: "ARTICLES", variantId: "zero", outcome: "correct", fragment: "coffee"},
+        {rule: "ARTICLES", variantId: "invented", outcome: "correct", fragment: "a book"},
+    ]});
+    const result = await evaluateTranslationPractice({exercise: {focus: "grammar", rule: "ARTICLES", variantId: "indefinite"},
+        source: "Я купила книжку в магазині.", userEnglish: "I bought a book from shop."});
+    assert.equal(result.grammar, "correct");
+    assert.deepEqual(result.grammarChecks.map(({variantId, outcome}) => ({variantId, outcome})), [
+        {variantId: "indefinite", outcome: "correct"}, {variantId: "definite", outcome: "incorrect"},
+    ]);
+    assert.match(lastPrompt(), /Never infer all parts from a single correct use/);
+    replies.push({meaning: "correct", grammar: "correct", grammarChecks: [
+        {rule: "DEMONSTRATIVES", variantId: "these", outcome: "correct", fragment: "These books"},
+        {rule: "DEMONSTRATIVES", variantId: "this", outcome: "correct", fragment: "These books"},
+        {rule: "DEMONSTRATIVES", variantId: "those", outcome: "correct", fragment: "These books"},
+    ]});
+    const different = await evaluateTranslationPractice({exercise: {focus: "grammar", rule: "DEMONSTRATIVES", variantId: "those"},
+        source: "Ці книжки мої.", userEnglish: "These books are mine."});
+    assert.equal(different.meaning, "correct");
+    assert.equal(different.grammar, "untested");
+    assert.deepEqual(different.grammarChecks.map(({variantId}) => variantId), ["these"]);
+});
+
+test("physical lie generation can change from an object on a shelf to resting, lying down, or a sofa", async () => {
+    const target = {id: "lie:original", word: "lie", meaning: lieMeaning};
+    const examples = [
+        ["Я весь день пролежав у ліжку.", "I lay in bed all day.", "lay"],
+        ["Ляж на кілька хвилин.", "Lie down for a few minutes.", "Lie"],
+        ["Вона лежить на дивані.", "She is lying on the sofa.", "lying"],
+    ];
+    for (const [text, en, fragment] of examples) {
+        replies.push({text, en: [en], target: {word: "lie", meaning: "rest in a horizontal position"}},
+            {verdict: "ok", targetUses: [{word: "lie", fragment}]});
+        const sample = await generateTranslationSample({practice: {focus: "word", target,
+            recentSentences: ["Моя книга лежить на полиці."]}});
+        assert.equal(sample.text, text);
+        assert.deepEqual(sample.targetUses, [{word: "lie", fragment}]);
+        assert.equal(sample.target, undefined, "a related context must keep the original target identity");
+        assert.equal(JSON.parse(requests.at(-1).input[1].content[0].text).target.meaning, lieMeaning);
+        assert.match(lastPrompt(-2), /related meaning family/);
+        assert.match(lastPrompt(-1), /not a scene to reconstruct/);
+    }
+});
+
+test("a verified lay-in-bed answer credits the existing physical lie target even if the evaluator calls it an alternative", async () => {
+    const {evaluateTranslationPractice} = await import("../core/core.js");
+    replies.push({meaning: "correct", word: "untested", wordEvidence: {kind: "alternative", fragment: "lay"},
+        feedback: "The location use was not tested.", usedWords: [{word: "lie", meaning: "rest in a horizontal position",
+            fragment: "I lay in bed", translation: "лежати", level: "A2"}]});
+    const result = await evaluateTranslationPractice({exercise: {focus: "word", target: {word: "lie", meaning: lieMeaning},
+        examples: ["I lay in bed all day."], targetUses: [{word: "lie", fragment: "lay"}],
+        knownVocabulary: [{recordId: "lie:original", word: "lie", meaning: lieMeaning, translation: "лежати"}]},
+        source: "Я весь день пролежав у ліжку.", userEnglish: "I lay in bed all day."});
+    assert.equal(result.word, "correct");
+    assert.equal(result.feedback, "");
+    assert.equal(result.usedWords[0].recordId, "lie:original");
+    assert.match(lastPrompt(), /related meaning family/);
+});
+
+test("generation proof cannot cross lie's position and untruth families even with an erroneous quality verdict", async () => {
+    for (const [meaning, text, en, fragment] of [
+        [lieMeaning, "Вона збрехала.", "She lied.", "lied"],
+        ["tell an untruth", "Я лежав у ліжку.", "I lay in bed.", "lay"],
+    ]) {
+        replies.push({text, en: [en]}, {verdict: "ok", targetUses: [{word: "lie", fragment}]});
+        await assert.rejects(generateTranslationSample({practice: {focus: "word", target: {word: "lie", meaning},
+            recentSentences: []}}), {code: "AI_PRACTICE_PAIR"});
+    }
+});
+
+test("a related lie-down observation reuses lie while an untruth observation cannot reuse its record ID", async () => {
+    const {evaluateTranslationPractice} = await import("../core/core.js");
+    const knownVocabulary = [{recordId: "lie:original", word: "lie", meaning: lieMeaning, translation: "лежати"}];
+    replies.push({meaning: "correct", grammar: "correct", usedWords: [{word: "lie down", meaning: "move into a horizontal position",
+        fragment: "lay down", translation: "лягти", level: "A2"}]});
+    const physical = await evaluateTranslationPractice({exercise: {focus: "grammar", rule: "PAST_SIMPLE", knownVocabulary},
+        source: "Я ліг на диван.", userEnglish: "I lay down on the sofa."});
+    assert.equal(physical.usedWords[0].word, "lie");
+    assert.equal(physical.usedWords[0].recordId, "lie:original");
+    replies.push({meaning: "correct", grammar: "correct", usedWords: [{word: "lie", meaning: "say something untrue",
+        fragment: "lied", translation: "брехати", recordId: "lie:original", level: "A2"}]});
+    const untruth = await evaluateTranslationPractice({exercise: {focus: "grammar", rule: "PAST_SIMPLE", knownVocabulary},
+        source: "Вона збрехала.", userEnglish: "She lied."});
+    assert.equal(untruth.usedWords.length, 1);
+    assert.equal(untruth.usedWords[0].recordId, undefined);
+});
+
+test("a cached untruth example cannot override an untested result for physical lie", async () => {
+    const {evaluateTranslationPractice} = await import("../core/core.js");
+    replies.push({meaning: "correct", word: "untested", wordEvidence: {kind: "alternative", fragment: "lied"}});
+    const result = await evaluateTranslationPractice({exercise: {focus: "word", target: {word: "lie", meaning: lieMeaning},
+        examples: ["She lied."], targetUses: [{word: "lie", fragment: "lied"}]},
+        source: "Вона збрехала.", userEnglish: "She lied."});
+    assert.equal(result.word, "untested");
+});
+
+test("the reported Marina vocabulary exercise credits evidenced Present Perfect and excludes the personal name", async () => {
+    const {evaluateTranslationPractice} = await import("../core/core.js");
+    replies.push({meaning: "correct", word: "correct", usedGrammar: [
+        {rule: "PRESENT_PERFECT", outcome: "correct", fragment: "Has Marina answered"},
+    ], usedWords: [{word: "marina", meaning: "a female given name corresponding to Марина", fragment: "Marina", translation: "Марина", level: null}]});
+    const result = await evaluateTranslationPractice({exercise: {focus: "word", target: {word: "marina", meaning: "a female given name corresponding to Марина"}},
+        source: "Марина вже відповіла?", userEnglish: "Has Marina answered already?"});
+    assert.equal(result.meaning, "correct");
+    assert.equal(result.word, "untested");
+    assert.deepEqual(result.usedGrammar, [{rule: "PRESENT_PERFECT", outcome: "correct", fragment: "Has Marina answered"}]);
+    assert.deepEqual(result.usedWords, []);
+});
+
+test("incidental correct grammar requires actual evidence, excludes the main target, and never overrides reported errors", async () => {
+    const {evaluateTranslationPractice} = await import("../core/core.js");
+    const proof = {rule: "PRESENT_PERFECT", outcome: "correct", fragment: "Has Marina answered"};
+    const input = {exercise: {focus: "grammar", rule: "ALREADY_YET_JUST"}, source: "Марина вже відповіла?", userEnglish: "Has Marina answered already?"};
+    replies.push({meaning: "correct", grammar: "correct", usedGrammar: [
+        {...proof, rule: "UNKNOWN"}, {...proof, fragment: "has replied"}, {...proof, outcome: "uncertain"},
+        {...proof, rule: "ALREADY_YET_JUST"}, proof, proof,
+    ]});
+    const result = await evaluateTranslationPractice(input);
+    assert.equal(result.grammar, "correct");
+    assert.deepEqual(result.usedGrammar, [proof]);
+    replies.push({meaning: "correct", grammar: "correct", usedGrammar: [proof],
+        otherGrammar: [{rule: "PRESENT_PERFECT", outcome: "incorrect", fragment: "answered already", correction: "answered yet"}]});
+    assert.deepEqual((await evaluateTranslationPractice(input)).usedGrammar, []);
+    replies.push({meaning: "uncertain", usedGrammar: [proof]});
+    assert.deepEqual((await evaluateTranslationPractice(input)).usedGrammar, []);
+    replies.push({meaning: "correct", grammar: "correct", usedGrammar: [proof]});
+    assert.deepEqual((await evaluateTranslationPractice({...input, userEnglish: "Marina answered already."})).usedGrammar, []);
+});
+
+test("personal-name targets are rejected before generation, while the common noun marina remains usable", async () => {
+    const count = requests.length;
+    await assert.rejects(generateTranslationSample({practice: {focus: "word", target: {word: "marina", meaning: "a female given name"}}}), {code: "AI_PRACTICE_PAIR"});
+    assert.equal(requests.length, count);
+    replies.push({text: "Човен стоїть у яхтовій гавані.", en: ["The boat is in the marina."], target: {word: "marina", meaning: "a harbour for yachts", level: "B2"}},
+        {verdict: "ok", targetUses: [{word: "marina", fragment: "marina"}]});
+    const sample = await generateTranslationSample({practice: {focus: "word", target: {word: "marina", meaning: "a harbour for yachts"}, recentSentences: []}});
+    assert.equal(sample.en[0], "The boat is in the marina.");
+});
+
+test("vocabulary checks return native translations for an unused phrasal target and incidental spelling mistakes", async () => {
+    const {evaluateTranslationPractice} = await import("../core/core.js");
+    replies.push({meaning: "correct", word: "untested", wordTranslation: " скасовувати ", wordLevel: "A2",
+        otherWords: [{word: "picnic", meaning: "an occasion when people eat a meal outdoors", translation: " пікнік ",
+            kind: "spelling", fragment: "picknic", level: "A2"}]});
+    const result = await evaluateTranslationPractice({exercise: {focus: "word",
+        target: {word: "call off", meaning: "cancel a planned event or activity"}}, locale: "uk-UA",
+        source: "Ми скасували пікнік.", userEnglish: "We cancelled the picknic."});
+    assert.equal(result.meaning, "correct");
+    assert.equal(result.word, "untested");
+    assert.equal(result.wordTranslation, "скасовувати");
+    assert.equal(result.otherWords[0].translation, "пікнік");
+    assert.equal(result.otherWords[0].meaning, "an occasion when people eat a meal outdoors");
+    assert.match(lastPrompt(), /Include translation in that locale on every otherWords entry/);
+    assert.equal(JSON.parse(requests.at(-1).input[1].content[0].text).locale, "uk-UA");
+
+    replies.push({meaning: "correct", word: "untested", wordTranslation: {uk: "скасовувати"},
+        otherWords: [{word: "picnic", meaning: "an outdoor meal", translation: "x".repeat(161), kind: "spelling"}]});
+    const malformed = await evaluateTranslationPractice({exercise: {focus: "word",
+        target: {word: "call off", meaning: "cancel a planned event"}}, userEnglish: "We cancelled the picknic."});
+    assert.equal(malformed.wordTranslation, undefined);
+    assert.equal(malformed.otherWords[0].translation, undefined);
+});
+
 test("incidental mistakes and the active word carry lexical levels independently of a B2 exercise", async () => {
     const {evaluateTranslationPractice} = await import("../core/core.js");
     replies.push({meaning: "incorrect", grammar: "correct", otherWords: [
@@ -99,12 +303,70 @@ test("generation repairs an incoherent sleep target to oversleep before validati
     assert.match(lastPrompt(-2), /Never invent a sense of "sleep" meaning "oversleep"/);
 });
 
-test("a generation cannot claim sleep was tested by an oversleep example or a substring of overslept", async () => {
-    const input = {practice: {focus: "word", target: {word: "sleep", meaning: "oversleep"}, recentSentences: []}};
+test("a generation cannot claim ordinary sleep was tested by an oversleep example or a substring of overslept", async () => {
+    const input = {practice: {focus: "word", target: {word: "sleep", meaning: "rest with your eyes closed"}, recentSentences: []}};
     for (const use of [{word: "oversleep", fragment: "overslept"}, {word: "sleep", fragment: "slept"}]) {
         replies.push({text: "Я проспал.", en: ["I overslept."]}, {verdict: "ok", targetUses: [use]});
         await assert.rejects(generateTranslationSample(input), {code: "AI_PRACTICE_PAIR"});
     }
+});
+
+test("legacy generation uses oversleep even when the model omits the optional target repair", async () => {
+    replies.push({text: "Я сьогодні проспав.", en: ["I overslept today."]},
+        {verdict: "ok", targetUses: [{word: "oversleep", fragment: "overslept"}]});
+    const sample = await generateTranslationSample({targetLocale: "uk-UA", practice: {focus: "word",
+        target: {word: "sleep", meaning: "oversleep; sleep longer than intended"}, recentSentences: []}});
+    assert.equal(sample.target.word, "oversleep");
+    assert.equal(sample.target.translation, "проспати");
+    assert.match(lastPrompt(-2), /TARGET_WORD: "oversleep"/);
+    assert.equal(JSON.parse(requests.at(-1).input[1].content[0].text).target.word, "oversleep");
+});
+
+test("an already open legacy exercise evaluates the corrected target and credits a correct overslept answer", async () => {
+    const {evaluateTranslationPractice} = await import("../core/core.js");
+    replies.push({meaning: "correct", word: "correct", wordEvidence: {kind: "used", fragment: "overslept"}, wordLevel: "B1"});
+    const result = await evaluateTranslationPractice({exercise: {focus: "word", target: {
+        word: "sleep", meaning: "oversleep; sleep longer than intended"}}, source: "Я проспав.", userEnglish: "I overslept."});
+    const sent = JSON.parse(requests.at(-1).input[1].content[0].text);
+    assert.equal(sent.target.word, "oversleep");
+    assert.equal(sent.target.meaning, "sleep longer than intended");
+    assert.equal(result.target.word, "oversleep");
+    assert.equal(result.word, "correct");
+    assert.equal(result.wordLevel, "B1");
+});
+
+test("the generator cannot reintroduce the old sleep/oversleep mismatch after target repair", async () => {
+    replies.push({text: "Я проспав.", en: ["I overslept."], target: {word: "sleep", meaning: "oversleep"}});
+    await assert.rejects(generateTranslationSample({practice: {focus: "word", target: {
+        word: "sleep", meaning: "oversleep; sleep longer than intended"}, recentSentences: []}}), {code: "AI_PRACTICE_PAIR"});
+});
+
+test("a quoted overslept-an-alarm use error is incorrect rather than an unused sleep target", async () => {
+    const {evaluateTranslationPractice} = await import("../core/core.js");
+    for (const word of ["incorrect", "untested"]) {
+        replies.push({meaning: "correct", word, wordEvidence: {kind: "attempt_error", fragment: "overslept an alarm"},
+            feedback: "Використай sleep through my alarm.", correctAnswer: "I slept through my alarm."});
+        const result = await evaluateTranslationPractice({exercise: {focus: "word", target: {
+            word: "sleep", meaning: "oversleep; sleep longer than intended"}},
+            source: "Я проспав будильник.", userEnglish: "I overslept an alarm"});
+        assert.equal(result.target.word, "oversleep");
+        assert.equal(result.word, "incorrect");
+        assert.equal(result.correctAnswer, "I slept through my alarm.");
+        assert.equal(result.naturalAnswer, "");
+        assert.match(lastPrompt(), /collocations and complements/);
+        assert.match(lastPrompt(), /I overslept an alarm/);
+    }
+});
+
+test("a valid sleep-through alternative is not blamed for failing to use the corrupt sleep target", async () => {
+    const {evaluateTranslationPractice} = await import("../core/core.js");
+    replies.push({meaning: "correct", word: "untested", wordEvidence: {kind: "alternative", fragment: "slept through my alarm"}});
+    const result = await evaluateTranslationPractice({exercise: {focus: "word", target: {
+        word: "sleep", meaning: "oversleep; sleep longer than intended"}},
+        source: "Я проспав будильник.", userEnglish: "I slept through my alarm."});
+    assert.equal(result.target.word, "oversleep");
+    assert.equal(result.word, "untested");
+    assert.equal(result.meaning, "correct");
 });
 
 test("target evidence accepts a real possessive form but cannot use a root inside a hyphenated word", async () => {
@@ -551,19 +813,28 @@ test("practice route carries the generated targets through checking", async () =
         assert.equal(grammarTask.exercise.focus, "grammar");
         assert.equal(grammarTask.exercise.target, null);
         assert.deepEqual(grammarTask.rules, ["PRESENT_PERFECT"]);
-        replies.push({meaning: "correct", grammar: "correct", word: "incorrect"});
+        assert.equal(grammarTask.exercise.level, "B1");
+        assert.match(requests.at(-2).input[1].content[0].text, /LEVEL: A2/);
+        assert.equal(grammarTask.exercise.variantId, "affirmative");
+        replies.push({meaning: "correct", grammar: "correct", word: "incorrect", grammarChecks: [
+            {rule: "PRESENT_PERFECT", variantId: "affirmative", outcome: "correct", fragment: "I've lost"},
+        ]});
         const grammarResult = await reply({rules: grammarTask.rules, practice: grammarTask.exercise,
             textToTranslate: grammarTask.textToTranslate, translation: "I've lost my keys."});
         assert.equal(grammarResult.assessment.grammar, "correct");
         assert.equal(grammarResult.assessment.word, "untested");
         replies.push({meaning: "correct", grammar: "correct", otherGrammar: [{rule: "ARTICLES", outcome: "incorrect",
-            fragment: "on table", correction: "on the table"}]});
-        const incidental = await reply({rules: ["RELATIVE_CLAUSES"], practice: {id: "book-on-table", focus: "grammar", rule: "RELATIVE_CLAUSES"},
+            fragment: "on table", correction: "on the table"}], grammarChecks: [
+            {rule: "RELATIVE_CLAUSES", variantId: "that", outcome: "correct", fragment: "that's on table"},
+            {rule: "ARTICLES", variantId: "definite", outcome: "incorrect", fragment: "on table", correction: "on the table"},
+        ]});
+        const incidental = await reply({rules: ["RELATIVE_CLAUSES"], practice: {id: "book-on-table", focus: "grammar", rule: "RELATIVE_CLAUSES", variantId: "that"},
             textToTranslate: "Візьми книжку, яка лежить на столі.", translation: "Take the book that's on table."});
         assert.equal(incidental.assessment.grammar, "correct");
         assert.equal(incidental.assessment.otherGrammar[0].rule, "ARTICLES");
         assert.equal((await reply({rules: [], practice: {focus: "grammar", rule: "PRESENT_PERFECT"}})).status, 400);
         assert.equal((await reply({rules: [], practice: {focus: "word", target: null}})).status, 400);
+        assert.equal((await reply({rules: ["ARTICLES"], practice: {focus: "grammar", rule: "ARTICLES", variantId: "these"}})).status, 400);
 
         replies.push({text: "Я проспал.", en: ["I overslept."], target: {
             word: "oversleep", meaning: "sleep longer than intended", translation: "проспать", level: "B1",

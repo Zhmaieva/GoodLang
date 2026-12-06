@@ -1,7 +1,7 @@
 import { connectDB } from "../mongo.js";
 import { normalizeVocabularyCandidate } from "../../core/vocabulary.js";
 import {getVocabularyMastery, mergeVocabularyHistory} from "../../../shared/vocabularyMastery.mjs";
-import {isVocabularyArticle} from "../../../shared/vocabularyWords.mjs";
+import {isVocabularyExcluded} from "../../../shared/vocabularyWords.mjs";
 import {mergeVocabularyRecords} from "../../../shared/vocabularyRecords.mjs";
 import {getVocabularyLevelMetadata, hasVocabularyLevelAssessment} from "../../../shared/vocabularyLevels.mjs";
 
@@ -62,6 +62,7 @@ export function toVocabularyItem(doc) {
 
 export async function upsertVocabularyCandidates(userId, candidates = [], updatedOn = new Date()) {
     const normalized = candidates
+        .filter((candidate) => !isVocabularyExcluded(candidate))
         .map((candidate) => normalizeVocabularyCandidate(candidate))
         .filter(Boolean);
 
@@ -129,11 +130,11 @@ export async function getVocabularyForUser(userId) {
         .sort({ updatedAt: -1, word: 1 })
         .toArray();
 
-    return mergeVocabularyRecords(docs.filter((doc) => !isVocabularyArticle(doc.word))).map(toVocabularyItem);
+    return mergeVocabularyRecords(docs.filter((doc) => !isVocabularyExcluded(doc))).map(toVocabularyItem);
 }
 
 export async function upsertLocalVocabularyRecords(userId, records = [], updatedOn = new Date()) {
-    const valid = mergeVocabularyRecords(Array.isArray(records) ? records.filter((record) => record?.word && !isVocabularyArticle(record.word)) : []);
+    const valid = mergeVocabularyRecords(Array.isArray(records) ? records.filter((record) => record?.word && !isVocabularyExcluded(record)) : []);
     if (!valid.length) return;
     const db = await connectDB();
     const bulk = db.collection(COLLECTION).initializeUnorderedBulkOp();
@@ -175,7 +176,7 @@ export async function upsertLocalVocabularyRecords(userId, records = [], updated
 }
 
 export function buildVocabularySummary(words = []) {
-    words = words.filter((word) => !isVocabularyArticle(word.word));
+    words = words.filter((word) => !isVocabularyExcluded(word));
     const displayStatus = (word) => word.displayStatus || word.status;
     const learnedWords = words.filter((word) => displayStatus(word) === "learned").length;
     const needsPractice = words.filter((word) => displayStatus(word) === "needsPractice").length;

@@ -254,7 +254,7 @@ export function addAnswer(scores, rules, level, {now = Date.now(), ...context} =
             level: level ?? null,
             date,
             deviceId,
-            ...grammarAnswerMetadata(context),
+            ...grammarAnswerMetadata({...context, rule: rules[i]}),
         };
         data.push(answer);
     }
@@ -281,46 +281,10 @@ export function getAnswers() {
     }
 }
 
-// --- Helpers ---
-function toPercent(score) {
-    return typeof score === "number" ? score : 0;
-}
-
 export function averageAccuracyPercent(items) {
     if (!items.length) return 0;
-
-    const now = Date.now();
-
-    // thresholds
-    const MS2W  = 14 * 24 * 60 * 60 * 1000;
-    const MS1M  = 30 * 24 * 60 * 60 * 1000;
-    const MS3M  = 90 * 24 * 60 * 60 * 1000;
-
-    let weightedSum = 0;
-    let weightTotal = 0;
-
-    for (const x of items) {
-        if (!x?.date) continue;
-
-        const age = now - new Date(x.date).getTime();
-        const score = toPercent(x.score);
-
-        let w = 1; // default
-
-        if (age > MS3M) w = 0.1;
-        else if (age > MS1M) w = 0.25;
-        else if (age > MS2W) w = 0.5;
-        else w = 1;
-
-        weightedSum += score * w;
-        weightTotal += w;
-    }
-
-    if (weightTotal === 0) return 0;
-
-    const avg = weightedSum / weightTotal;
-
-    return Math.round(avg * 100) / 100;
+    const correctAttempts = items.filter((item) => item?.score === 100).length;
+    return Math.round(correctAttempts / items.length * 10000) / 100;
 }
 
 function latestDateISO(items) {
@@ -407,7 +371,7 @@ export function getAllStatistics() {
                 attemptsNumber,
                 lastAttemptDate,
                 attemptsLast7Days: attemptsLast7DaysForRule(ruleId),
-                mastery: masteries[ruleId] ?? getGrammarMastery(),
+                mastery: masteries[ruleId] ?? getGrammarMastery({rule: ruleId}),
                 status: masteries[ruleId]?.status ?? "not defined",
             };
         })
@@ -419,7 +383,8 @@ export function getAllStatistics() {
 
 
 export function getOverallAccuracy() {
-    const answers = getAnswers();
+    const activeRules = allRulesFromLevels(LEVEL_RULES);
+    const answers = getAnswers().filter((answer) => activeRules.has(answer.rule));
 
     const uniqueAttempts = new Set(
         answers
@@ -501,7 +466,8 @@ export function getOverallAccuracy() {
 
 // Count of all answers
 export function getAllAnswersCount() {
-    return getAnswers().length;
+    const activeRules = allRulesFromLevels(LEVEL_RULES);
+    return getAnswers().filter((answer) => activeRules.has(answer.rule)).length;
 }
 
 // Count of learned rules (all levels combined)
@@ -606,7 +572,8 @@ export function inferUserLevel() {
         (bands || []).forEach((b) => { cefrToStep[b] = step; });
     }
 
-    const answers = getAnswers(); // [{score, rule, level, date}, ...]
+    const activeRules = allRulesFromLevels(LEVEL_RULES);
+    const answers = getAnswers().filter((answer) => activeRules.has(answer.rule)); // [{score, rule, level, date}, ...]
     const grammarMasteries = getGrammarMasteries(answers);
     if (!answers.length) {
         return {

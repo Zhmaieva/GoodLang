@@ -40,13 +40,43 @@ test("a nearby scored exercise with a different known sentence does not hide a m
     assert.equal(missing[0].practiceId, "missing-result");
 });
 
-test("a first correct answer learns a new rule and schedules only its fourteen-day review", () => {
+test("a first correct answer learns a new rule without scheduling a review", () => {
     const result = mastery([attempt("first", 0)]);
     assert.equal(result.status, "learned");
     assert.equal(result.learnedAt, start);
-    assert.equal(result.dueAt, start + 14 * DAY);
+    assert.equal(result.dueAt, null);
     assert.equal(result.reviewedAt, null);
+    assert.equal(result.successfulUses, 1);
     assert.equal(getGrammarMastery().status, "not defined");
+});
+
+test("later correct uses never schedule a review for a rule with no mistakes", () => {
+    const history = [attempt("first", 0)];
+    for (const day of [1, 14, 33, 365]) {
+        history.push(attempt(`later-${day}`, day));
+        const result = mastery(history);
+        assert.equal(result.status, "learned");
+        assert.equal(result.dueAt, null);
+        assert.equal(result.learnedAt, start);
+        assert.equal(result.reviewedAt, null);
+        assert.equal(result.successfulUses, 1);
+    }
+});
+
+test("old review dates are recomputed from actual history without resetting first-pass successes", () => {
+    const history = [attempt("first", 0)];
+    const old = {version: 1, learnedAt: start, dueAt: start + 14 * DAY, stage: 1, history};
+    const result = getGrammarMastery(old);
+    assert.equal(result.version, 3);
+    assert.equal(result.status, "learned");
+    assert.equal(result.dueAt, null);
+    assert.deepEqual(result.history, [{...history[0], assisted: false}]);
+    const answers = [{id: "old-score", score: 100, date: new Date(start).toISOString()}];
+    assert.equal(getGrammarMastery({answers}).dueAt, null);
+    assert.equal(getGrammarMastery({answers}).history.length, 1);
+    const recovered = getGrammarMastery({version: 1, dueAt: start + 30 * DAY,
+        history: [attempt("mistake", -1, "incorrect"), ...history]});
+    assert.equal(recovered.dueAt, start + 14 * DAY);
 });
 
 test("a mistake needs practice until a correct new sentence, even on the same day", () => {
@@ -69,7 +99,7 @@ test("correcting a checked exercise or repeating its normalized sentence cannot 
 });
 
 test("early correct answers do not postpone or complete the review, and review needs a new sentence", () => {
-    const history = [attempt("first", 0), attempt("early", 2)];
+    const history = [attempt("error", -1, "incorrect"), attempt("first", 0), attempt("early", 2)];
     assert.equal(mastery(history).dueAt, start + 14 * DAY);
     history.push(attempt("repeat-early", 14, "correct", {sentence: "Sentence early"}));
     history.push(attempt("repeat-first", 14, "correct", {sentence: "Sentence first"}));
@@ -84,7 +114,7 @@ test("early correct answers do not postpone or complete the review, and review n
 });
 
 test("returning after 32 days requires one review and no missed reviews accumulate", () => {
-    const history = [attempt("first", 0)];
+    const history = [attempt("error", -1, "incorrect"), attempt("first", 0)];
     assert.equal(mastery(history).status, "learned");
     history.push(attempt("late-review", 32));
     assert.equal(mastery(history).dueAt, null);
@@ -92,8 +122,9 @@ test("returning after 32 days requires one review and no missed reviews accumula
 });
 
 test("a new real mistake restarts the cycle before or after the final review", () => {
-    for (const reviewed of [false, true]) {
-        const history = [attempt("first", 0), ...(reviewed ? [attempt("review", 14)] : []),
+    for (const cycle of ["first-pass", "recovered", "reviewed"]) {
+        const history = [...(cycle === "first-pass" ? [] : [attempt("initial-error", -1, "incorrect")]),
+            attempt("first", 0), ...(cycle === "reviewed" ? [attempt("review", 14)] : []),
             attempt("new-error", 20, "incorrect")];
         assert.equal(mastery(history).status, "needs practice");
         assert.equal(mastery(history).learnedAt, null);

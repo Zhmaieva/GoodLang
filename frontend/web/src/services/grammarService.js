@@ -1,4 +1,5 @@
 import {getGrammarMastery, getMissingGrammarAnswers} from "../../../../shared/grammarMastery.mjs";
+import {normalizeGrammarVariants} from "../../../../shared/grammarVariants.mjs";
 import {LEVEL_RULES} from "../utils/rules.js";
 
 function readStored(key, fallback) {
@@ -19,7 +20,9 @@ export function repairGrammarAnswers(answers, state = readStored("goodlang_trans
             const prior = repaired[index];
             // A late sync may return the original score after its history was recovered locally.
             const original = prior.id?.startsWith("grammar:") && !answer.id?.startsWith("grammar:") ? answer : prior;
-            repaired[index] = {...original, assisted: prior.assisted === true || answer.assisted === true};
+            repaired[index] = {...original, assisted: prior.assisted === true || answer.assisted === true,
+                ...(prior.variants?.length || answer.variants?.length
+                    ? {variants: normalizeGrammarVariants([...(prior.variants || []), ...(answer.variants || [])], answer.rule)} : {})};
             continue;
         }
         if (key) positions.set(key, repaired.length);
@@ -46,6 +49,6 @@ export function getGrammarMasteries(answers = readStored("answers_data", []),
     const localGrammar = state?.grammar ?? {};
     const rules = new Set([...byRule.keys(), ...Object.keys(localGrammar)]);
     return Object.fromEntries([...rules].map((rule) => [rule, getGrammarMastery({
-        answers: byRule.get(rule), history: localGrammar[rule]?.history,
+        rule, answers: byRule.get(rule), history: localGrammar[rule]?.history,
     })]));
 }

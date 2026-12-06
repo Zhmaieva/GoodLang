@@ -38,6 +38,8 @@ import {
     prefetchTrainingTask,
     setCachedTrainingTask
 } from "../../services/trainingTaskCache.js";
+import {createTrainingTaskPrefetch} from "../../services/trainingTaskPrefetch.js";
+import PHRASAL_VERBS from "../../../../../shared/phrasalVerbs.json" with {type: "json"};
 import {
     getLocalVocabularyWords,
     buildVocabularyContext,
@@ -224,10 +226,20 @@ export default function Trainer({
     const evaluationRunRef = useRef(0);
     const currentTaskCacheKeyRef = useRef(null);
     const activeEvaluationRef = useRef(null);
+    const mountedRef = useRef(true);
+    const upcomingTask = useRef(null);
+    if (!upcomingTask.current) upcomingTask.current = createTrainingTaskPrefetch();
 
-    useEffect(() => () => {
-        evaluationRunRef.current += 1;
-        activeEvaluationRef.current?.abort();
+    useEffect(() => {
+        mountedRef.current = true;
+        const prefetch = upcomingTask.current;
+        return () => {
+            mountedRef.current = false;
+            evaluationRunRef.current += 1;
+            activeEvaluationRef.current?.abort();
+            if (currentTaskCacheKeyRef.current) prefetch.suspend();
+            else prefetch.clear();
+        };
     }, []);
 
     const [limitModalOpen, setLimitModalOpen] = useState(false);
@@ -391,6 +403,7 @@ export default function Trainer({
             skip: data.skip,
             allowed: data.allowed,
             waitTimeSeconds: data.waitTimeSeconds,
+            ...(typeof data.draftAnswer === "string" && {draftAnswer: data.draftAnswer}),
         };
     }
 
@@ -404,6 +417,7 @@ export default function Trainer({
     }
 
     function applyTask(data) {
+        if (!mountedRef.current) return;
         setExercise(data.exercise || null);
         setAssessment(null);
         assistanceRef.current = data.exercise && data.allowed !== false
@@ -412,6 +426,9 @@ export default function Trainer({
         if (serverTaskType === 1) applyGapTask(data);
         else applyTranslationTask(data);
         if (assistanceRef.current === "revealed") displayTranslationExample(data.exercise);
+        Promise.resolve().then(() => {
+            if (mountedRef.current) prefetchUpcomingTask(data);
+        }).catch((error) => console.error("Next exercise preparation failed", error));
     }
 
     function cacheCurrentTask(data, cacheKey) {
@@ -426,6 +443,15 @@ export default function Trainer({
     function clearCurrentTaskCache() {
         clearCachedTrainingTask(currentTaskCacheKeyRef.current);
         currentTaskCacheKeyRef.current = null;
+    }
+
+    function updateAnswer(value) {
+        setAnswer(value);
+        const key = currentTaskCacheKeyRef.current;
+        const current = getCachedTrainingTask(key);
+        if (current && current.textToTranslate === textToTranslate && mode === "check") {
+            setCachedTrainingTask(key, {...current, draftAnswer: value});
+        }
     }
 
     function buildRecommendedRules(data, scores = []) {
@@ -696,6 +722,7 @@ export default function Trainer({
     // -----------------------------
     function invalidateBothTasks() {
         evaluationRunRef.current += 1;
+        upcomingTask.current.clear();
         // current task UI
         setTaskType("translate");
         setTextToTranslate("");
@@ -737,7 +764,7 @@ export default function Trainer({
         setTaskHint(data.hint || null);
         setHint("");
         setRules(data.rules || []);
-        setAnswer("");
+        setAnswer(typeof data.draftAnswer === "string" ? data.draftAnswer : "");
         setGapSelected(null);
         setCorrectAnswer("");
         setNaturalAnswer("");
@@ -783,6 +810,22 @@ export default function Trainer({
     // -----------------------------
     // Fetch next task from server
     // -----------------------------
+    async function getPracticeSettings({nextLevel, nextRule, selectedDifficulty, taskType, avoidSentence = "", afterExercise}) {
+        const marathonRule = freeTraining && await marathonService.isMarathonView(true)
+            ? marathonService.getNextMarathonRule() : null;
+        const fixedRule = marathonRule || nextRule;
+        const ruleLevel = Object.keys(LEVEL_RULES).find((level) => LEVEL_RULES[level].includes(fixedRule));
+        const level = ruleLevel || (nextLevel === "managed" ? getTrainingLevel().level : selectedDifficulty) || "A1";
+        const locale = localizationService.getLocale();
+        return {
+            fixedRule, grammarStats: getAllStatistics(),
+            knownWords: taskType === 0 ? getLocalVocabularyWords(locale) : [],
+            phrasalVerbs: taskType === 0 ? PHRASAL_VERBS : [], level, locale, previous: avoidSentence,
+            // Before the answer is known, prepare another target instead of repeating the current one.
+            excluded: afterExercise && (afterExercise.focus === "word" || !fixedRule) ? [afterExercise] : [],
+        };
+    }
+
     async function fetchNextSentence({
                                          nextLevel,
                                          nextRule,
@@ -792,18 +835,11 @@ export default function Trainer({
                                          overrideTaskType = null,
                                          suppressLimitState = false,
                                          avoidSentence = "",
+                                         afterExercise = null,
                                      }) {
-        const marathonRule = freeTraining && await marathonService.isMarathonView(true)
-            ? marathonService.getNextMarathonRule() : null;
-        const fixedRule = marathonRule || nextRule;
-        const ruleLevel = Object.keys(LEVEL_RULES).find((level) => LEVEL_RULES[level].includes(fixedRule));
-        const level = ruleLevel || (nextLevel === "managed" ? getTrainingLevel().level : selectedDifficulty) || "A1";
-        const locale = localizationService.getLocale();
         const taskType = Number(overrideTaskType ?? getRequestedTaskType());
-        const settings = {
-            rulePool: LEVEL_RULES[level], fixedRule, grammarStats: getAllStatistics(),
-            knownWords: taskType === 0 ? getLocalVocabularyWords(locale) : [], level, locale, previous: avoidSentence,
-        };
+        const settings = await getPracticeSettings({nextLevel, nextRule, selectedDifficulty, taskType, avoidSentence, afterExercise});
+        const {level, locale} = settings;
         const result = await requestTranslationExercise(settings, (practice) => callTranslateAPI({
             rules: practice.rule ? [practice.rule] : [], level, seed, skip, task_type: taskType,
             use_same_task_type: getUseSameTaskType(), userLocale: locale, avoidSentence,
@@ -815,6 +851,24 @@ export default function Trainer({
             setWaitTimeSeconds(result.waitTimeSeconds);
         }
         return result;
+    }
+
+    function prefetchUpcomingTask(data) {
+        if (!data.exercise?.id || data.allowed === false || Number(data.taskType ?? 0) !== 0
+            || getRequestedTaskType() !== 0 || isCalibrationNow()) {
+            upcomingTask.current.clear();
+            return;
+        }
+        const selectedDifficulty = nextLevel === "managed" ? getTrainingLevel().level
+            : nextRule ? data.exercise.level : randomDifficulty(nextLevel || level);
+        const cacheKey = buildTaskCacheKey({taskTypeOverride: 0});
+        void upcomingTask.current.start({cacheKey, afterId: data.exercise.id, difficulty: selectedDifficulty, load: async () => {
+            const {seed, skip} = getSeed();
+            return taskFromData(await fetchNextSentence({
+                nextLevel, nextRule, selectedDifficulty, seed, skip, overrideTaskType: 0,
+                suppressLimitState: true, avoidSentence: data.textToTranslate, afterExercise: data.exercise,
+            }));
+        }});
     }
 
     function prefetchTaskForCache({
@@ -903,16 +957,21 @@ export default function Trainer({
                 ruleId: nextRule,
                 taskTypeOverride: overrideTaskType,
             });
-            const cachedTaskCandidate = getCachedTrainingTask(cacheKey);
-            const cachedGap = Number(cachedTaskCandidate?.taskType ?? 0) === 1;
-            const cachedExercise = cachedTaskCandidate?.exercise ?? (cachedGap
-                ? {focus: "grammar", rule: cachedTaskCandidate?.rules?.[0]} : null);
-            const cachedTask = cachedTaskCandidate?.allowed === false
-                || (!gapsAvailable && cachedGap)
-                || !canUseTranslationExercise(cachedExercise, undefined, {
-                    fixedRule: nextRule, rulePool: LEVEL_RULES[selectedDifficulty],
-                    knownWords: cachedGap ? [] : undefined,
-                }) ? null : cachedTaskCandidate;
+            const isUsableTask = async (task) => {
+                const gap = Number(task?.taskType ?? 0) === 1;
+                if (!task || task.allowed === false || (!gapsAvailable && gap)) return false;
+                const settings = await getPracticeSettings({nextLevel, nextRule, selectedDifficulty, taskType: gap ? 1 : 0});
+                const target = task.exercise ?? (gap ? {focus: "grammar", rule: task.rules?.[0]} : null);
+                return canUseTranslationExercise(target, undefined, {...settings, resume: true});
+            };
+            const prepared = await upcomingTask.current.consume(cacheKey);
+            if (prepared) {
+                setCachedTrainingTask(cacheKey, prepared);
+                const {seed, skip} = getSeed();
+                saveSeed({seed, skip: prepared.skip ?? skip + 1});
+            }
+            const cachedTaskCandidate = prepared ?? getCachedTrainingTask(cacheKey);
+            const cachedTask = prepared ?? (await isUsableTask(cachedTaskCandidate) ? cachedTaskCandidate : null);
 
             if (cachedTaskCandidate && !cachedTask) {
                 clearCachedTrainingTask(cacheKey);
@@ -1084,31 +1143,43 @@ export default function Trainer({
                 if (evaluationRunRef.current !== evaluationRun) return;
                 if (!data.allowed || !data.assessment) throw new Error("Missing translation assessment.");
                 const result = data.assessment;
+                if (exercise.focus === "word" && result.target) setExercise({...exercise, target: result.target});
                 const wordHint = assistanceRef.current === "wordHint";
                 const grammarHint = assistanceRef.current === "grammarHint";
                 const evaluatedAt = Date.now();
-                const prevAttemptsLeft = exercise.focus === "grammar" && ["correct", "incorrect"].includes(result.grammar)
+                const prevAttemptsLeft = (exercise.focus === "grammar" && ["correct", "incorrect"].includes(result.grammar))
+                    || result.otherGrammar?.length || result.usedGrammar?.length
                     ? getOverallAccuracy()?.attemptsLeft : undefined;
                 const recorded = recordTranslationOutcome({ ...exercise, sentence: textToTranslate }, result, {
                     wordHint, grammarHint, now: evaluatedAt, locale: localizationService.getLocale(),
                 });
-                const primaryGrammarScored = recorded.grammar && ["correct", "incorrect"].includes(result.grammar);
+                const primaryGrammarResult = recorded.grammarResults?.[exercise.rule];
+                const primaryOutcome = primaryGrammarResult?.outcome || result.grammar;
+                const primaryGrammarScored = recorded.grammar && ["correct", "incorrect"].includes(primaryOutcome);
                 if (primaryGrammarScored) {
-                    addAnswer([Number(result.grammar === "correct")], [exercise.rule], exercise.level, {
+                    addAnswer([Number(primaryOutcome === "correct")], [exercise.rule], exercise.level, {
+                        variants: primaryGrammarResult?.variants,
                         practiceId: exercise.id, sentence: textToTranslate, assisted: grammarHint, now: evaluatedAt,
                     });
-                    if (prevAttemptsLeft === 1 && getOverallAccuracy()?.attemptsLeft === 0) trackMetaCustomEvent("CompleteEvaluation");
                 }
                 for (const rule of recorded.otherGrammar ?? []) {
                     const level = Object.entries(LEVEL_RULES).find(([, rules]) => rules.includes(rule))?.[0];
-                    addAnswer([0], [rule], level, {practiceId: exercise.id, sentence: textToTranslate,
+                    addAnswer([0], [rule], level, {practiceId: exercise.id, sentence: textToTranslate, variants: recorded.grammarResults?.[rule]?.variants,
                         assisted: grammarHint || wordHint, now: evaluatedAt});
                 }
-                if (primaryGrammarScored || recorded.otherGrammar?.length) emit("weeklyProgressUpdate");
+                for (const rule of recorded.usedGrammar ?? []) {
+                    const level = Object.entries(LEVEL_RULES).find(([, rules]) => rules.includes(rule))?.[0];
+                    addAnswer([1], [rule], level, {practiceId: exercise.id, sentence: textToTranslate, variants: recorded.grammarResults?.[rule]?.variants,
+                        assisted: grammarHint || wordHint, now: evaluatedAt});
+                }
+                if (primaryGrammarScored || recorded.otherGrammar?.length || recorded.usedGrammar?.length) {
+                    if (prevAttemptsLeft === 1 && getOverallAccuracy()?.attemptsLeft === 0) trackMetaCustomEvent("CompleteEvaluation");
+                    emit("weeklyProgressUpdate");
+                }
                 if (recorded.word || recorded.vocabulary || result.otherWords?.length) emit("vocabularyUpdated");
                 if (freeTraining) emit("marathonProgressUpdateHardRefresh");
                 if (result.meaning !== "uncertain") clearCurrentTaskCache();
-                setAssessment(result);
+                setAssessment({...result, queuedPhrasalVerb: recorded.queuedPhrasalVerb === true});
                 setIsDetailedFeedbackLoading(false);
                 setMode("next");
                 saveSeed({ seed, skip: data.skip ?? skip + 1 });
@@ -1385,10 +1456,9 @@ export default function Trainer({
         setAssessment(null);
         setLoadError("");
 
-        const diff = randomDifficulty(level);
-        setDifficulty(diff);
-
         const override = isCalibrationNow() ? 0 : getRequestedTaskType();
+        const diff = upcomingTask.current.plannedDifficulty(buildTaskCacheKey({taskTypeOverride: override})) || randomDifficulty(level);
+        setDifficulty(diff);
 
         await loadNewTask(diff, { overrideTaskType: override, avoidSentence: previousSentence });
     }
@@ -1536,8 +1606,8 @@ export default function Trainer({
         <div role="status" style={{width: "100%", maxWidth: 520, margin: "auto", textAlign: "center", color: theme.text}}>
             <h2>{mobileText("Усі доступні завдання виконано", "All available exercises are complete")}</h2>
             <p>{mobileText(
-                "Повернися до повторення пізніше або обери інший рівень чи окреме правило.",
-                "Come back for your next review, or choose another level or a specific rule.",
+                "Повернися до повторення пізніше або обери окреме правило.",
+                "Come back for your next review, or choose a specific rule.",
             )}</p>
             <button type="button" onClick={() => reloadApp()} style={{
                 marginTop: 16, padding: "12px 20px", border: 0, borderRadius: 12,
@@ -1585,6 +1655,7 @@ export default function Trainer({
                     taskText={renderedTaskText}
                     targetRule={exercise ? exercise.rule : rules[0]}
                     exerciseFocus={exercise?.focus}
+                    exerciseTarget={exercise?.target}
                     exerciseContext={exercise?.context}
                     exerciseExamples={exercise?.examples}
                     onHint={exercise?.focus === "grammar" ? () => {
@@ -1594,7 +1665,7 @@ export default function Trainer({
                     onShowExample={exercise && !loading && !locked && !isEvaluating && mode === "check" ? showTranslationExample : undefined}
                     onReplaceExercise={exercise && !loading && !locked && !isEvaluating && mode === "check" ? advanceTranslation : undefined}
                     answer={answer}
-                    setAnswer={setAnswer}
+                    setAnswer={updateAnswer}
                     isInputDisabled={loading || isEvaluating || mode === "next"}
                     reviewing={mode === "next"}
                     mainBtnText={isMobileAnimation

@@ -1,0 +1,141 @@
+<!doctype html><html lang="uk"><meta charset="utf-8"><title>Goodlang — зміна статусу трьох слів</title><style>body{font:18px system-ui;max-width:760px;margin:80px auto;padding:24px;color:#1c2034;background:#f8f8fc}h1{font-size:28px}pre{white-space:pre-wrap}a{color:#6962bd}</style><h1>Goodlang: sleep, exit, lie</h1><p id="status">Перевіряю локальні записи…</p><pre id="details"></pre><p><a href="/vocabulary">Повернутися до словника</a></p><script type="module">
+const VOCABULARY_MASTERY_VERSION = 3;
+const DAY = 86400000;
+const REVIEW_INTERVAL = 14 * DAY;
+const OUTCOMES = new Set(["correct", "incorrect", "untested", "uncertain", "seen"]);
+
+function normalizePracticeSentence(value) {
+    return String(value ?? "").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+function mergeVocabularyHistory(...histories) {
+    const entries = new Map();
+    for (const history of histories) {
+        for (const item of Array.isArray(history) ? history : []) {
+            if (!item || typeof item !== "object") continue;
+            const time = new Date(item.occurredAt ?? item.at).getTime();
+            if (!Number.isFinite(time)) continue;
+            const outcome = OUTCOMES.has(item.outcome) ? item.outcome
+                : typeof item.correct === "boolean" ? (item.correct ? "correct" : "incorrect") : "uncertain";
+            const id = String(item.id ?? `legacy:${time}:${outcome}:${item.sentence ?? ""}`);
+            const prior = entries.get(id);
+            // Neutral observations must not erase confirmed use when corrected records or device histories merge.
+            const latest = prior && ((outcome === "uncertain" && prior.outcome !== "uncertain")
+                || (["untested", "seen"].includes(outcome) && ["correct", "incorrect"].includes(prior.outcome))) ? prior : item;
+            const resolvedOutcome = latest === prior ? prior.outcome : outcome;
+            const assisted = item.assisted === true || prior?.assisted === true;
+            entries.set(id, {
+                id, outcome: resolvedOutcome, occurredAt: latest === prior ? prior.occurredAt : new Date(time).toISOString(),
+                sentence: String(latest.sentence ?? ""), assisted,
+                targeted: latest.targeted === true,
+                ...(!assisted && ["correct", "incorrect"].includes(resolvedOutcome)
+                    ? {correct: resolvedOutcome === "correct"} : {}),
+            });
+        }
+    }
+    return [...entries.values()].sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt)
+        || a.id.localeCompare(b.id));
+}
+
+function getVocabularyMastery(record = {}) {
+    // Older records can retain confirmed mistakes without a dated usage history.
+    let hadMistake = Number(record.mistakeCount ?? record.previousMistakes) > 0
+        || Boolean(record.lastMistakeAt && Number.isFinite(new Date(record.lastMistakeAt).getTime()));
+    let successfulUses = 0;
+    let learnedAt = null;
+    let dueAt = null;
+    let reviewedAt = null;
+    let lastIndependent;
+    const sentences = new Set();
+    for (const attempt of mergeVocabularyHistory(record.usageHistory)) {
+        if (attempt.assisted) continue;
+        const at = Date.parse(attempt.occurredAt);
+        const sentence = normalizePracticeSentence(attempt.sentence);
+        if (attempt.outcome === "incorrect") {
+            hadMistake = true;
+            successfulUses = 0;
+            learnedAt = null;
+            dueAt = at;
+            reviewedAt = null;
+            sentences.clear();
+            if (sentence) sentences.add(sentence);
+            lastIndependent = {outcome: "incorrect", at, sentence: attempt.sentence};
+        }
+        if (attempt.outcome !== "correct" || !attempt.targeted || !sentence || reviewedAt !== null
+            || sentences.has(sentence) || (dueAt !== null && at < dueAt)) continue;
+        sentences.add(sentence);
+        lastIndependent = {outcome: "correct", at, sentence: attempt.sentence};
+        successfulUses += 1;
+        if (learnedAt === null) {
+            learnedAt = at;
+            dueAt = at + REVIEW_INTERVAL;
+        } else {
+            reviewedAt = at;
+            dueAt = null;
+        }
+    }
+    return {
+        version: VOCABULARY_MASTERY_VERSION,
+        status: learnedAt !== null ? "learned" : hadMistake ? "needsPractice" : "inProgress",
+        successfulUses, learnedAt, dueAt, reviewedAt,
+        reviewStep: reviewedAt !== null ? 1 : 0, lastIndependent,
+    };
+}
+
+function markScreenshotWordsLearned(storage, getMastery, mergeHistory, now = Date.now()) {
+ const storageKey = 'goodlang_vocabulary_local';
+ const raw = storage.getItem(storageKey);
+ if (!raw) throw new Error('Відкрий цю сторінку в тому самому Chrome й за тією самою адресою (127.0.0.1 або localhost), де відкритий твій словник Goodlang.');
+ const records = JSON.parse(raw);
+ const expected = {
+  sleep: 'oversleep; sleep longer than intended',
+  exit: 'entrance; place where people go in',
+  lie: 'to be in a flat position or to be located somewhere',
+ };
+ const normalize = value => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+ const selected = Object.entries(expected).map(([word, definition]) => {
+  const matches = Object.entries(records).filter(([, record]) => record.word === word && normalize(record.definition || record.meaning) === definition);
+  if (matches.length !== 1) throw new Error(`Для ${word} знайдено ${matches.length} відповідних записів. Нічого не змінено.`);
+  return matches[0];
+ });
+ const timestamp = new Date(now).toISOString();
+ const changes = [];
+ for (const [key, record] of selected) {
+  if (getMastery(record).status !== 'learned') {
+   const event = {id: 'manual-learned:2026-12-01:screenshot-18-12-49:' + key,
+    outcome: 'correct', correct: true, targeted: true, assisted: false, occurredAt: timestamp,
+    sentence: `[Manual status change requested by user: ${record.word} / ${record.definition || record.meaning}]`};
+   record.usageHistory = mergeHistory(record.usageHistory, [event]);
+   record.updatedAt = timestamp;
+   record.lastPracticeAt = timestamp;
+   record.attempts = (Number(record.attempts) || 0) + 1;
+   record.correctCount = (Number(record.correctCount) || 0) + 1;
+   record.correctStreak = (Number(record.correctStreak) || 0) + 1;
+   record._synced = false;
+  }
+  if (getMastery(record).status !== 'learned') throw new Error('Перевірка статусу не пройшла. Нічого не змінено.');
+  changes.push({word: record.word, status: 'learned'});
+ }
+ if (storage.getItem(storageKey) !== raw) throw new Error('Словник змінився під час операції. Спробуй ще раз.');
+ const backupKey = 'goodlang_manual_learned_backup_2026_12_01_18_12_49';
+ if (!storage.getItem(backupKey)) storage.setItem(backupKey, raw);
+ storage.setItem(storageKey, JSON.stringify(records));
+ const saved = JSON.parse(storage.getItem(storageKey));
+ for (const [key] of selected) {
+  if (getMastery(saved[key]).status !== 'learned') throw new Error('Не вдалося перевірити збереження статусу.');
+ }
+ return changes;
+}
+
+const status = document.getElementById('status');
+try {
+ if (!['127.0.0.1','localhost'].includes(location.hostname) || location.port !== '5173') throw new Error('Використовуй лише локальний Goodlang на порту 5173.');
+ const result = markScreenshotWordsLearned(localStorage, getVocabularyMastery, mergeVocabularyHistory);
+ status.textContent = 'Готово. Усі три слова збережено як Learned.';
+ document.getElementById('details').textContent = result.map(item => item.word + ' — Learned').join('\n') + '\n\nРезервну копію збережено. Ручне позначення додано до історії; повторення — через 14 днів.';
+ fetch('http://127.0.0.1:5174/result', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({task:'goodlang-manual-learned-2026-12-01',result})}).catch(()=>{});
+} catch(error) {
+ status.textContent = 'Зміну не виконано.';
+ document.getElementById('details').textContent = error.message;
+}
+</script></html>

@@ -3,6 +3,7 @@ import { CaretRight, MagnifyingGlass } from "@phosphor-icons/react";
 import MobileRuleSheet from "./MobileRuleSheet.jsx";
 import PracticeProgress from "./PracticeProgress.jsx";
 import { mobileCopy as t } from "./mobileCopy.js";
+import GrammarCoverage from "../GrammarCoverage.jsx";
 
 export default function MobileGrammar({ rows, query, setQuery, statusFilter, setStatusFilter, filterLevel, setFilterLevel, kpis }) {
     const [selectedRule, setSelectedRule] = useState(null);
@@ -20,7 +21,7 @@ export default function MobileGrammar({ rows, query, setQuery, statusFilter, set
         </details>
         <div className="gl-list">
             {[...rows].sort((a, b) => String(a.level).localeCompare(String(b.level)) || a.ruleName.localeCompare(b.ruleName)).map((row) => <button key={row.rule} className="gl-rule-row" onClick={() => setSelectedRule(row)}>
-                <span><strong>{row.ruleName}</strong><span className="gl-row-subtitle">{!row.attemptsNumber ? t("Ще не оцінено", "Not assessed yet") : row.status === "learned" ? t("Засвоєно", "Learned") : row.status === "needs practice" ? t("Варто повторити", "Needs practice") : t("Вивчаємо", "In progress")}{row.attemptsNumber > 0 && <span> · {Math.round(row.accuracy)}%</span>}</span></span><CaretRight size={19} aria-hidden="true" />
+                <span><strong>{row.ruleName}</strong><span className="gl-row-subtitle">{!row.attemptsNumber ? t("Ще не оцінено", "Not assessed yet") : row.status === "learned" ? t("Засвоєно", "Learned") : row.status === "needs practice" ? t("Варто повторити", "Needs practice") : t("Вивчаємо", "In progress")}{row.attemptsNumber > 0 && <span> · {Math.round(row.accuracy)}%</span>}</span><GrammarCoverage mastery={row.mastery} compact /></span><CaretRight size={19} aria-hidden="true" />
             </button>)}
             {rows.length === 0 && <p className="gl-empty">{statusFilter === "weak" && !query ? t("Тут з’являться теми, які варто повторити після практики.", "Topics to review will appear here after practice.") : t("За цими фільтрами тем немає.", "No topics match these filters.")}</p>}
         </div>
