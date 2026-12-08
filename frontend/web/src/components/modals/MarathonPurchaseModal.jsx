@@ -22,8 +22,8 @@ export default function MarathonPurchaseModal({
                                                   // required: array of 7 rule IDs for the marathon
                                                   ruleIds = [],
 
-                                                  title = "Марафон",
-                                                  subtitle = "Твій план на наступні 7 днів",
+                                                  title = "Marathon",
+                                                  subtitle = "Your plan for the next 7 days",
                                               }) {
     const [loading, setLoading] = useState(false);
     const [btnHover, setBtnHover] = useState(false);
@@ -311,7 +311,7 @@ export default function MarathonPurchaseModal({
                                             width: "100%",
                                         }}
                                     >
-                                        Придбати і розпочати: 500.00₴
+                                        Buy and start: 500.00₴
                                     </Button>
 
                                     <p
@@ -326,7 +326,7 @@ export default function MarathonPurchaseModal({
                                             textAlign: "center",
                                         }}
                                     >
-                                        500.00₴ / 7 днів. Автоматичне припинення послуги в разі невиконання завдання у термін
+                                        500.00₴ / 7 days. Access ends automatically if tasks are not completed by the deadline.
                                     </p>
                                 </div>
                             }

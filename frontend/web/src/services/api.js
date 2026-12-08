@@ -1,5 +1,5 @@
 import {reloadApp} from "./reloadApp.js";
-import {getToken} from "./accountService.js";
+import {getToken, recoverInvalidToken} from "./accountService.js";
 import {logError, logInfo, logWarning} from "./logger.js";
 import {getPromoCode} from "./dataService.js";
 
@@ -132,7 +132,19 @@ async function apiFetch(input, options = {}) {
     });
 
     try {
-        const response = await fetch(input, options);
+        let response = await fetch(input, options);
+        const nativeLocalSession = window.__GOODLANG_NATIVE__?.apiBaseUrl === API_BASE && API_BASE.startsWith("http:");
+        if (response.status === 401 && nativeLocalSession) {
+            const headers = new Headers(options.headers);
+            const rejectedToken = headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+            const failure = await response.clone().json().catch(() => null);
+            if (rejectedToken && failure?.message === "Invalid token") {
+                logWarning("[API session expired]", {requestId, method, url, status: 401});
+                headers.set("Authorization", `Bearer ${await recoverInvalidToken(rejectedToken)}`);
+                // Middleware rejected this request before any AI work. Retry once.
+                response = await fetch(input, {...options, headers: Object.fromEntries(headers.entries())});
+            }
+        }
         const responseLog = {
             requestId,
             method,
@@ -539,7 +551,7 @@ export async function callSendPromoCodeApi({ email }) {
     });
 
     const data = await res.json();
-    if (!res.ok) throw new Error(data?.error || "Не вдалося відправити код");
+    if (!res.ok) throw new Error(data?.error || "Could not send the code");
     return data;
 }
 
@@ -554,7 +566,7 @@ export async function callSendCodeApi({ email, changeToken }) {
     });
 
     const data = await res.json();
-    if (!res.ok) throw new Error(data?.error || "Не вдалося відправити код");
+    if (!res.ok) throw new Error(data?.error || "Could not send the code");
     return data;
 }
 

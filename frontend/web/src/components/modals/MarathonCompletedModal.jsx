@@ -27,8 +27,8 @@ export default function MarathonCompletedModal({
             open={open}
             id="marathon-completed-modal"
             theme={theme}
-            title="Марафон пройдено 🎉"
-            subtitle="7 днів — 7 правил — завершено"
+            title="Marathon completed 🎉"
+            subtitle="7 days — 7 rules — complete"
             onClose={onClose}
             maxWidth={480}
         >
@@ -42,9 +42,9 @@ export default function MarathonCompletedModal({
                     fontSize: 14.5,
                 }}
             >
-                Вітаємо! Марафон успішно пройдено.<br />
+                Congratulations! You completed the marathon.<br />
                 <span style={{ opacity: 0.8 }}>
-                    Подивись, як виріс твій прогрес — у твоїй аналітиці.
+                    See your progress on the Grammar page.
                 </span>
             </div>
 
@@ -62,7 +62,7 @@ export default function MarathonCompletedModal({
                     boxShadow: "0 12px 28px rgba(116, 119, 184, 0.16)",
                 }}
             >
-                Мій прогрес
+                View my progress
             </Button>
         </ModalShell>
     );

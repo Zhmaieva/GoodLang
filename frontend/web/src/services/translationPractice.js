@@ -289,7 +289,9 @@ export function chooseTranslationTargets({
         const recentVariants = state.recent.filter((item) => item.rule === selected.rule).slice(-3).map((item) => item.variantId);
         const fresh = selected.variants.filter(({id}) => !recentVariants.includes(id));
         const variant = pick(fresh.length ? fresh : selected.variants);
-        return {focus, rule: selected.rule, variantId: variant.id, target: null, reason: selected.reason, recentSentences};
+        const seenSentences = [...new Set((state.grammar[selected.rule]?.history || []).slice().reverse()
+            .map(({sentence}) => sentence).filter(Boolean))].slice(0, 64);
+        return {focus, rule: selected.rule, variantId: variant.id, target: null, reason: selected.reason, recentSentences, seenSentences};
     }
     const weak = lexical.filter((item) => item.weak);
     const priority = Math.min(...lexical.map((item) => item.priority ?? 0));
@@ -298,6 +300,8 @@ export function chooseTranslationTargets({
         && !recentWords.has(wordId(target.word, target.meaning)));
     const selected = pick(fresh.length ? fresh : urgent);
     return selected ? { focus, rule: null, target: selected.target, reason: selected.reason,
+        seenSentences: [...new Set((selected.record?.usageHistory || []).slice().reverse()
+            .map(({sentence}) => sentence).filter(Boolean))].slice(0, 64),
         recentSentences: [...new Set([...selected.priorSentences, ...recentSentences])].slice(0, 5) } : null;
 }
 

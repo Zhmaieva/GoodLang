@@ -71,6 +71,28 @@ export function containsVocabularyWord(text, word) {
     return vocabularyWordForms(word).some((form) => containsForm(source, form) || containsForm(source, `${form}'s`));
 }
 
+// Lookup candidates only: the evaluator still identifies the actual headword and its sense.
+export function vocabularyDictionaryCandidates(text) {
+    const tokens = String(text ?? "").toLowerCase().match(/[a-z]+(?:['’-][a-z]+)*/g) || [];
+    const result = new Set(tokens);
+    for (const token of tokens) {
+        for (const [head, forms] of Object.entries(IRREGULAR_FORMS)) if (forms.includes(token)) result.add(head);
+        if (token.endsWith("'s") || token.endsWith("’s")) result.add(token.slice(0, -2));
+        if (token.endsWith("ies")) result.add(token.slice(0, -3) + "y");
+        if (token.endsWith("s")) result.add(token.slice(0, -1));
+        if (token.endsWith("es")) result.add(token.slice(0, -2));
+        for (const suffix of ["ed", "ing"]) if (token.endsWith(suffix)) {
+            const stem = token.slice(0, -suffix.length);
+            result.add(stem); result.add(stem + "e");
+            if (/(.)\1$/.test(stem)) result.add(stem.slice(0, -1));
+        }
+    }
+    for (let index = 0; index < tokens.length; index++) {
+        for (const size of [2, 3]) if (index + size <= tokens.length) result.add(tokens.slice(index, index + size).join(" "));
+    }
+    return [...result].filter((word) => word.length > 1 || word === "i").slice(0, 64);
+}
+
 export function isCompatibleVocabularyUse(target, fragment, {allowContext = false} = {}) {
     const word = normalize(target.word);
     // Keep local guards limited to these ambiguous cases; other forms are judged in context by the evaluator.

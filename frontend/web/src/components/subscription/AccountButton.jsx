@@ -70,9 +70,9 @@ export default function AccountButton({ theme, mobile }) {
                 }}
                 onClick={handleClick}
             >
-                {account?.email && account?.status === 'free' && `Аккаунт`}
-                {!account?.email && account?.status === 'free' && "Увійти"}
-                {account?.status !== 'free' && "Аккаунт"}
+                {account?.email && account?.status === 'free' && `Account`}
+                {!account?.email && account?.status === 'free' && "Sign in"}
+                {account?.status !== 'free' && "Account"}
             </Button>}
 
             <LoginModal mobile={mobile} theme={theme} account={account} open={loginModalOpen} onClose={() => setLoginModalOpen(false)} />

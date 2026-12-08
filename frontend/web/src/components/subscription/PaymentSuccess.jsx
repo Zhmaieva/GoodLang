@@ -55,7 +55,7 @@ export default function PaymentSuccess() {
 
         // teacher/pdfs perks first
         return [
-            '1800+ вправ у форматі PDF',
+            '1800+ PDF exercises',
             //"Відсутність вотермарків на усіх PDF",
             ...core,
         ];
@@ -116,7 +116,7 @@ export default function PaymentSuccess() {
                             textAlign: "left",
                             opacity: 0.9,
                         }}>
-                            {isMarathon ? "Марафон розпочато" : "Monthly subscription"}
+                            {isMarathon ? "Your marathon has started" : "Monthly subscription"}
                         </p>
                     </div>
 
@@ -157,7 +157,7 @@ export default function PaymentSuccess() {
                         onClick={() => navigate("/trainer")}
                         style={buttonStyle}
                     >
-                        {isMarathon ? "До марафону" : "Start training"}
+                        {isMarathon ? "Go to marathon" : "Start training"}
                     </Button>
                 </div>
             </div>

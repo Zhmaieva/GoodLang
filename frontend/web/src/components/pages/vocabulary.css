@@ -1,0 +1,13 @@
+.vocabulary-list { padding: 0; margin: 0; list-style: none; }
+.vocabulary-row { display: grid; grid-template-columns: minmax(0, 1fr) var(--grammar-status-width); align-items: center; gap: var(--grammar-column-gap); min-height: 100px; padding: 22px var(--grammar-row-inset); }
+.vocabulary-row + .vocabulary-row { border-top: 1px solid var(--grammar-line); }
+.vocabulary-word-content { min-width: 0; }
+.vocabulary-word { margin: 0; font-size: var(--grammar-font-size); line-height: 1.5; overflow-wrap: anywhere; }
+.vocabulary-word strong { font-family: "Times New Roman", Georgia, serif; font-weight: 700; }
+.vocabulary-translation { font-weight: 400; }
+.vocabulary-definition { margin: 4px 0 0; color: var(--grammar-muted); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.vocabulary-empty-action { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+@media (max-width: 640px) {
+    .vocabulary-row { grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px; padding: 20px; }
+    .vocabulary-definition { font-size: 13px; }
+}

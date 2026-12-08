@@ -55,7 +55,7 @@ export default function FiltersBar({
                 <div
                     className="level-switch"
                     role="group"
-                    aria-label="Фільтр рівня"
+                    aria-label="Level filter"
                     style={{
                         display: "flex",
                         gap: "8px",

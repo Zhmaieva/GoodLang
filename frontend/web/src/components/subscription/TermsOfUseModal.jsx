@@ -48,11 +48,11 @@ export default function TermsOfUseModal({
         const code = String(verificationCode || "").trim();
 
         if (!email || !email.trim()) {
-            setError("Немає імейлу для підтвердження.");
+            setError("An email address is required for verification.");
             return;
         }
         if (code.length < 6) {
-            setError("Код має містити 6 цифр.");
+            setError("The code must contain 6 digits.");
             return;
         }
 
@@ -102,7 +102,7 @@ export default function TermsOfUseModal({
             }, 500);
         } catch (err) {
             stopLoading = false;
-            setError("Не вдалося підтвердити код. Спробуйте ще раз.");
+            setError("Could not verify the code. Please try again.");
         } finally {
             if (!stopLoading) setLoading(false);
         }

@@ -60,17 +60,17 @@ export default function LandingPage3({theme}) {
     const submitEmail = async () => {
         const v = String(email || "").trim();
         if (!/^\S+@\S+\.\S+$/.test(v)) {
-            setMsg("Введіть правильний імейл");
+            setMsg("Enter a valid email address");
             return;
         }
         try {
             setSending(true);
             setMsg("");
             await callSendPromoCodeApi({email:v});
-            setMsg("Готово! Ми відправили промо код на вказану адресу.");
+            setMsg("Done! We sent a promo code to your email address.");
             setEmail("");
         } catch {
-            setMsg("Ой, помилка... Ми вже її виправляємо.");
+            setMsg("Something went wrong. Please try again.");
         } finally {
             setSending(false);
         }

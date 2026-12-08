@@ -4,7 +4,7 @@ import ModalShell from "./ModalShell.jsx";
 
 export default function InfoModal({
                                       theme,
-                                      title = "Інформація",
+                                      title = "Information",
                                       message,
                                       buttonText = "OK",
                                       onClose,

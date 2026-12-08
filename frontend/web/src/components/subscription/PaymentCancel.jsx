@@ -26,7 +26,7 @@ export default function PaymentCancel() {
                     marginTop: 0,
                     color: legacyGlobalStyling.text,
                     fontSize: "18pt",
-                    fontWeight: 800}}>Ой, помилка :(</h1>
+                    fontWeight: 800}}>Something went wrong</h1>
 
                 <p style={{
                     color: legacyGlobalStyling.text,
@@ -34,10 +34,10 @@ export default function PaymentCancel() {
                     fontWeight: 500
                 }}>
 
-                    Напиши до <a style={{
+                    Contact <a style={{
                         color: legacyGlobalStyling.accent,
                         textDecoration: "none",
-                    }} href="mailto:goodlang.app@gmail.com">goodlang.app@gmail.com</a> і ми допоможемо.
+                    }} href="mailto:goodlang.app@gmail.com">goodlang.app@gmail.com</a> and we will help.
                 </p>
 
                 <div style={{display: "flex", justifyContent: "center"}}>
@@ -53,7 +53,7 @@ export default function PaymentCancel() {
                         width: "100%",
                         opacity: 1
                     }} onClick={() => navigate("/trainer")}>
-                        Повернутися на головну
+                        Back to home
                     </Button>
                 </div>
             </div>

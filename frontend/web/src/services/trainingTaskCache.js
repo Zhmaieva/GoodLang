@@ -1,5 +1,6 @@
 import { emit } from "./events.js";
 import {legacyVocabularyTargetCorrection} from "../../../../shared/vocabularyRecords.mjs";
+import {getSessionOwner} from "./sessionOwner.js";
 
 const taskCache = new Map();
 const pendingFetches = new Map();
@@ -7,7 +8,7 @@ const STORAGE_PREFIX = "trainer_task_cache:";
 const compatibleKeys = (key) => key.includes("|type:0|mode:translations|")
     ? ["", "combined", "gaps"].map((mode) => key.replace("|mode:translations|", `|mode:${mode}|`)) : [];
 const readOwner = () => {
-    try {return localStorage.getItem("token") || "";} catch {return "";}
+    try {return getSessionOwner(localStorage.getItem("token") || "");} catch {return "";}
 };
 let owner = readOwner();
 function ensureOwner() {

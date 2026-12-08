@@ -1,10 +1,11 @@
 import {callSignUpApi} from "./api.js";
 import {emit} from "./events.js";
 import {featureToggleService} from "./featureToggleService.js";
+import {linkRecoveredSession} from "./sessionOwner.js";
 
 let initPromise = null;
 
-async function initCredentials() {
+async function initCredentials(recoveredFrom = null) {
     // fast path
     const savedToken = localStorage.getItem("token");
     if (savedToken) return { token: savedToken };
@@ -19,6 +20,10 @@ async function initCredentials() {
         if (again) return { token: again };
 
         const { token } = await callSignUpApi();
+        // A login may complete while the anonymous session is being created.
+        const signedInToken = localStorage.getItem("token");
+        if (signedInToken) return {token: signedInToken};
+        if (recoveredFrom) linkRecoveredSession(recoveredFrom, token);
         localStorage.setItem("token", token);
 
         //enable localization for new sign-ups only
@@ -39,6 +44,21 @@ async function initCredentials() {
 
 export async function getToken() {
     const { token } = await initCredentials();
+    return token;
+}
+
+export async function recoverInvalidToken(rejectedToken) {
+    if (rejectedToken && localStorage.getItem("token") === rejectedToken) {
+        let previous;
+        try { previous = JSON.parse(localStorage.getItem("goodlang_previous_sessions") || "[]"); }
+        catch { previous = []; }
+        const sessions = Array.isArray(previous) ? previous.filter((value) => typeof value === "string") : [];
+        localStorage.setItem("goodlang_previous_sessions", JSON.stringify([...new Set([...sessions, rejectedToken])].slice(-4)));
+        localStorage.removeItem("token");
+    }
+    // getToken shares an in-flight sign-up across concurrent failed requests.
+    // Keep progress, vocabulary, preferences and drafts in the existing store.
+    const {token} = await initCredentials(rejectedToken);
     return token;
 }
 

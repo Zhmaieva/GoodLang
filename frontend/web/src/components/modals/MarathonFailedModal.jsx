@@ -49,8 +49,8 @@ export default function MarathonFailedModal({
             open={open}
             id="marathon-failed-modal"
             theme={theme}
-            title="Кінець марафону"
-            subtitle="Але можна постаратися краще"
+            title="Marathon ended"
+            subtitle="You can try again"
             onClose={onCloseHandler}
             maxWidth={480}
         >
@@ -64,16 +64,16 @@ export default function MarathonFailedModal({
                     fontSize: 14.5,
                 }}
             >
-                Завдання марафону не було зроблено вчасно, тому він був автоматично завершений.
+                The marathon ended because the tasks were not completed on time.
                 <br />
                 <br />
                 <span style={{ opacity: 0.8 }}>
-                    Доступ до підписки було скасовано.
+                    Subscription access has ended.
                 </span>
                 <br />
                 <br />
                 <span style={{ opacity: 0.8 }}>
-                    Щоб тренуватися далі без обмежень — почни новий марафон.
+                    Start a new marathon to continue practicing without limits.
                 </span>
             </div>
 
@@ -91,7 +91,7 @@ export default function MarathonFailedModal({
                     boxShadow: "0 12px 28px rgba(116, 119, 184, 0.16)",
                 }}
             >
-                Почати новий марафон
+                Start a new marathon
             </Button>
         </ModalShell>
     );

@@ -52,14 +52,14 @@ export default function PdfTypeModal({
         () => [
             {
                 id: "translations",
-                title: "Речення на переклад",
-                subtitle: "Теорія, 8 речень та відповіді",
+                title: "Translation exercises",
+                subtitle: "Theory, 8 sentences and answers",
                 requiresPaid: false,
             },
             {
                 id: "choose_variant",
-                title: "Завдання \"обери вірний варіант\"",
-                subtitle: "Теорія, 12 вправ та відповіді",
+                title: "Multiple-choice exercises",
+                subtitle: "Theory, 12 exercises and answers",
                 requiresPaid: false,
             },
         ],
@@ -205,7 +205,7 @@ export default function PdfTypeModal({
                 open={open}
                 id="pdf-type-modal"
                 theme={theme}
-                title="Обери форму завдань"
+                title="Choose an exercise format"
                 subtitle={ruleLabel}
                 onClose={onClose}
                 closeDisabled={loading || limitOpen || loginOpen}
@@ -327,7 +327,7 @@ export default function PdfTypeModal({
                                             openLogin();
                                         }}
                                     >
-                                        Увійти або зареєструватися
+                                        Sign in or create an account
                                     </Button>
                                 </div>
 
@@ -341,7 +341,7 @@ export default function PdfTypeModal({
                                         textAlign: "center",
                                     }}
                                 >
-                                    Увійшовши, безкоштовно стягуй усі завдання з перекладами
+                                    Sign in to download all translation exercises for free
                                 </div>
                             </div>
                         ) : (
@@ -367,7 +367,7 @@ export default function PdfTypeModal({
                                         }
                                     }}
                                 >
-                                    {loading ? "Стягую..." : "Стягнути"}
+                                    {loading ? "Downloading…" : "Download"}
                                 </Button>
                             </div>
                         )}
@@ -391,7 +391,7 @@ function LockedCta({ theme, onOpenLimit, unlockBtnStyle }) {
                 }}
             >
                 <Check size={16} weight="bold" aria-hidden style={{ marginRight: 6, verticalAlign: "-2px" }} />
-                Усі копії без вотермарку
+                All copies without watermarks
             </div>
 
             <Button
@@ -407,7 +407,7 @@ function LockedCta({ theme, onOpenLimit, unlockBtnStyle }) {
                 style={unlockBtnStyle}
             >
                 <LockKey size={16} weight="bold" aria-hidden />
-                Оформити підписку
+                Subscribe
             </Button>
         </div>
     );

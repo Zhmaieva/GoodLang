@@ -1,6 +1,5 @@
-import { localizationService } from "../../localization/localizationService.js";
-
-// Keep the saved translation language; Ukrainian UI follows the supplied mockups.
-export function mobileCopy(ukrainian, english) {
-    return (localizationService.getLocale() || "uk-UA") === "uk-UA" ? ukrainian : english;
+// UI copy is always English. The first argument supports legacy bilingual calls.
+// Write new interface labels directly in English; exercise content uses the saved locale.
+export function mobileCopy(_legacyTranslation, english) {
+    return english;
 }

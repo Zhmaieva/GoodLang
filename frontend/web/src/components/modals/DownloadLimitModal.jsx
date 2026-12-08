@@ -119,14 +119,8 @@ export default function DownloadLimitModal({ ruleToDownload, subscribeIntent = f
         return Math.max(0, Math.ceil(ms / (1000 * 60 * 60)));
     }
 
-    function pluralizeHoursUk(n) {
-        const mod10 = n % 10;
-        const mod100 = n % 100;
-
-        if (mod100 >= 11 && mod100 <= 14) return "годин";
-        if (mod10 === 1) return "годину";
-        if (mod10 >= 2 && mod10 <= 4) return "години";
-        return "годин";
+    function pluralizeHours(n) {
+        return n === 1 ? "hour" : "hours";
     }
 
     function formatTime(sec) {
@@ -195,7 +189,7 @@ export default function DownloadLimitModal({ ruleToDownload, subscribeIntent = f
     const percent = promo?.discountPercentage ?? 10;
 
     const hoursLeft = promo?.expirationDate ? hoursLeftFromExpiration(promo.expirationDate) : null;
-    const hoursWord = hoursLeft != null ? pluralizeHoursUk(hoursLeft) : null;
+    const hoursWord = hoursLeft != null ? pluralizeHours(hoursLeft) : null;
 
     return (
         <>
@@ -268,7 +262,7 @@ export default function DownloadLimitModal({ ruleToDownload, subscribeIntent = f
                                     fontSize: "clamp(2rem, 6vw, 3rem)",
                                     fontWeight: 800
                                 }}>
-                                    {"Доступ до всіх правил"}
+                                    {"Access all grammar rules"}
                                 </h2>
 
                                 <p style={{
@@ -281,7 +275,7 @@ export default function DownloadLimitModal({ ruleToDownload, subscribeIntent = f
                                     fontSize: "1rem",
                                     textAlign: "left"
                                 }}>
-                                    Безкоштовно для зареєстрованих користувачів
+                                    Free for registered users
                                 </p>
                             </div>
 
@@ -316,8 +310,7 @@ export default function DownloadLimitModal({ ruleToDownload, subscribeIntent = f
                                     maxWidth: 320,
                                 }}
                             >
-                                Повний доступ до друку всіх правил —
-                                у зручному форматі для навчання й повторення.
+                                Print all grammar rules in a convenient format for learning and review.
                             </p>
                         </div>
 
@@ -354,7 +347,7 @@ export default function DownloadLimitModal({ ruleToDownload, subscribeIntent = f
                                     width: "100%",
                                 }}
                             >
-                                {"Увійти або зареєструватися"}
+                                {"Sign in or create an account"}
                             </Button>}
                         </div>
 

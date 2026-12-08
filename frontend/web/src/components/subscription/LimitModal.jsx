@@ -514,13 +514,13 @@ export default function LimitModal({
                                                 <span style={benefitMarkerStyle} aria-hidden>
                                                     <Check size={18} weight="bold" />
                                                 </span>
-                                                1800+ вправ у форматі PDF
+                                                1800+ PDF exercises
                                             </li>
                                             <li style={benefitItemStyle}>
                                                 <span style={benefitMarkerStyle} aria-hidden>
                                                     <Check size={18} weight="bold" />
                                                 </span>
-                                                Відсутність вотермарків на всіх PDF
+                                                No watermarks on PDFs
                                             </li>
 
                                             <li style={benefitItemStyle}>
@@ -581,7 +581,7 @@ export default function LimitModal({
                                             {/*        color: theme.accent,*/}
                                             {/*        fontWeight: 700*/}
                                             {/*    }}>✓</span>*/}
-                                            {/*    1800+ вправ у форматі PDF*/}
+                                            {/*    1800+ PDF exercises*/}
                                             {/*</li>*/}
 
                                             <li style={benefitItemStyle}>

@@ -6,10 +6,7 @@ import {addAnswer, getAllStatistics, getOverallAccuracy, getSeed, saveSeed} from
 import {
     callAccountInfoApi,
     callAccountVerifyApi,
-    callQuickTranslateAPI,
     callTranslateAPI,
-    callVocabularyEvaluationApi,
-    callVocabularyTranslationsApi,
 } from "../../services/api.js";
 import {
     getSavedTaskMode,
@@ -43,8 +40,6 @@ import PHRASAL_VERBS from "../../../../../shared/phrasalVerbs.json" with {type: 
 import {
     getLocalVocabularyWords,
     buildVocabularyContext,
-    saveLocalVocabularyEvaluation,
-    saveLocalVocabularyTranslations,
 } from "../../services/vocabularyService.js";
 import {
     requestTranslationExercise,
@@ -99,10 +94,6 @@ export default function Trainer({
         animationDefinition.animation.reset();
         void animationDefinition.animation.render();
     }, []);
-    const startShakespeareAnimation = useCallback(
-        () => startAnimation(shakespeareAnimation),
-        [shakespeareAnimation, startAnimation]
-    );
     const startBusAnimation = useCallback(
         () => startAnimation(busAnimation),
         [busAnimation, startAnimation]
@@ -454,228 +445,6 @@ export default function Trainer({
         }
     }
 
-    function buildRecommendedRules(data, scores = []) {
-        const out = [];
-        const add = (rule) => {
-            const value = String(rule ?? "").trim();
-            if (!value || out.includes(value)) return;
-            out.push(value);
-        };
-
-        for (const rule of Array.isArray(data?.violatedRules) ? data.violatedRules : []) {
-            if (rules.includes(rule)) add(rule);
-        }
-        for (const rule of Array.isArray(data?.violated_rules) ? data.violated_rules : []) add(rule);
-        rules.forEach((rule, index) => {
-            if (Number(scores[index] ?? 1) < 1) add(rule);
-        });
-        rules.forEach(add);
-        for (const rule of Array.isArray(data?.rules) ? data.rules : []) add(rule);
-
-        return out.slice(0, 3);
-    }
-
-    /* eslint-disable no-unused-vars */
-    const vocabularyStopWords = new Set([
-        "a",
-        "an",
-        "and",
-        "are",
-        "as",
-        "at",
-        "be",
-        "been",
-        "being",
-        "but",
-        "by",
-        "can",
-        "could",
-        "did",
-        "do",
-        "does",
-        "for",
-        "from",
-        "had",
-        "has",
-        "have",
-        "he",
-        "her",
-        "him",
-        "his",
-        "i",
-        "in",
-        "is",
-        "it",
-        "its",
-        "may",
-        "might",
-        "more",
-        "must",
-        "my",
-        "not",
-        "now",
-        "of",
-        "on",
-        "or",
-        "our",
-        "she",
-        "should",
-        "so",
-        "than",
-        "that",
-        "the",
-        "their",
-        "them",
-        "there",
-        "they",
-        "this",
-        "to",
-        "was",
-        "we",
-        "were",
-        "will",
-        "with",
-        "would",
-        "you",
-        "your",
-    ]);
-
-    function normalizeVocabularyToken(value) {
-        return String(value ?? "")
-            .trim()
-            .toLowerCase()
-            .replace(/[“”]/g, "\"")
-            .replace(/[’‘]/g, "'")
-            .replace(/^[^a-z]+|[^a-z]+$/gi, "");
-    }
-
-    function getVocabularyTokens(text) {
-        return (String(text ?? "").match(/[A-Za-z][A-Za-z'-]*/g) ?? [])
-            .map(normalizeVocabularyToken)
-            .filter((token) => token.length >= 3 && !vocabularyStopWords.has(token));
-    }
-
-    function getEditDistance(a, b) {
-        const source = String(a ?? "");
-        const target = String(b ?? "");
-        const matrix = Array.from({ length: source.length + 1 }, () => []);
-
-        for (let i = 0; i <= source.length; i += 1) matrix[i][0] = i;
-        for (let j = 0; j <= target.length; j += 1) matrix[0][j] = j;
-
-        for (let i = 1; i <= source.length; i += 1) {
-            for (let j = 1; j <= target.length; j += 1) {
-                const substitutionCost = source[i - 1] === target[j - 1] ? 0 : 1;
-                matrix[i][j] = Math.min(
-                    matrix[i - 1][j] + 1,
-                    matrix[i][j - 1] + 1,
-                    matrix[i - 1][j - 1] + substitutionCost
-                );
-            }
-        }
-
-        return matrix[source.length][target.length];
-    }
-
-    function getAllowedTypoDistance(word) {
-        if (word.length <= 5) return 1;
-        return 2;
-    }
-
-    function stripDoubleFinalConsonant(value) {
-        return String(value ?? "").replace(/([bcdfghjklmnpqrstvwxyz])\1$/i, "$1");
-    }
-
-    function isLikelyGrammarInflection(userToken, correctToken) {
-        if (!userToken || !correctToken) return false;
-
-        const user = normalizeVocabularyToken(userToken);
-        const correct = normalizeVocabularyToken(correctToken);
-        const variants = new Set([
-            `${correct}s`,
-            `${correct}es`,
-            `${correct}d`,
-            `${correct}ed`,
-            `${correct}ing`,
-            `${correct.slice(0, -1)}ies`,
-        ]);
-
-        if (correct.endsWith("e")) {
-            variants.add(`${correct.slice(0, -1)}ed`);
-            variants.add(`${correct.slice(0, -1)}ing`);
-        }
-
-        if (correct.endsWith("y")) {
-            variants.add(`${correct.slice(0, -1)}ied`);
-        }
-
-        if (user.endsWith("ed")) {
-            variants.add(`${stripDoubleFinalConsonant(correct)}ed`);
-        }
-
-        if (user.endsWith("ing")) {
-            variants.add(`${stripDoubleFinalConsonant(correct)}ing`);
-        }
-
-        return variants.has(user);
-    }
-
-    function findCorrectedTypo(userToken, correctTokens) {
-        if (!userToken || correctTokens.includes(userToken)) return null;
-
-        let bestMatch = null;
-        let bestDistance = Infinity;
-
-        for (const correctToken of correctTokens) {
-            if (!correctToken || correctToken[0] !== userToken[0]) continue;
-            if (isLikelyGrammarInflection(userToken, correctToken)) continue;
-
-            const distance = getEditDistance(userToken, correctToken);
-            const allowedDistance = getAllowedTypoDistance(correctToken);
-
-            if (distance > 0 && distance <= allowedDistance && distance < bestDistance) {
-                bestMatch = correctToken;
-                bestDistance = distance;
-            }
-        }
-
-        return bestMatch;
-    }
-
-    function buildMistakeVocabularyCandidates({ userAnswer, correctAnswer, level, occurredAt }) {
-        const userTokens = getVocabularyTokens(userAnswer);
-        const correctTokens = getVocabularyTokens(correctAnswer);
-        const seen = new Set();
-
-        return userTokens
-            .map((token) => findCorrectedTypo(token, correctTokens))
-            .filter((word) => {
-                if (!word || seen.has(word)) return false;
-                seen.add(word);
-                return true;
-            })
-            .map((word) => ({
-                word,
-                level,
-                source: "learner_mistake",
-                example: correctAnswer,
-                isCorrect: false,
-                score: 0,
-                occurredAt,
-            }));
-    }
-
-    function saveVocabularyFromEvaluation({
-                                              userAnswer,
-                                              result,
-                                              fallbackLevel,
-                                              isQuick = false,
-                                          }) {
-        // Vocabulary evaluation is performed together with the detailed translation request.
-        // This legacy helper remains temporarily for cached task compatibility.
-        return { userAnswer, result, fallbackLevel, isQuick };
-    }
-    /* eslint-enable no-unused-vars */
 
     function resetCurrentTaskOnly() {
         evaluationRunRef.current += 1;
@@ -871,60 +640,6 @@ export default function Trainer({
         }});
     }
 
-    function prefetchTaskForCache({
-                                      levelKey = nextLevel,
-                                      ruleId = nextRule,
-                                      selectedDifficulty,
-                                      overrideTaskType = null,
-                                      avoidSentence = "",
-                                  } = {}) {
-        const cacheKey = buildTaskCacheKey({
-            levelKey,
-            ruleId,
-            taskTypeOverride: overrideTaskType,
-        });
-
-        return prefetchTrainingTask(cacheKey, async () => {
-            const {seed, skip} = getSeed();
-            return taskFromData(await fetchNextSentence({
-                nextLevel: levelKey,
-                nextRule: ruleId,
-                selectedDifficulty,
-                seed,
-                skip,
-                overrideTaskType,
-                suppressLimitState: true,
-                avoidSentence,
-            }));
-        });
-    }
-
-    async function refreshManagedEvaluationCache({ overrideTaskType = 0, avoidSentence = "" } = {}) {
-        if (freeTraining || nextLevel !== "managed") return;
-
-        const cacheKey = buildTaskCacheKey({
-            levelKey: "managed",
-            ruleId: null,
-            taskTypeOverride: overrideTaskType,
-        });
-
-        clearCachedTrainingTask(cacheKey);
-
-        const { seed, skip } = getSeed();
-        const task = taskFromData(await fetchNextSentence({
-            nextLevel: "managed",
-            nextRule: null,
-            selectedDifficulty: difficulty || randomDifficulty("managed"),
-            seed,
-            skip,
-            overrideTaskType,
-            suppressLimitState: true,
-            avoidSentence,
-        }));
-
-        if (task) setCachedTrainingTask(cacheKey, task);
-    }
-
     // -----------------------------
     // Load task (uses preload if available)
     // -----------------------------
@@ -1079,7 +794,6 @@ export default function Trainer({
 
         let evaluationAbortController = null;
         let limitResponse = null;
-        let evaluationStopped = false;
 
         try {
             setLoadError("");
@@ -1098,7 +812,6 @@ export default function Trainer({
             logInfo("evaluating answer...");
 
             const currentTaskTypeParam = taskType === "gap" ? "1" : "0";
-            const answeredCacheKey = currentTaskCacheKeyRef.current;
             const evaluationRun = evaluationRunRef.current + 1;
             evaluationRunRef.current = evaluationRun;
             const evaluationParams = {
@@ -1126,7 +839,6 @@ export default function Trainer({
                     return response;
                 }
 
-                evaluationStopped = true;
                 limitResponse = response;
                 evaluationAbortController.abort();
                 const error = new Error("TRANSLATION_LIMIT_REACHED");
@@ -1134,10 +846,6 @@ export default function Trainer({
                 error.limitResponse = response;
                 throw error;
             };
-            const shouldRethrowCoordinatedError = (error) => (
-                error?.code === "TRANSLATION_LIMIT_REACHED" || error?.name === "AbortError"
-            );
-
             if (exercise) {
                 const data = await callTranslateAPI(evaluationParams, { signal }).then(stopOnLimit);
                 if (evaluationRunRef.current !== evaluationRun) return;
@@ -1187,191 +895,8 @@ export default function Trainer({
                 return;
             }
 
-            const quickPromise = callQuickTranslateAPI(evaluationParams, { signal })
-                .then(stopOnLimit)
-                .then((quickData) => {
-                    if (evaluationStopped) return quickData;
-                    if (evaluationRunRef.current !== evaluationRun) return quickData;
-                    if (!quickData.isSuccess) return quickData;
-
-                    const isQuickCorrect = !!quickData.isAnswerCorrect;
-                    setQuickVerdict(isQuickCorrect);
-                    setIsQuickFeedbackPending(true);
-                    setMode("next");
-
-                    return quickData;
-                })
-                .catch((e) => {
-                    if (shouldRethrowCoordinatedError(e)) throw e;
-                    console.error(e);
-                    return null;
-                });
-
-            const detailedPromise = callTranslateAPI(evaluationParams, { signal })
-                .then(stopOnLimit);
-            const vocabularyPromise = callVocabularyEvaluationApi({
-                targetSentence: evaluationParams.textToTranslateOriginal,
-                userAnswer: userAns,
-                targetLocale: localizationService.getLocale(),
-                level: difficulty,
-            }, { signal }).then(stopOnLimit).catch((error) => {
-                if (shouldRethrowCoordinatedError(error)) throw error;
-                console.error("Vocabulary evaluation failed", error);
-                return { isSuccess: false, words: [], feedback: "" };
-            });
-            const [, data, vocabularyData] = await Promise.all([
-                quickPromise,
-                detailedPromise,
-                vocabularyPromise,
-            ]);
-            if (evaluationRunRef.current !== evaluationRun) return;
-            setIsQuickFeedbackPending(false);
-
-            if (vocabularyData?.isSuccess) {
-                const verifiedVocabularyWords = (vocabularyData.words || [])
-                    .filter((item) => item?.isRealEnglishWord === true);
-                setVocabularyFeedback(vocabularyData.feedback || "");
-                saveLocalVocabularyEvaluation({
-                    words: verifiedVocabularyWords,
-                    level: difficulty,
-                    locale: localizationService.getLocale(),
-                });
-                if (vocabularyData.translations) {
-                    saveLocalVocabularyTranslations(
-                        vocabularyData.translations,
-                        localizationService.getLocale(),
-                    );
-                }
-                emit("vocabularyUpdated");
-                if (verifiedVocabularyWords.length > 0) {
-                    void callVocabularyTranslationsApi({
-                        words: verifiedVocabularyWords.map((item) => item.word),
-                        allLocales: true,
-                    }).then((allLocaleData) => {
-                        if (!allLocaleData?.isSuccess) return;
-                        saveLocalVocabularyTranslations(allLocaleData.translations);
-                        emit("vocabularyUpdated");
-                    }).catch((error) => {
-                        console.error("Background vocabulary translations failed", error);
-                    });
-                }
-            }
-
-            if (!data.isSuccess) {
-                showTranslationLimit(data.waitTimeSeconds);
-                return;
-            }
-
-            if (!data.allowed) {
-                showTranslationLimit(data.waitTimeSeconds);
-                return;
-            }
-
-            const { isCalibration } = getTrainingLevel();
-            const serverReturnedNextTask = taskFromData(data);
-            clearCurrentTaskCache();
-            const canCacheServerReturnedNextTask = freeTraining
-                && !(nextLevel === "managed" && isCalibration);
-            if (!data.isAnswerCorrect && serverReturnedNextTask && answeredCacheKey && canCacheServerReturnedNextTask) {
-                setCachedTrainingTask(answeredCacheKey, serverReturnedNextTask);
-            }
-
-            setQuickVerdict(!!data.isAnswerCorrect);
-            setIsDetailedFeedbackLoading(false);
-
-            const prevAttemptsLeft = getOverallAccuracy()?.attemptsLeft ?? 0;
-            addAnswer(data.scores || [], rules, data.level, {
-                sentence: taskType === "gap" ? (gapSentence || "").toString() : textToTranslate,
-            });
-            const newAttemptsLeft = getOverallAccuracy()?.attemptsLeft ?? 0;
-            if (prevAttemptsLeft === 1 && newAttemptsLeft === 0) trackMetaCustomEvent("CompleteEvaluation");
-
-            if (!freeTraining && nextLevel === "managed") {
-                try {
-                    await refreshManagedEvaluationCache({
-                        overrideTaskType: Number(currentTaskTypeParam),
-                        avoidSentence: taskType === "gap" ? (gapSentence || "") : (textToTranslate || ""),
-                    });
-                } catch (error) {
-                    console.error("Managed evaluation pre-cache failed", error);
-                }
-            }
-
-            setTaskModeLocked(!!isCalibration);
-
-            if (data.isAnswerCorrect) {
-                startShakespeareAnimation();
-                setHint(data.naturalAnswer ? "Nice work! You expressed the idea well." : "Well done!");
-                setCorrectAnswer("");
-                setNaturalAnswer(data.naturalAnswer || "");
-                setWeakRules([]);
-                setViolatedRule("");
-            } else {
-                startBusAnimation();
-                setViolatedRule(String(data.violatedRule || "").trim());
-                setWeakRules(buildRecommendedRules(data, data.scores || []));
-                const tip = data.tipIfWrong ? " " + data.tipIfWrong : "";
-                setHint(tip);
-                setCorrectAnswer(data.correctAnswer || "");
-                setNaturalAnswer("");
-            }
-
-            emit("weeklyProgressUpdate");
-
-            if (freeTraining)
-                emit("marathonProgressUpdate");
-
-            const serverNextType = Number(data.taskType ?? 0);
-            const serverProvidedNextTask = !!(data.textToTranslate && (data.rules?.length ?? 0) > 0);
-
-            // ✅ combined: we only "accept" gaps if server provided the actual gap task payload
-            if (taskMode === "combined") {
-                if (gapsAvailable && serverProvidedNextTask && serverNextType === 1) {
-                    setNextRequestedTaskType(1);
-                } else {
-                    setNextRequestedTaskType(0);
-                }
-            }
-
-            if (freeTraining)
-                emit("marathonProgressUpdateHardRefresh");
-
-            // ✅ Preload next task
-            // During calibration you already prevent preloading below; kept as-is.
-            if (!(await marathonService.isMarathonView()) && freeTraining && !(nextLevel === "managed" && isCalibration)) {
-                setNextTextToTranslate(data.textToTranslate || "");
-                setNextTextToTranslateOriginal(data.textToTranslateOriginal || "");
-                setNextRules(data.rules || []);
-                setNextHint(data.hint || null);
-                setNextTaskType(serverNextType);
-                setNextOptions(Array.isArray(data.options) ? data.options : []);
-            } else {
-                // clear preload (either calibration or we don't preload here)
-                setNextTextToTranslate("");
-                setNextTextToTranslateOriginal("");
-                setNextRules([]);
-                setNextHint(null);
-                setNextTaskType(0);
-                setNextOptions([]);
-            }
-
-            setMode("next");
-            if (freeTraining && data.isAnswerCorrect && answeredCacheKey) {
-                prefetchTaskForCache({
-                    levelKey: nextLevel,
-                    ruleId: nextRule,
-                    selectedDifficulty: difficulty,
-                    overrideTaskType: Number(currentTaskTypeParam),
-                    avoidSentence: taskType === "gap" ? (gapSentence || "") : (textToTranslate || ""),
-                }).catch((error) => {
-                    if (error?.code !== "PRACTICE_QUEUE_EMPTY") console.error(error);
-                });
-            }
-
-            saveSeed({seed, skip: data.skip ?? (skip + 1)});
-            onAnswerEvaluated();
+            throw Object.assign(new Error("This exercise needs the updated trainer."), {code: "PRACTICE_UNAVAILABLE"});
         } catch (e) {
-            evaluationStopped = true;
             evaluationAbortController?.abort();
             if (e?.name === "AbortError" && !limitResponse) return;
             if (limitResponse || e?.code === "TRANSLATION_LIMIT_REACHED") {
@@ -1385,10 +910,10 @@ export default function Trainer({
             setIsDetailedFeedbackLoading(false);
             setNaturalAnswer("");
             console.error(e);
-            setLoadError(mobileText(
+            setLoadError(translationFailureMessage(e, mobileText(
                 "Не вдалося перевірити відповідь. Спробуйте ще раз.",
                 "We couldn’t check your answer. Please try again.",
-            ));
+            )));
             if (exercise) {
                 setMode("check");
                 return;

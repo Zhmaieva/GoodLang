@@ -1,4 +1,4 @@
-import {hasVocabularyLevelAssessment} from "../../../../shared/vocabularyLevels.mjs";
+import {hasVocabularyLevelAssessment, vocabularyLevelMetadata} from "../../../../shared/vocabularyLevels.mjs";
 import {getVocabularyTranslation} from "../../../../shared/vocabularyWords.mjs";
 import {getLocalVocabularyWords, saveVocabularySenseTranslations} from "./vocabularyService.js";
 
@@ -17,9 +17,11 @@ export async function refreshVocabularyMetadata(items, {locale = "uk-UA", reques
             const batch = pending.slice(index, index + 24);
             const response = await request({locale, includeLevels: true, senses: batch.map((item) => ({
                 senseId: item.senseId || item.word, word: item.word, meaning: item.definition || item.meaning,
+                ...(getVocabularyTranslation(item, locale) && {translation: getVocabularyTranslation(item, locale)}),
+                ...(hasVocabularyLevelAssessment(item) && vocabularyLevelMetadata(item.level)),
                 existing: items.filter((other) => other.word === item.word && other.senseId !== item.senseId)
                     .map((other) => ({recordId: other.senseId || other.word, meaning: other.definition || other.meaning,
-                        translation: other.meaning})),
+                        translation: getVocabularyTranslation(other, locale)})),
             }))});
             if (!response.isSuccess || !response.senseTranslations) break;
             const updated = saveVocabularySenseTranslations(response.senseTranslations, locale);

@@ -1,11 +1,17 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {containsVocabularyWord, isCompatibleVocabularyUse, vocabularyUsageFamily,
-    sameVocabularyUsageFamily, differentVocabularyUsageFamilies} from "./vocabularyUsage.mjs";
+    sameVocabularyUsageFamily, differentVocabularyUsageFamilies, vocabularyDictionaryCandidates} from "./vocabularyUsage.mjs";
 
 const position = {word: "lie", meaning: "to be in a flat position or to be located somewhere"};
 const rest = {word: "lie", meaning: "rest in a horizontal position"};
 const untruth = {word: "lie", meaning: "say something that is not true"};
+
+test("dictionary lookup candidates preserve compounds and irregular headwords without proving word use", () => {
+    const candidates = vocabularyDictionaryCandidates("I overslept. She was calling and booked a table.");
+    for (const word of ["i", "oversleep", "be", "call", "book"]) assert.ok(candidates.includes(word));
+    assert.equal(vocabularyDictionaryCandidates("I overslept.").includes("sleep"), false);
+});
 
 test("related physical lie uses share a family while telling an untruth stays separate", () => {
     assert.equal(vocabularyUsageFamily(position), "lie:position");

@@ -1,248 +1,90 @@
-import React, {useEffect, useMemo, useState} from "react";
-import { useNavigate } from "react-router-dom";
-import {
-    seedWordsMap,
-    computeKPIs,
-    computeVocab,
-    statusOf,
-    pct,
-    fmtDate,
-    fmtLastPractice,
-    getSmartQueue,
-} from "./analyticsLogic";
-import "./analytics.css";
-
-import KPIGrid from "../KPIGrid";
-import FiltersBar from "../FiltersBar";
-import RulesTable from "../training/RulesTable.jsx";
-import WeakFocus from "../WeakFocus";
-import FooterBar from "../FooterBar";
-import {getAllStatistics, getOverallAccuracy} from "../../services/dataService.js";
-import AppShell from "../AppShell.jsx";
+import {useEffect, useMemo, useState} from "react";
+import {useNavigate} from "react-router-dom";
+import {computeKPIs, statusOf} from "./analyticsLogic";
+import {getAllStatistics, inferUserLevel} from "../../services/dataService.js";
 import {callAccountInfoApi} from "../../services/api.js";
-import { APP_BACKGROUND_COLOR } from "../../theme.js";
+import {logError} from "../../services/logger.js";
+import {off, on} from "../../services/events.js";
+import AppShell from "../AppShell.jsx";
 import SiteHeader from "../SiteHeader.jsx";
-import MobileGrammar from "../mobile/MobileGrammar.jsx";
+import FooterBar from "../FooterBar.jsx";
+import GrammarFilters from "../GrammarFilters.jsx";
+import GrammarRules from "../training/GrammarRules.jsx";
+import MobileRuleSheet from "../mobile/MobileRuleSheet.jsx";
+import {mobileCopy as t} from "../mobile/mobileCopy.js";
+import "./grammar.css";
+
+const LEVEL_GROUPS = {beginner: ["A1"], intermediate: ["A2", "B1"], advanced: ["B2"]};
+const LEVEL_NAMES = {A1: "Beginner", A2: "Intermediate", B1: "Intermediate", B2: "Advanced"};
 
 export default function AnalyticsPage({theme}) {
     const navigate = useNavigate();
-
-    // ----- State (mirrors your script) -----
-    const [rules, setRules] = useState([...getAllStatistics()]);
-    const [words, setWords] = useState(seedWordsMap());
+    const [rules, setRules] = useState(() => [...getAllStatistics()]);
     const [filterLevel, setFilterLevel] = useState("all");
-    const [statusFilter, setStatusFilter] = useState("all");
+    const [weakOnly, setWeakOnly] = useState(false);
     const [query, setQuery] = useState("");
-    const [queue, setQueue] = useState([]);
-    const [account, setAccount] = useState(null);
-
-    const [isMobile, setIsMobile] = useState(window.innerWidth < 915);
-    const [isTeacher, setIsTeacher] = useState(false);
-    const [hasData, setHasData] = useState(false);
+    const [selectedRule, setSelectedRule] = useState(null);
 
     useEffect(() => {
-        const isTeacher = localStorage.getItem("teacher") === "true";
-        setIsTeacher(isTeacher);
-
-        const overall = getOverallAccuracy();
-        if (overall.attemptsLeft === 0) {
-            setHasData(true);
-        }
-
-        const handleResize = () => setIsMobile(window.innerWidth < 915);
-
-        // ✅ initial load
-        loadAccountInfo().then();
-
-        // ✅ poll every 5s
-        const intervalId = setInterval(() => {
-            loadAccountInfo().then();
-        }, 5000);
-
-        // ✅ (optional) stop polling when tab is hidden to reduce spam
-        const onVis = () => {
-            if (document.hidden) return; // keep interval but skip work
-            loadAccountInfo().then();
+        let active = true;
+        const refreshRules = () => {if (active) setRules([...getAllStatistics()]);};
+        const refresh = async () => {
+            try {await callAccountInfoApi();}
+            catch (error) {logError(error);}
+            refreshRules();
         };
-        document.addEventListener("visibilitychange", onVis);
-
-        window.addEventListener("resize", handleResize);
-
+        void refresh();
+        const interval = setInterval(() => {if (!document.hidden) void refresh();}, 5000);
+        const onVisible = () => {if (!document.hidden) void refresh();};
+        document.addEventListener("visibilitychange", onVisible);
+        on("weeklyProgressUpdate", refreshRules);
         return () => {
-            clearInterval(intervalId);
-            document.removeEventListener("visibilitychange", onVis);
-            window.removeEventListener("resize", handleResize);
+            active = false;
+            clearInterval(interval);
+            document.removeEventListener("visibilitychange", onVisible);
+            off("weeklyProgressUpdate", refreshRules);
         };
     }, []);
 
-    const loadAccountInfo = async () => {
-        const account = await callAccountInfoApi();
-        setAccount(account);
-        setRules([...getAllStatistics()]);
-    }
-
-
-    // ----- Derived -----
     const filteredRules = useMemo(() => {
-        const q = query.trim().toLowerCase();
+        const search = query.trim().toLowerCase();
+        return rules.filter((rule) => (filterLevel === "all" || LEVEL_GROUPS[filterLevel]?.includes(rule.level))
+            && (!search || rule.ruleName.toLowerCase().includes(search))
+            && (!weakOnly || statusOf(rule).cls === "bad"));
+    }, [rules, filterLevel, query, weakOnly]);
 
-        // Map GoodLang levels → CEFR ranges
-        const LEVEL_TO_DIFFICULTY = {
-            beginner: ["A1"],
-            intermediate: ["A2", "B1"],
-            advanced: ["B2"],
-        };
+    const summary = useMemo(() => {
+        const kpis = computeKPIs(rules);
+        const accuracy = Number.isFinite(kpis.accuracy?.accuracy) ? kpis.accuracy.accuracy : 0;
+        let level = inferUserLevel()?.level || "A1";
+        if (level === "A1" && accuracy > 40) level = "A2";
+        if (level !== "B2" && accuracy > 85) level = "B2";
+        return {level: LEVEL_NAMES[level] || "Beginner", attempts: kpis.totalAttempts};
+    }, [rules]);
 
-        return rules
-            .filter(r => {
-                if (filterLevel === "all") return true;
-
-                const group = LEVEL_TO_DIFFICULTY[filterLevel] || [];
-                // keep rule if its level is within this group
-                return group.includes(r.level);
-            })
-            .filter(r => !q || r.ruleName.toLowerCase().includes(q));
-    }, [rules, filterLevel, query]);
-
-
-    const tableRows = useMemo(() => {
-        if (statusFilter === "learned") {
-            return filteredRules.filter((rule) => statusOf(rule).cls === "ok");
-        }
-
-        if (statusFilter === "weak") {
-            return filteredRules.filter((rule) => statusOf(rule).cls === "bad");
-        }
-
-        return filteredRules;
-    }, [filteredRules, statusFilter]);
-
-    const kpis = useMemo(() => computeKPIs(filteredRules), [filteredRules]);
-    const vocab = useMemo(() => computeVocab(words), [words]);
-
-    // ----- Handlers -----
-    const onGenerateQueue = () => setQueue(getSmartQueue(words, 10));
-    const onStartPractice = () => alert("Start practicing: connect this button to your app’s practice screen.");
-
-    const onExportJSON = () => {
-        const payload = {
-            rules,
-            vocab: Array.from(words.values()),
-            smartQueue: queue,
-        };
-        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "GoodLang-analytics.json";
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 4000);
+    const openRule = (row) => {
+        if (window.innerWidth < 915) setSelectedRule(row);
+        else navigate(`/rule/${encodeURIComponent(row.rule)}`);
     };
+    const clearFilters = () => {setFilterLevel("all"); setWeakOnly(false); setQuery("");};
+    const filterKey = JSON.stringify([filterLevel, weakOnly, query]);
 
-    const pageLayoutStyle = {
-        width: "100%",
-        minHeight: "var(--app-viewport-height, 100vh)",
-        display: "flex",
-        flexDirection: "column",
-        background: theme?.bg ?? APP_BACKGROUND_COLOR,
-    };
-
-    const pageShellStyle = {
-        width: "100%",
-        flex: "1 0 auto",
-        minHeight: 0,
-        display: "flex",
-        alignItems: "flex-start",
-        justifyContent: "center",
-        padding: isMobile
-            ? "18px 12px calc(18px + var(--mobile-nav-clearance, 0px))"
-            : "40px 24px",
-        background: theme?.bg ?? APP_BACKGROUND_COLOR,
-    };
-
-    const pageContentStyle = {
-        minWidth: 0,
-        width: "100%",
-        maxWidth: 1180,
-        minHeight: "auto",
-        display: "flex",
-        flexDirection: "column",
-        padding: 0,
-        border: "none",
-        borderRadius: 0,
-        background: theme?.bg ?? APP_BACKGROUND_COLOR,
-        boxShadow: "none",
-        boxSizing: "border-box",
-    };
-
-    if (isMobile) {
-        return <AppShell theme={theme} noPadding><SiteHeader theme={theme} />
-            <MobileGrammar rows={tableRows} query={query} setQuery={setQuery}
-                statusFilter={statusFilter} setStatusFilter={setStatusFilter}
-                filterLevel={filterLevel} setFilterLevel={setFilterLevel} kpis={kpis} />
-        </AppShell>;
-    }
-
-    return (
-        <AppShell theme={theme} noPadding>
-            <div style={pageLayoutStyle}>
-                <SiteHeader theme={theme} showPracticeButton />
-                <div style={pageShellStyle}>
-                    <main style={pageContentStyle}>
-                        {
-                            (!isMobile || !isTeacher || hasData) &&
-                            <KPIGrid
-                                theme={theme}
-                                attempts={kpis.totalAttempts}
-                                masteredRules={kpis.mastered}
-                                masteredRulesSelected={statusFilter === "learned"}
-                                onMasteredRulesClick={() => setStatusFilter("learned")}
-                            />
-                        }
-
-                        <FiltersBar
-                            advanced={(!isMobile || !isTeacher || hasData)}
-                            filterLevel={filterLevel}
-                            onLevelChange={setFilterLevel}
-                            query={query}
-                            onQueryChange={setQuery}
-                            showWeakOnly={statusFilter === "weak"}
-                            onToggleWeak={() => setStatusFilter((current) => (
-                                current === "weak" ? "all" : "weak"
-                            ))}
-                            theme={theme}
-                        />
-                        <div style={{ marginBottom: 0 }}>
-                            <RulesTable
-                                advanced={(!isMobile || !isTeacher || hasData)}
-                                account={account}
-                                theme={theme}
-                                rows={tableRows}
-                                filterKey={JSON.stringify([filterLevel, statusFilter, query])}
-                                pct={pct}
-                                statusOf={statusOf}
-                                fmtDate={fmtDate}
-                                fmtLastPractice={fmtLastPractice}
-                                onRowClick={(rule) => {
-                                    navigate(`/rule/${rule.rule}`);
-                                }}
-                            />
-                        </div>
-
-                        {/*<WeakFocus rows={filteredRules} pct={pct} statusOf={statusOf} fmtDate={fmtDate} theme={theme}
-                                   onTrainingComplete={(statistics) => setRules(statistics)}
-                        />
-                        <QueueSection*/}
-                        {/*    queue={queue}*/}
-                        {/*    onGenerate={onGenerateQueue}*/}
-                        {/*    onStartPractice={onStartPractice}*/}
-                        {/*    fmtDateEnShort={fmtDateEnShort}*/}
-                        {/*/>*/}
-                    </main>
-
-                </div>
-                <FooterBar theme={theme}/>
-            </div>
-        </AppShell>
-    );
+    return <AppShell theme={theme} noPadding>
+        <div className="grammar-layout">
+            <SiteHeader theme={theme} showPracticeButton />
+            <main className="grammar-page">
+                <h1 className="grammar-sr-only">{t("Граматика", "Grammar")}</h1>
+                <p className="grammar-overview" aria-label={t("Ваш прогрес у граматиці", "Your grammar progress")}>
+                    <strong>{summary.level}</strong><span aria-hidden="true">·</span>
+                    <span>{summary.attempts} {t("спроб", summary.attempts === 1 ? "attempt" : "attempts")}</span>
+                </p>
+                <GrammarFilters filterLevel={filterLevel} onLevelChange={setFilterLevel}
+                    query={query} onQueryChange={setQuery} weakOnly={weakOnly} onToggleWeak={() => setWeakOnly((value) => !value)} />
+                <GrammarRules key={filterKey} rows={filteredRules} theme={theme} onOpenRule={openRule}
+                    onPractiseRule={(row) => navigate(`/rule/${encodeURIComponent(row.rule)}#practice`)} onClearFilters={clearFilters} />
+            </main>
+            <FooterBar theme={theme} />
+        </div>
+        {selectedRule && <MobileRuleSheet rule={selectedRule.rule} statistics={selectedRule} onClose={() => setSelectedRule(null)} />}
+    </AppShell>;
 }

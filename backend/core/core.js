@@ -1,6 +1,5 @@
 // console.js (Node 18+, console app)
 import "../config/env.js";
-import OpenAI from "openai";
 import {getOpenAIClient} from "./openaiClient.js";
 import {recordTranslationRejection} from "./translationRejections.js";
 import {GrammarRule, LEVEL_RULES, RULE_LABELS} from "./rules.js";
@@ -9,10 +8,14 @@ import {isVocabularyArticle, isVocabularyExcluded} from "../../shared/vocabulary
 import {normalizeVocabularyLevel, vocabularyLevelMetadata, VOCABULARY_LEVEL_GUIDANCE} from "../../shared/vocabularyLevels.mjs";
 import {selectPracticalGrammar} from "../../shared/grammarPriorities.mjs";
 import {findVocabularyRecord, legacyVocabularyTargetCorrection} from "../../shared/vocabularyRecords.mjs";
-import {VOCABULARY_USAGE_GUIDANCE, isCompatibleVocabularyUse, sameVocabularyUsageFamily} from "../../shared/vocabularyUsage.mjs";
+import {VOCABULARY_USAGE_GUIDANCE, isCompatibleVocabularyUse, sameVocabularyUsageFamily, vocabularyUsageFamily, vocabularyDictionaryCandidates} from "../../shared/vocabularyUsage.mjs";
 import {getGrammarVariant, getGrammarVariants, grammarVariantEvidenceFits} from "../../shared/grammarVariants.mjs";
+import {vocabularyDictionary, dictionaryLocale} from "./vocabularyDictionary.js";
+import {getVerifiedTranslationSample} from "./generatedSentenceCache.js";
+import {localExampleAssessment, practiceAssessmentCache} from "./practiceAssessmentCache.js";
+import {hasVocabularyLevelAssessment} from "../../shared/vocabularyLevels.mjs";
+import {normalizeApprovedExampleEvidence, expandDictionarySense} from "./approvedExampleEvidence.js";
 
-const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 export const OPENAI_RUNTIME_MODEL = process.env.OPENAI_RUNTIME_MODEL || "gpt-5.4-mini";
 export const OPENAI_QUICK_CHECK_MODEL = process.env.OPENAI_QUICK_CHECK_MODEL || "gpt-5.4-nano";
 export const OPENAI_EVALUATION_MODEL = process.env.OPENAI_EVALUATION_MODEL || "gpt-5.5";
@@ -365,6 +368,7 @@ function containsVocabularyFragment(text, fragment) {
 }
 
 async function checkTranslationSample({ locale, text, context, en, focus, rule, variant, target, requestedTarget }) {
+    const dictionary = (await vocabularyDictionary.forWords(vocabularyDictionaryCandidates(en.join(" ")))).filter((entry) => entry.meaning);
     const response = await getOpenAIClient().responses.create(buildJsonResponseRequest({
         model: OPENAI_RUNTIME_MODEL,
         reasoningEffort: "medium",
@@ -389,25 +393,43 @@ Also return targetUses, one item per English example in the same order: {word,fr
 dictionary headword used, and fragment quotes its exact surface form in that example. For a single-word
 headword quote only its inflected word, not the whole answer. Reject if it is not the target headword.`
     : `Check the English examples use the target grammar${variant ? " and its specified target part" : ""}; no particular vocabulary is required.`}
-Judge only. Return JSON with a short "reason" followed by "verdict" set to "ok" or "reject"${focus === "word" ? ', and "targetUses" as [{"word":string,"fragment":string}]' : ""}.`,
+Return JSON with a short "reason" followed by "verdict" set to "ok" or "reject"${focus === "word" ? ', and "targetUses" as [{"word":string,"fragment":string}]' : ""}.
+For approved examples also return exampleEvidence, one entry per English example in the same order:
+{grammarChecks:[{rule,variantId,outcome:"correct",fragment}],usedWords:[{word,meaning,fragment,translation?,level?}]}.
+Quote actual English fragments. Include confidently demonstrated grammar parts and real dictionary headwords;
+exclude names, articles, absent words and guesses. Do not infer unused parts of a rule.
+For senses already in dictionary, copy the English meaning; generate translation and level only when their
+known flags are false. A fully known sense can instead use {dictionarySense: number, fragment} without
+repeating its word, definition, translation or level. For new senses give a short English meaning,
+native translation and lexical CEFR level.
+${VOCABULARY_LEVEL_GUIDANCE}
+Grammar rule/part IDs:
+${formatRulesForPrompt(ALL_PROJECT_RULES, ALL_PROJECT_RULES, true)}`,
                 }],
             },
             {
                 role: "user",
                 content: [{ type: "input_text", text: JSON.stringify({ locale, text, context, en,
+                    dictionary: dictionary.map((entry, sense) => ({sense, word: entry.word, meaning: entry.meaning,
+                        translationKnown: Boolean(vocabularyDictionary.translation(entry, locale)), levelKnown: hasVocabularyLevelAssessment(entry)})),
                     ...(focus === "word" ? { target, ...(requestedTarget && {requestedTarget}) }
                         : { rule: RULE_LABELS[rule] ?? rule, ...(variant && {variant: {id: variant.id, instruction: variant.instruction}}) }),
                 }) }],
             },
         ],
     }));
-    const { verdict, reason, targetUses } = parseJsonObject(response.output_text);
+    const { verdict, reason, targetUses, exampleEvidence } = parseJsonObject(response.output_text);
     const verifiedTarget = focus !== "word" || (Array.isArray(targetUses) && targetUses.length === en.length
         && targetUses.every((use, index) => String(use?.word ?? "").trim().toLowerCase() === target.word.toLowerCase()
             && typeof use.fragment === "string" && containsVocabularyFragment(en[index], use.fragment)
             && isCompatibleVocabularyUse(target, use.fragment)
             && (target.word.includes(" ") || /^[a-z]+(?:['’‘-][a-z]+)*$/i.test(use.fragment.trim()))));
-    if (verdict === "ok" && verifiedTarget) return focus === "word" ? targetUses : true;
+    if (verdict === "ok" && verifiedTarget) {
+        const evidence = normalizeApprovedExampleEvidence(Array.isArray(exampleEvidence) ? exampleEvidence.map((item) => ({...item,
+            usedWords: (Array.isArray(item?.usedWords) ? item.usedWords : []).map((word) => expandDictionarySense(word, dictionary, locale))})) : undefined, en);
+        if (evidence) await vocabularyDictionary.observe(evidence.flatMap((item) => item.usedWords), locale);
+        return {targetUses: focus === "word" ? targetUses : undefined, ...(evidence && {exampleEvidence: evidence})};
+    }
     await recordTranslationRejection({
         locale, text, context, en, focus,
         ...(focus === "word" ? { target } : { rule }),
@@ -548,7 +570,8 @@ ${practice ? `RECENT_SENTENCES: ${JSON.stringify(practice.recentSentences)}` : "
     const hint = focus === "grammar" && typeof parsed.hint === "string" ? parsed.hint.trim().slice(0, 600) : "";
     return { rules: primaryRule ? [primaryRule] : [], text, en, hint, ...(practice && { context }),
         ...(variant && {variantId: variant.id}),
-        ...(focus === "word" && {targetUses: verifiedUses}),
+        ...(focus === "word" && {targetUses: verifiedUses.targetUses}),
+        ...(verifiedUses.exampleEvidence && {exampleEvidence: verifiedUses.exampleEvidence}),
         ...(correctedTarget && {target: correctedTarget}) };
 }
 
@@ -562,12 +585,54 @@ function repairLegacyPracticeTarget(target, locale) {
         ...vocabularyLevelMetadata(undefined)};
 }
 
-export async function evaluateTranslationPractice({ exercise, userEnglish, source, locale = "uk-UA" }) {
+export async function evaluateTranslationPractice({exercise, userEnglish, source, locale = "uk-UA"}) {
+    locale = dictionaryLocale(locale);
+    const verified = await getVerifiedTranslationSample({exercise, source, locale});
+    const semanticExercise = {...exercise, knownVocabulary: [], ...(verified && {examples: verified.en, targetUses: verified.targetUses})};
+    const input = {exercise: semanticExercise, userEnglish, source, locale, model: OPENAI_EVALUATION_MODEL};
+    let result = verified && localExampleAssessment(exercise, userEnglish, verified);
+    if (!result) result = verified
+        ? await practiceAssessmentCache.evaluate(input, () => evaluateTranslationPracticeWithAI(input))
+        : await evaluateTranslationPracticeWithAI(input);
+    result = await enrichPracticeDictionary(result, exercise, locale);
+    const knownWords = (exercise.knownVocabulary || []).map((item) => ({...item, senseId: item.recordId, definition: item.meaning}));
+    return {...result, usedWords: await Promise.all((result.usedWords || []).map(async (item) => {
+        const dictionaryEntry = await vocabularyDictionary.lookup(item.word, item.meaning, locale);
+        const known = findVocabularyRecord(knownWords, {word: item.word, definition: item.meaning})
+            || knownWords.find((entry) => entry.word === item.word && dictionaryEntry?.aliases?.includes(entry.meaning));
+        return {...item, ...(known && {recordId: known.recordId})};
+    }))};
+}
+
+async function enrichPracticeDictionary(assessment, exercise, locale) {
+    const target = assessment.target || exercise.target;
+    const targetMetadata = exercise.focus === "word" && target ? {word: target.word, meaning: target.meaning,
+        translation: assessment.wordTranslation,
+        ...vocabularyLevelMetadata(Object.hasOwn(assessment, "wordLevel") ? assessment.wordLevel : undefined)} : null;
+    if (assessment.meaning !== "uncertain") await vocabularyDictionary.observe([
+        ...(assessment.usedWords || []), ...(assessment.otherWords || []), ...(targetMetadata ? [targetMetadata] : []),
+    ], locale);
+    const enrich = async (item) => {
+        const known = await vocabularyDictionary.lookup(item.word, item.meaning, locale);
+        return {...item, ...(vocabularyDictionary.translation(known, locale) && {translation: vocabularyDictionary.translation(known, locale)}),
+            ...(hasVocabularyLevelAssessment(known) && vocabularyLevelMetadata(known.level))};
+    };
+    const enrichedTarget = targetMetadata && await enrich(targetMetadata);
+    return {...assessment, usedWords: await Promise.all((assessment.usedWords || []).map(enrich)),
+        otherWords: await Promise.all((assessment.otherWords || []).map(enrich)),
+        ...(enrichedTarget?.translation && {wordTranslation: enrichedTarget.translation}),
+        ...(hasVocabularyLevelAssessment(enrichedTarget) && {wordLevel: enrichedTarget.level})};
+}
+
+async function evaluateTranslationPracticeWithAI({ exercise, userEnglish, source, locale = "uk-UA" }) {
     const repairedTarget = exercise.focus === "word" ? repairLegacyPracticeTarget(exercise.target, locale) : null;
     if (repairedTarget) exercise = {...exercise, target: repairedTarget};
     const focus = exercise.focus === "word" ? "word" : "grammar";
     const activeKey = focus === "word" ? "word" : "grammar";
     const variant = focus === "grammar" ? getGrammarVariant(exercise.rule, exercise.variantId) : null;
+    const dictionary = (await vocabularyDictionary.forWords([
+        ...(focus === "word" ? [exercise.target.word] : []), ...vocabularyDictionaryCandidates(userEnglish),
+    ])).filter((entry) => entry.meaning);
     const input = {
         focus,
         source,
@@ -578,7 +643,8 @@ export async function evaluateTranslationPractice({ exercise, userEnglish, sourc
             : { rule: RULE_LABELS[exercise.rule] ?? exercise.rule, ruleId: exercise.rule,
                 ...(variant && {variant: {id: variant.id, instruction: variant.instruction}}) }),
         examples: exercise.examples,
-        knownVocabulary: exercise.knownVocabulary || [],
+        dictionary: dictionary.map((entry, sense) => ({sense, word: entry.word, meaning: entry.meaning,
+            translationKnown: Boolean(vocabularyDictionary.translation(entry, locale)), levelKnown: hasVocabularyLevelAssessment(entry)})),
         locale,
     };
     const resp = await getOpenAIClient().responses.create(buildJsonResponseRequest({
@@ -595,10 +661,13 @@ In both modes also assess meaning, incidental vocabulary errors, and incidental 
 of the target. The single required target does not limit which actual errors should be recorded.
 ${VOCABULARY_LEVEL_GUIDANCE}
 ${VOCABULARY_USAGE_GUIDANCE}
-Return wordLevel for the active vocabulary target and level on every usedWords and otherWords entry.
-Also return wordTranslation: a short dictionary translation of the active vocabulary target in the requested
-locale, even when it is incorrect or untested. Include translation in that locale on every otherWords entry.
-Keep these native translations separate from the short English definitions in meaning.
+The dictionary input lists already known senses. For a matching sense, copy its exact meaning.
+Omit native translations when translationKnown is true and omit levels when levelKnown is true;
+the server fills those fields from its dictionary. Do not regenerate known dictionary metadata.
+For fully known senses in usedWords/otherWords, return dictionarySense (the supplied numeric sense ID)
+instead of repeating word, meaning, translation or level; retain evidence fragments and error kind.
+For new senses, return wordLevel for the active target and level on usedWords/otherWords, plus a short
+native wordTranslation or translation. Keep native translations separate from English definitions.
 Exclude people's given names and surnames from usedWords and otherWords. Return isPersonalName on each
 vocabulary item; a personal name is never a vocabulary mistake or target. Judge the sense, not capitalization
 or spelling alone: "marina" meaning a harbour for yachts is a real common noun and remains valid vocabulary.
@@ -685,16 +754,16 @@ antecedent in the supplied source/context. For example, "I arranged to see the d
 that appointment. A stylistic preference in naturalAnswer is not a vocabulary error. Missing content must
 be a lexical gap, not just a tense, inflection, or other grammar error.
 If the intended real word is ambiguous, omit it rather than guess. Choose one correction per missing meaning,
-reusing a knownVocabulary headword in that sense when suitable; do not report several synonyms as separate errors.
+reusing a dictionary headword in that sense when suitable; do not report several synonyms as separate errors.
 Do not infer an error merely because an example's word is absent: require a demonstrable loss of source meaning.
 Do not repeat the active word target in otherWords.
 Also list correctly used real headwords actually present in the answer as usedWords:
 {word,meaning,translation,level,fragment,isPersonalName}. Give a short English definition in meaning, a short translation
-in the requested locale, its CEFR level, and quote the actual answer fragment (including inflected forms).
+in the requested locale and its CEFR level only when these fields are missing from the dictionary;
+quote the actual answer fragment (including inflected forms).
 The fragment must be that word or its inflection, never a synonym.
 Include the active word when used correctly. Omit articles, absent words, guesses, and lexical mistakes.
-When a used word belongs to the same related meaning family as a knownVocabulary entry, reuse its recordId
-even if this sentence uses another situation or a differently worded definition. Keep unrelated meanings separate.
+Use the matching dictionary sense when available. Keep unrelated meanings separate. Never return user record IDs.
 Return JSON with meaning, grammar, word, wordLevel, wordTranslation, feedback, correctAnswer, naturalAnswer, grammarEvidence, wordEvidence, otherGrammar, usedGrammar, grammarChecks,
 otherWords as [{word, meaning, translation, level, kind, fragment, sourceFragment?, isPersonalName}], and usedWords.`,
             }],
@@ -704,6 +773,9 @@ otherWords as [{word, meaning, translation, level, kind, fragment, sourceFragmen
         }],
     }));
     const parsed = parseJsonObject(resp.output_text);
+    for (const field of ["usedWords", "otherWords"]) if (Array.isArray(parsed[field])) {
+        parsed[field] = parsed[field].map((item) => expandDictionarySense(item, dictionary, locale));
+    }
     const outcome = (value) => PRACTICE_OUTCOMES.has(value) ? value : "uncertain";
     const reportedMeaning = outcome(parsed.meaning);
     const nativeTranslation = (value) => typeof value === "string" && value.trim() && value.length <= 160 ? value.trim() : "";
@@ -817,7 +889,8 @@ otherWords as [{word, meaning, translation, level, kind, fragment, sourceFragmen
         const definition = String(item?.meaning ?? "").trim();
         const translation = String(item?.translation ?? "").trim();
         const lieUse = {word: "lie", definition};
-        const relatedLie = reportedWord === "lie down" && ((focus === "word" && sameVocabularyUsageFamily(exercise.target, lieUse))
+        const relatedLie = reportedWord === "lie down" && (vocabularyUsageFamily(lieUse) === "lie:position"
+            || (focus === "word" && sameVocabularyUsageFamily(exercise.target, lieUse))
             || knownWords.some((entry) => sameVocabularyUsageFamily(entry, lieUse)));
         const word = relatedLie ? "lie" : reportedWord;
         const index = userEnglish.toLowerCase().indexOf(fragment.toLowerCase());
@@ -1333,7 +1406,17 @@ export const SUPPORTED_VOCABULARY_LOCALES = Object.freeze([
     "he-IL", "ar-SA",
 ]);
 
-export async function translateVocabularyWords({
+export async function translateVocabularyWords({words = [], locale = "uk-UA"} = {}) {
+    locale = dictionaryLocale(locale);
+    const unique = [...new Set((Array.isArray(words) ? words : []).map((word) => String(word ?? "").trim().toLowerCase())
+        .filter((word) => word && !isVocabularyArticle(word)))];
+    const result = await vocabularyDictionary.resolve(unique.map((word) => ({senseId: word, word, meaning: ""})), {
+        locale, load: async (items) => translateVocabularyWordsWithAI({words: items.map(({word}) => word), locale}),
+    });
+    return Object.fromEntries(Object.entries(result).map(([word, item]) => [word, item.translation]));
+}
+
+async function translateVocabularyWordsWithAI({
                                                    words = [],
                                                    locale = "uk-UA",
                                                } = {}) {
@@ -1393,10 +1476,23 @@ ${JSON.stringify(uniqueWords)}
 }
 
 export async function translateVocabularySenses({senses = [], locale = "uk-UA", includeLevels = false} = {}) {
+    locale = dictionaryLocale(locale);
+    const items = (Array.isArray(senses) ? senses : []).filter((item) => typeof item?.senseId === "string"
+        && item.senseId.length <= 240 && typeof item.word === "string" && typeof item.meaning === "string"
+        && item.meaning.length <= 160 && !isVocabularyArticle(item.word)).slice(0, 24);
+    const result = await vocabularyDictionary.resolve(items, {locale, includeLevels,
+        load: (batch) => translateVocabularySensesWithAI({senses: batch, locale, includeLevels})});
+    return Object.fromEntries(Object.entries(result).map(([id, value]) => [id,
+        includeLevels || value.recordId ? value : value.translation]));
+}
+
+async function translateVocabularySensesWithAI({senses = [], locale = "uk-UA", includeLevels = false} = {}) {
     const items = (Array.isArray(senses) ? senses : []).filter((item) => typeof item?.senseId === "string"
         && item.senseId.length <= 240 && typeof item.word === "string" && item.word.length <= 60 && /^[a-z]+(?:[ '-][a-z]+)*$/i.test(item.word)
         && !isVocabularyArticle(item.word) && typeof item.meaning === "string" && item.meaning.length <= 160).slice(0, 24)
         .map((item) => ({senseId: item.senseId, word: item.word, meaning: item.meaning,
+            ...(typeof item.translation === "string" && item.translation.trim() && {translation: item.translation.trim()}),
+            ...(hasVocabularyLevelAssessment(item) && vocabularyLevelMetadata(item.level)),
             existing: (Array.isArray(item.existing) ? item.existing : []).filter((entry) =>
                 typeof entry?.recordId === "string" && entry.recordId.length <= 240
                 && typeof entry.meaning === "string" && entry.meaning.length <= 160
@@ -1408,7 +1504,8 @@ export async function translateVocabularySenses({senses = [], locale = "uk-UA", 
         input: [{role: "system", content: [{type: "input_text", text:
             `Translate each English headword into ${getLanguageNameFromLocale(locale)} in its specified sense.
 Use one short dictionary equivalent, not an English definition. Preserve senseId exactly.
-If an existing entry has the same sense, reuse its translation and return its recordId; never merge different senses.
+When translation or an assessed lexical level is supplied, reuse it; generate only missing fields.
+If an existing entry has the same sense, return its recordId; never merge different senses.
 ${includeLevels ? VOCABULARY_LEVEL_GUIDANCE : ""}
 Return JSON: {"translations":[{"senseId":string,"translation":string,"recordId"?:string${includeLevels ? ',"level":"A1"|"A2"|"B1"|"B2"|"C1"|"C2"|null' : ""}}]}.`} ]},
         {role: "user", content: [{type: "input_text", text: JSON.stringify(items)}]}],
@@ -1416,12 +1513,13 @@ Return JSON: {"translations":[{"senseId":string,"translation":string,"recordId"?
     const result = {};
     const parsed = parseJsonObject(response.output_text);
     for (const item of Array.isArray(parsed.translations) ? parsed.translations : []) {
-        if (items.some((input) => input.senseId === item.senseId) && typeof item.translation === "string"
-            && item.translation.trim() && item.translation.length <= 160) {
-            const known = items.find((input) => input.senseId === item.senseId)?.existing?.find((entry) => entry.recordId === item.recordId);
-            const value = {translation: item.translation.trim(), ...(known && {recordId: known.recordId})};
+        const input = items.find((entry) => entry.senseId === item.senseId);
+        const translated = input?.translation || item.translation;
+        if (input && typeof translated === "string" && translated.trim() && translated.length <= 160) {
+            const known = input.existing?.find((entry) => entry.recordId === item.recordId);
+            const value = {translation: translated.trim(), ...(known && {recordId: known.recordId})};
             result[item.senseId] = includeLevels
-                ? {...value, word: items.find((input) => input.senseId === item.senseId).word, ...vocabularyLevelMetadata(item.level)}
+                ? {...value, word: input.word, ...vocabularyLevelMetadata(hasVocabularyLevelAssessment(input) ? input.level : item.level)}
                 : known ? value : value.translation;
         }
     }

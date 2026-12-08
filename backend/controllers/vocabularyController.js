@@ -4,10 +4,7 @@ import {
     extractVocabularyCandidatesFromText,
 } from "../core/vocabulary.js";
 import {
-    evaluateVocabularyUsage,
-    SUPPORTED_VOCABULARY_LOCALES,
     translateVocabularyWords,
-    translateVocabularyWordsForLocales,
     translateVocabularySenses,
 } from "../core/core.js";
 import {
@@ -46,7 +43,7 @@ async function ensureVocabularySyncAllowed(accountId, res) {
 }
 
 export const vocabularyController = {
-    mapRoutes: function (app) {
+    mapRoutes: function (app, {ensureQuota = ensureVocabularyQuota} = {}) {
         app.get(`/${name}`, authMiddleware, async (req, res) => {
             try {
                 if (!(await ensureVocabularySyncAllowed(req.user.id, res))) return;
@@ -80,24 +77,12 @@ export const vocabularyController = {
         });
 
         app.post(`/${name}/evaluate`, authMiddleware, async (req, res) => {
-            try {
-                if (!(await ensureVocabularyQuota(req.user.id, res))) return;
-
-                const result = await evaluateVocabularyUsage({
-                    targetSentence: req.body?.targetSentence,
-                    userAnswer: req.body?.userAnswer,
-                    targetLocale: req.body?.targetLocale ?? "uk-UA",
-                });
-                return res.json({ isSuccess: true, ...result });
-            } catch (error) {
-                console.error("Failed to evaluate vocabulary usage:", error);
-                return res.status(500).json({ error: "Failed to evaluate vocabulary usage" });
-            }
+            return res.status(410).json({code: "PRACTICE_UNAVAILABLE", message: "Vocabulary is assessed with the translation."});
         });
 
         app.post(`/${name}/translations`, authMiddleware, async (req, res) => {
             try {
-                if (!(await ensureVocabularyQuota(req.user.id, res))) return;
+                if (!(await ensureQuota(req.user.id, res))) return;
 
                 if (Array.isArray(req.body?.senses)) {
                     const senseTranslations = await translateVocabularySenses({senses: req.body.senses,
@@ -105,12 +90,7 @@ export const vocabularyController = {
                     return res.json({isSuccess: true, senseTranslations});
                 }
                 const words = Array.isArray(req.body?.words) ? req.body.words : [];
-                const translations = req.body?.allLocales
-                    ? await translateVocabularyWordsForLocales({
-                        words,
-                        locales: SUPPORTED_VOCABULARY_LOCALES,
-                    })
-                    : Object.fromEntries(Object.entries(await translateVocabularyWords({
+                const translations = Object.fromEntries(Object.entries(await translateVocabularyWords({
                         words,
                         locale: req.body?.locale ?? "uk-UA",
                     })).map(([word, translation]) => [word, {

@@ -50,15 +50,23 @@ export default function RulePage({ data, theme }) {
     const location = useLocation();
 
     useLayoutEffect(() => {
-        const scrollToPageStart = () => {
+        const scrollToDestination = () => {
+            if (location.hash === "#practice") {
+                const practice = document.getElementById("practice");
+                if (practice) {
+                    practice.scrollIntoView({block: "start", behavior: "auto"});
+                    return;
+                }
+            }
             window.scrollTo({ top: 0, left: 0, behavior: "auto" });
             document.documentElement.scrollTop = 0;
             document.body.scrollTop = 0;
         };
 
-        scrollToPageStart();
-        requestAnimationFrame(scrollToPageStart);
-    }, [location.pathname]);
+        scrollToDestination();
+        const frame = requestAnimationFrame(scrollToDestination);
+        return () => cancelAnimationFrame(frame);
+    }, [location.pathname, location.hash]);
 
     useEffect(() => {
         loadAccountInfo().then();
@@ -491,7 +499,8 @@ export default function RulePage({ data, theme }) {
                             .map((section) => ({ section, rendered: renderSection(section) }))
                             .filter(({ rendered }) => rendered)
                             .map(({ section, rendered }, i) => (
-                                <div key={`${section.type}-${i}`} style={getRuleSectionStyle(i === 0)}>
+                                <div key={`${section.type}-${i}`} id={section.type === "trainer" ? "practice" : undefined}
+                                    style={{...getRuleSectionStyle(i === 0), ...(section.type === "trainer" ? {scrollMarginTop: 100} : {})}}>
                                     {rendered}
                                 </div>
                             ))}

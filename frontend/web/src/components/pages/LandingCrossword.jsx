@@ -98,17 +98,17 @@ export default function LandingCrossword({theme}) {
 
             setInfoMsg(
                 <>
-                    Не вдалося завантажити кросворд.
+                    Could not download the crossword.
 
                     <div style={{ opacity: 0.9 }}>
-                        Напишіть нам на{" "}
+                        Contact us at{" "}
                         <a
                             href="mailto:goodlang.app@gmail.com"
                             style={{ color: theme.accentDark, textDecoration: 'none', fontWeight: 900}}
                         >
                             goodlang.app@gmail.com
                         </a>{" "}
-                        і ми допоможемо.
+                        and we will help.
                     </div>
                 </>
             );
@@ -534,7 +534,7 @@ html{ scroll-behavior: smooth; }
                             className="topNavBtn"
                             onClick={() => document.getElementById("join")?.scrollIntoView({behavior: "smooth"})}
                         >
-                            прокачати англійську
+                            Practice English
                         </Button>
                     </div>
 
@@ -552,7 +552,7 @@ html{ scroll-behavior: smooth; }
                                         className="btnIcon btnIconSpinning"
                                         aria-label="Loading"
                                     />
-                                    Завантажую…
+                                    Downloading…
                                 </>
                             ) : (
                                 `Скачати кросворд ${getSafeFileName()}.pdf`
@@ -658,7 +658,7 @@ html{ scroll-behavior: smooth; }
             {infoOpen && (
                 <InfoModal
                     theme={theme}
-                    title="Ой..."
+                    title="Something went wrong"
                     message={infoMsg}
                     buttonText="OK"
                     onClose={() => setInfoOpen(false)}

@@ -206,7 +206,7 @@ export default function LevelSwitch({
         transform: "rotate(45deg)",
     };
 
-    const lockedTooltipText = "Обирай формат завдань після оцінки рівня";
+    const lockedTooltipText = "Choose an exercise format after your level assessment";
     const BUTTON_OFFSET = 4;
 
     const optionGridStyle = {
@@ -246,7 +246,7 @@ export default function LevelSwitch({
     });
 
     return (
-        <div style={wrap} role="group" aria-label="Вибір рівня">
+        <div style={wrap} role="group" aria-label="Choose difficulty">
             <Button
                 variant={variant}
                 theme={theme}

@@ -21,16 +21,15 @@ export default function DailyTasksCompletedModal({
             open={open}
             id="marathon-daily-completed-modal"
             theme={theme}
-            title="На сьогодні все 💪"
-            subtitle="Денний блок марафону виконано"
+            title="That’s it for today 💪"
+            subtitle="Today’s marathon tasks are complete"
             onClose={onClose}
             maxWidth={480}
         >
             <div style={contentBoxStyle}>
-                Це все на сьогодні.<br />
+                You’re done for today.<br />
                 <span style={{ opacity: 0.8 }}>
-                    Можеш ще потренуватися у вільній практиці або зачекати до старту
-                    наступного дня марафону.
+                    Continue with free practice or wait for the next marathon day.
                 </span>
             </div>
 
@@ -48,7 +47,7 @@ export default function DailyTasksCompletedModal({
                     boxShadow: "0 12px 28px rgba(116, 119, 184, 0.16)",
                 }}
             >
-                Добре
+                OK
             </Button>
         </ModalShell>
     );

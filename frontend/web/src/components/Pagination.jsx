@@ -43,6 +43,7 @@ export default function Pagination({
     onPageChange,
     theme,
     isMobile = false,
+    variant = "default",
     style,
 }) {
     if (totalPages <= 1) return null;
@@ -53,6 +54,7 @@ export default function Pagination({
     const border = theme?.border ?? APP_BORDER_COLOR;
     const text = theme?.text ?? APP_TEXT_COLOR;
     const muted = theme?.muted ?? APP_MUTED_TEXT_COLOR;
+    const minimal = variant === "minimal";
 
     const pageItems = getPageItems(page, totalPages);
 
@@ -60,27 +62,27 @@ export default function Pagination({
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        gap: 8,
+        gap: minimal ? "clamp(2px, .4vw, 4px)" : 8,
         flexWrap: "wrap",
-        padding: isMobile ? "14px 10px" : "16px 12px",
+        padding: minimal ? 0 : isMobile ? "14px 10px" : "16px 12px",
         ...style,
     };
 
     const buttonBaseStyle = {
         appearance: "none",
-        border: `1px solid ${border}`,
-        minWidth: isMobile ? 36 : 38,
+        border: minimal ? "1px solid transparent" : `1px solid ${border}`,
+        minWidth: minimal ? "clamp(30px, 4vw, 38px)" : isMobile ? 36 : 38,
         height: isMobile ? 36 : 38,
-        padding: "0 10px",
-        borderRadius: 999,
+        padding: minimal ? "0 8px" : "0 10px",
+        borderRadius: minimal ? 10 : 999,
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        background: surface,
+        background: minimal ? "transparent" : surface,
         color: text,
         fontFamily: "var(--font-family-base)",
-        fontWeight: 800,
-        fontSize: "0.9rem",
+        fontWeight: minimal ? 500 : 800,
+        fontSize: minimal ? "var(--grammar-font-size, .95rem)" : "0.9rem",
         lineHeight: 1,
         cursor: "pointer",
         transition: "background-color 140ms ease, color 140ms ease, border-color 140ms ease, opacity 140ms ease",
@@ -106,8 +108,9 @@ export default function Pagination({
                 }}
                 style={{
                     ...buttonBaseStyle,
-                    width: isMobile ? 36 : 38,
+                    width: minimal ? "clamp(30px, 4vw, 38px)" : isMobile ? 36 : 38,
                     padding: 0,
+                    ...(minimal ? {color: muted} : null),
                     ...(disabled ? disabledButtonStyle : null),
                 }}
             >
@@ -130,7 +133,7 @@ export default function Pagination({
                                 minWidth: 22,
                                 color: muted,
                                 textAlign: "center",
-                                fontWeight: 800,
+                                fontWeight: minimal ? 500 : 800,
                             }}
                         >
                             ...
@@ -149,9 +152,10 @@ export default function Pagination({
                         onClick={() => onPageChange(item)}
                         style={{
                             ...buttonBaseStyle,
-                            background: selected ? accentSoft : surface,
-                            borderColor: selected ? accent : border,
+                            background: selected ? accentSoft : minimal ? "transparent" : surface,
+                            borderColor: minimal ? "transparent" : selected ? accent : border,
                             color: selected ? accent : text,
+                            fontWeight: minimal && selected ? 600 : buttonBaseStyle.fontWeight,
                             cursor: selected ? "default" : "pointer",
                         }}
                     >

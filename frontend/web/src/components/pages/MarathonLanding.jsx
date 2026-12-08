@@ -962,13 +962,13 @@ color: #fff;
                 <div className="right">
                     <div className="topNav">
                         <Button className="topNavBtn" onClick={() => scrollTo("inside")}>
-                            що всередині
+                            What’s included
                         </Button>
                         <Button className="topNavBtn" onClick={() => scrollTo("why")}>
-                            як працює
+                            How it works
                         </Button>
                         <Button className="topNavBtn" onClick={() => scrollTo("price")}>
-                            ціна
+                            Pricing
                         </Button>
                     </div>
 
@@ -997,10 +997,10 @@ color: #fff;
 
                             <div className="heroBtns">
                                 <Button className="primaryBtn" onClick={startFreeDay1} disabled={ctaLoading}>
-                                    {"Оцінити рівень і почати марафон"}
+                                    {"Assess my level and start"}
                                 </Button>
                                 <Button className="secondaryBtn" onClick={() => scrollTo("why")}>
-                                    Як це працює?
+                                    How does it work?
                                 </Button>
                             </div>
                         </div>
@@ -1164,10 +1164,10 @@ color: #fff;
 
                             <div style={{marginTop: 14, display: "flex", gap: 10, flexWrap: "wrap"}}>
                                 <Button className="primaryBtn" onClick={startFreeDay1} disabled={ctaLoading}>
-                                    {"Оцінити рівень і почати марафон"}
+                                    {"Assess my level and start"}
                                 </Button>
                                 <Button className="secondaryBtn" onClick={() => scrollTo("price")}>
-                                    Ціна і умови
+                                    Pricing and terms
                                 </Button>
                             </div>
                         </div>
@@ -1252,7 +1252,7 @@ color: #fff;
                                 </thead>
                                 <tbody>
                                 <tr className="rowWhite">
-                                    <td><span className="dim">Стартова ціна</span></td>
+                                    <td><span className="dim">Стартова Pricing</span></td>
                                     <td><span className="dim">від 600₴</span></td>
                                     <td><span className="dim">від 250₴ за годину</span></td>
                                     <td><span className="dim">безкоштовно*</span></td>
@@ -1308,10 +1308,10 @@ color: #fff;
 
                         <div style={{marginTop: 14, display: "flex", gap: 10, flexWrap: "wrap"}}>
                         <Button className="primaryBtn" onClick={startFreeDay1} disabled={ctaLoading}>
-                            {"Оцінити рівень і почати марафон"}
+                            {"Assess my level and start"}
                         </Button>
                             <Button className="secondaryBtn" onClick={() => setTouOpen(true)}>
-                                Умови використання
+                                Terms of use
                             </Button>
                         </div>
                     </div>

@@ -1,0 +1,162 @@
+[
+  {
+    "word": "get up",
+    "meaning": "leave your bed after sleeping",
+    "translations": {
+      "uk-UA": "вставати з ліжка",
+      "ru-RU": "вставать с кровати"
+    }
+  },
+  {
+    "word": "wake up",
+    "meaning": "stop sleeping",
+    "translations": {
+      "uk-UA": "прокидатися",
+      "ru-RU": "просыпаться"
+    }
+  },
+  {
+    "word": "turn on",
+    "meaning": "make a device or light start working",
+    "translations": {
+      "uk-UA": "увімкнути",
+      "ru-RU": "включить"
+    }
+  },
+  {
+    "word": "turn off",
+    "meaning": "make a device or light stop working",
+    "translations": {
+      "uk-UA": "вимкнути",
+      "ru-RU": "выключить"
+    }
+  },
+  {
+    "word": "put on",
+    "meaning": "dress yourself in an item of clothing",
+    "translations": {
+      "uk-UA": "надягати",
+      "ru-RU": "надевать"
+    }
+  },
+  {
+    "word": "take off",
+    "meaning": "remove an item of clothing",
+    "translations": {
+      "uk-UA": "знімати одяг",
+      "ru-RU": "снимать одежду"
+    }
+  },
+  {
+    "word": "look for",
+    "meaning": "try to find someone or something",
+    "translations": {
+      "uk-UA": "шукати",
+      "ru-RU": "искать"
+    }
+  },
+  {
+    "word": "look after",
+    "meaning": "take care of someone or something",
+    "translations": {
+      "uk-UA": "доглядати",
+      "ru-RU": "присматривать"
+    }
+  },
+  {
+    "word": "call off",
+    "meaning": "cancel a planned event or activity",
+    "translations": {
+      "uk-UA": "скасовувати",
+      "ru-RU": "отменять"
+    }
+  },
+  {
+    "word": "put off",
+    "meaning": "delay doing something until later",
+    "translations": {
+      "uk-UA": "відкладати",
+      "ru-RU": "откладывать"
+    }
+  },
+  {
+    "word": "wash up",
+    "meaning": "wash the dishes after a meal",
+    "translations": {
+      "uk-UA": "мити посуд",
+      "ru-RU": "мыть посуд"
+    }
+  },
+  {
+    "word": "be late",
+    "meaning": "arrive after the expected time",
+    "aliases": [
+      "arrive after the expected or arranged time"
+    ],
+    "level": "A1",
+    "translations": {
+      "uk-UA": "запізнюватися",
+      "ru-RU": "опаздывать"
+    }
+  },
+  {
+    "word": "exit",
+    "meaning": "a way out",
+    "level": "A2",
+    "translations": {
+      "uk-UA": "вихід",
+      "ru-RU": "выход"
+    }
+  },
+  {
+    "word": "lie",
+    "meaning": "be in a flat position",
+    "level": "A2",
+    "translations": {
+      "uk-UA": "лежати",
+      "ru-RU": "лежать"
+    }
+  },
+  {
+    "word": "lie",
+    "meaning": "be located somewhere",
+    "level": "B1",
+    "translations": {
+      "uk-UA": "розташовуватися",
+      "ru-RU": "находиться"
+    }
+  },
+  {
+    "word": "lie",
+    "meaning": "tell an untruth",
+    "translations": {
+      "uk-UA": "брехати",
+      "ru-RU": "лгать"
+    }
+  },
+  {
+    "word": "mean",
+    "meaning": "intend",
+    "level": "B1",
+    "translations": {
+      "uk-UA": "мати на увазі; мати намір",
+      "ru-RU": "иметь в виду; намереваться"
+    }
+  },
+  {
+    "word": "oversleep",
+    "meaning": "sleep longer than intended",
+    "translations": {
+      "uk-UA": "проспати",
+      "ru-RU": "проспать"
+    }
+  },
+  {
+    "word": "picnic",
+    "meaning": "an occasion when people eat a meal outdoors",
+    "translations": {
+      "uk-UA": "пікнік",
+      "ru-RU": "пикник"
+    }
+  }
+]

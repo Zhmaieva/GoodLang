@@ -27,6 +27,31 @@ beforeEach(() => {
 const target = { id: "book:reserve", word: "book", meaning: "reserve", level: "A2" };
 const task = { id: "one", focus: "word", rule: null, target, sentence: "Я забронював столик." };
 
+test("shared-cache exclusions include older attempts for the selected grammar rule, not only the recent global feed", () => {
+    const prior = {id: "old-preposition", focus: "grammar", rule: "PREP_TIME", variantId: "on", sentence: "Зустрінемось у п’ятницю."};
+    recordTranslationOutcome(prior, {meaning: "correct", grammar: "incorrect", grammarChecks: [
+        {rule: prior.rule, variantId: prior.variantId, outcome: "incorrect"}]}, {now});
+    for (let index = 0; index < 8; index++) {
+        recordTranslationShown({id: `unrelated-${index}`, focus: "grammar", rule: "ARTICLES", sentence: `Інше ${index}.`}, now + index);
+    }
+    const next = chooseTranslationTargets({rulePool: ["PREP_TIME"], knownWords: [], now: now + DAY, random: () => 0});
+    assert.equal(next.rule, "PREP_TIME");
+    assert.ok(next.seenSentences.includes(prior.sentence));
+    assert.equal(next.recentSentences.includes(prior.sentence), false);
+});
+
+test("word cache exclusions include all retained source sentences from the word's history", () => {
+    const sentences = Array.from({length: 8}, (_, index) => `Я забронював місце ${index}.`);
+    mergeVocabularyWords([{...target, definition: target.meaning, mistakeCount: 1,
+        usageHistory: sentences.map((sentence, index) => ({id: `prior-book-${index}`, sentence,
+            outcome: "incorrect", occurredAt: new Date(now + index).toISOString()}))}]);
+    const next = chooseTranslationTargets({rulePool: [], now: now + DAY, random: () => 0});
+    assert.equal(next.target.word, "book");
+    assert.ok(next.seenSentences.includes(sentences[0]));
+    assert.ok(next.seenSentences.includes(sentences.at(-1)));
+    assert.equal(next.recentSentences.length, 5);
+});
+
 test("word exercises update only vocabulary and duplicate submissions do not add mastery", () => {
     recordTranslationOutcome(task, { grammar: "incorrect", word: "correct" }, { now });
     recordTranslationOutcome(task, { grammar: "correct", word: "correct" }, { now });

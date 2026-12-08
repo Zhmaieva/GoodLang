@@ -1,0 +1,188 @@
+import assert from "node:assert/strict";
+import {after, beforeEach, test} from "node:test";
+import {mkdtemp, readFile, rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+
+const directory = await mkdtemp(join(tmpdir(), "goodlang-ai-costs-"));
+const settings = {OPENAI_API_KEY: "unit-test-key", STRIPE_SECRET_KEY: "sk_test_unit", AI_CACHE_DIR: directory,
+    AI_CACHE_MONGO: "false", SENTENCE_CACHE_MONGO: "false", SENTENCE_CACHE_PATH: join(directory, "sentences.json")};
+const previous = Object.fromEntries(Object.keys(settings).map((key) => [key, process.env[key]]));
+Object.assign(process.env, settings);
+const originalFetch = globalThis.fetch;
+const requests = [];
+const replies = [];
+globalThis.fetch = async (_url, options) => {
+    const request = JSON.parse(options.body);
+    requests.push(request);
+    assert.ok(replies.length, "No real model calls are permitted");
+    await new Promise((resolve) => setImmediate(resolve));
+    const queued = replies.shift();
+    const body = typeof queued === "function" ? queued(request) : queued;
+    return new Response(JSON.stringify({id: "resp_mock", object: "response", status: "completed", output: [{type: "message",
+        role: "assistant", status: "completed", content: [{type: "output_text", text: JSON.stringify(body), annotations: []}]}]}),
+    {headers: {"content-type": "application/json"}});
+};
+const {translationsController} = await import("../controllers/translationController.js");
+const {vocabularyController} = await import("../controllers/vocabularyController.js");
+const {pool} = await import("../database/pool.js");
+const originalQuery = pool.query;
+let sqlCalls = 0;
+pool.query = async (sql) => {sqlCalls++; assert.match(String(sql), /SELECT COUNT/); return {rows: [{count: 0}]};};
+const {recordTranslationOutcome, readTranslationPractice} = await import("../../frontend/web/src/services/translationPractice.js");
+const {getLocalVocabularyWords} = await import("../../frontend/web/src/services/vocabularyService.js");
+beforeEach(() => {
+    requests.length = 0; replies.length = 0; sqlCalls = 0;
+    const data = new Map();
+    globalThis.localStorage = {getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value), removeItem: (key) => data.delete(key)};
+    globalThis.window = {localStorage};
+});
+after(async () => {
+    pool.query = originalQuery; globalThis.fetch = originalFetch;
+    for (const [key, value] of Object.entries(previous)) {if (value === undefined) delete process.env[key]; else process.env[key] = value;}
+    await rm(directory, {recursive: true, force: true});
+});
+function response() {
+    const out = {status: 200};
+    return {out, status(code) {out.status = code; return this;}, json(value) {out.body = value; return this;}};
+}
+async function reply(body, {method = "POST", account = "account-a", options = {skipCoach: true}} = {}) {
+    const res = response();
+    await translationsController.handleTranslationRequest({method, body, query: body, user: {id: account}}, res,
+        (error) => {throw error;}, options);
+    return {status: res.out.status, ...res.out.body};
+}
+
+test("approved examples award the correct part and incidental word progress with no checking AI call", async () => {
+    replies.push({text: "Мабуть, я прийду у п’ятницю.", en: ["I might come on Friday."]}, {verdict: "ok", exampleEvidence: [{
+        grammarChecks: [{rule: "MAY_MIGHT", variantId: "might", outcome: "correct", fragment: "might come"},
+            {rule: "PREP_TIME", variantId: "on", outcome: "correct", fragment: "on Friday"}],
+        usedWords: [{word: "come", meaning: "move toward a place", fragment: "come", translation: "приходити", level: "A1"}],
+    }]});
+    const task = await reply({rules: ["MAY_MIGHT"], level: "A2", practice: {focus: "grammar", rule: "MAY_MIGHT", variantId: "might"}});
+    assert.equal(requests.length, 2);
+    assert.match(task.exercise.sampleKey, /^[a-f0-9]{64}$/);
+    assert.equal(task.exercise.generationLevel, "A2");
+    const checked = await reply({rules: task.rules, practice: task.exercise, textToTranslate: task.textToTranslate,
+        translation: "I might come on Friday"});
+    assert.equal(requests.length, 2);
+    assert.equal(checked.assessment.grammar, "correct");
+    recordTranslationOutcome({...task.exercise, sentence: task.textToTranslate}, checked.assessment);
+    assert.deepEqual(readTranslationPractice().grammar.MAY_MIGHT.coverage, {tested: 1, learned: 1, total: 2});
+    assert.equal(readTranslationPractice().grammar.PREP_TIME.coverage.tested, 1);
+    assert.equal(getLocalVocabularyWords().find(({word}) => word === "come").translations["uk-UA"], "приходити");
+    assert.equal(replies.length, 0);
+});
+
+test("cached assessments serve other users and concurrent retries with their own vocabulary IDs", async () => {
+    const task = await reply({rules: ["MAY_MIGHT"], level: "A2", practice: {focus: "grammar", rule: "MAY_MIGHT", variantId: "might"}});
+    assert.equal(requests.length, 0, "the shared sentence is already ready");
+    replies.push((request) => ({meaning: "correct", grammar: "untested", word: "untested", grammarChecks: [
+        {rule: "PREP_TIME", variantId: "on", outcome: "correct", fragment: "on Friday"}],
+        usedWords: [{dictionarySense: JSON.parse(request.input[1].content[0].text).dictionary.find((item) => item.word === "come").sense,
+            fragment: "come"}]}));
+    const input = (recordId, id) => ({rules: task.rules, practice: {...task.exercise, id,
+        knownVocabulary: [{recordId, word: "come", meaning: "move toward a place", translation: "приходити"}]},
+        textToTranslate: task.textToTranslate, translation: "Perhaps I'll come on Friday."});
+    const [first, second] = await Promise.all([reply(input("record-a", "exercise-a")), reply(input("record-b", "exercise-b"), {account: "account-b"})]);
+    assert.equal(requests.length, 1);
+    assert.equal(first.assessment.grammar, "untested");
+    assert.equal(first.assessment.usedWords[0].recordId, "record-a");
+    assert.equal(second.assessment.usedWords[0].recordId, "record-b");
+    assert.equal(second.assessment.usedWords[0].level, "A1");
+    assert.equal(second.assessment.usedWords[0].translation, "приходити");
+    const modelInput = JSON.parse(requests[0].input[1].content[0].text);
+    assert.equal(modelInput.knownVocabulary, undefined);
+    assert.ok(modelInput.dictionary.some((entry) => entry.word === "come" && entry.translationKnown && entry.levelKnown));
+    const persisted = await readFile(join(directory, "practice_assessments_v1.json"), "utf8");
+    assert.doesNotMatch(persisted, /record-a|record-b|exercise-a|exercise-b|knownVocabulary/);
+    assert.equal(replies.length, 0);
+});
+
+test("changing the client example cannot make an incorrect answer pass locally", async () => {
+    const task = await reply({rules: ["MAY_MIGHT"], level: "A2", practice: {focus: "grammar", rule: "MAY_MIGHT", variantId: "might"}});
+    replies.push({meaning: "correct", grammar: "incorrect", word: "untested", grammarEvidence: {kind: "attempt_error", fragment: "might comes"},
+        grammarChecks: [{rule: "MAY_MIGHT", variantId: "might", outcome: "incorrect", fragment: "might comes", correction: "might come"}]});
+    const answer = "I might comes on Friday.";
+    const checked = await reply({rules: task.rules, practice: {...task.exercise, examples: [answer]},
+        textToTranslate: task.textToTranslate, translation: answer});
+    assert.equal(requests.length, 1);
+    assert.equal(checked.assessment.grammar, "incorrect");
+    assert.deepEqual(JSON.parse(requests[0].input[1].content[0].text).examples, ["I might come on Friday."]);
+});
+
+test("phrasal examples keep incidental grammar and vocabulary learning, while synonyms still need the target", async () => {
+    const target = {word: "call off", meaning: "cancel a planned event"};
+    replies.push({text: "Ми скасували пікнік.", en: ["We called off the picnic."]}, {verdict: "ok",
+        targetUses: [{word: "call off", fragment: "called off"}], exampleEvidence: [{grammarChecks: [
+            {rule: "PAST_SIMPLE", variantId: "regular", outcome: "correct", fragment: "called off"}], usedWords: [
+            {word: "call off", meaning: target.meaning, fragment: "called off", translation: "скасовувати", level: "B1"},
+            {word: "picnic", meaning: "an occasion when people eat a meal outdoors", fragment: "picnic", translation: "пікнік", level: "A2"},
+        ]}]});
+    const task = await reply({rules: [], level: "A2", practice: {focus: "word", target}});
+    const checked = await reply({rules: [], practice: task.exercise, textToTranslate: task.textToTranslate, translation: "We called off the picnic."});
+    assert.equal(requests.length, 2);
+    assert.equal(checked.assessment.word, "correct");
+    assert.equal(checked.assessment.wordTranslation, "скасовувати");
+    recordTranslationOutcome({...task.exercise, sentence: task.textToTranslate}, checked.assessment);
+    assert.equal(readTranslationPractice().grammar.PAST_SIMPLE.coverage.tested, 1);
+    assert.ok(getLocalVocabularyWords().some(({word}) => word === "picnic"));
+    replies.push({meaning: "correct", grammar: "untested", word: "untested", wordEvidence: {kind: "alternative", fragment: "cancelled"}});
+    const alternative = {...task.exercise, id: "synonym-exercise"};
+    const synonym = await reply({rules: [], practice: alternative, textToTranslate: task.textToTranslate, translation: "We cancelled the picnic."});
+    recordTranslationOutcome({...alternative, sentence: task.textToTranslate}, synonym.assessment);
+    assert.equal(getLocalVocabularyWords().find(({word}) => word === "call off").status, "needsPractice");
+    assert.equal(requests.length, 3);
+});
+
+test("exhausted quota stops generation before any model selection or AI request", async () => {
+    let quotaChecks = 0;
+    const denied = await reply({rules: ["ARTICLES"], level: "A2", practice: {focus: "grammar", rule: "ARTICLES", variantId: "zero"}}, {
+        options: {checkLimit: async () => {quotaChecks++; return {allowed: false, waitTimeSeconds: 100};}},
+    });
+    assert.equal(denied.status, 429);
+    assert.equal(quotaChecks, 1);
+    assert.equal(sqlCalls, 0);
+    assert.equal(requests.length, 0);
+});
+
+test("quality-approved dictionary references preserve vocabulary progress without repeating static metadata", async () => {
+    replies.push({text: "Вона вже прийшла додому.", en: ["She's already come home."]}, (request) => {
+        const dictionary = JSON.parse(request.input[1].content[0].text).dictionary;
+        return {verdict: "ok", exampleEvidence: [{grammarChecks: [null,
+            {rule: "PRESENT_PERFECT", variantId: "affirmative", outcome: "correct", fragment: "She's already come"}],
+            usedWords: [{dictionarySense: dictionary.find((item) => item.word === "come").sense, fragment: "come"},
+                {word: "sleep", meaning: "rest", fragment: "come"}]}]};
+    });
+    const task = await reply({rules: ["PRESENT_PERFECT"], level: "A2", practice: {
+        focus: "grammar", rule: "PRESENT_PERFECT", variantId: "affirmative"}});
+    const checked = await reply({rules: task.rules, practice: task.exercise, textToTranslate: task.textToTranslate,
+        translation: "She's already come home."});
+    assert.equal(requests.length, 2);
+    assert.equal(checked.assessment.usedWords.length, 1);
+    assert.equal(checked.assessment.usedWords[0].word, "come");
+    assert.equal(checked.assessment.usedWords[0].translation, "приходити");
+    assert.equal(checked.assessment.usedWords[0].level, "A1");
+});
+
+test("retired routes make no AI calls, and allLocales no longer requests translations into unused languages", async () => {
+    assert.equal((await reply({}, {method: "GET"})).status, 410);
+    const quick = response();
+    await translationsController.handleQuickEvaluationRequest({query: {}}, quick);
+    assert.equal(quick.out.status, 410);
+    const routes = new Map();
+    vocabularyController.mapRoutes({get() {}, post(path, _auth, handler) {routes.set(path, handler);}}, {ensureQuota: async () => true});
+    const old = response();
+    await routes.get("/vocabulary/evaluate")({body: {}, user: {id: "a"}}, old);
+    assert.equal(old.out.status, 410);
+    assert.equal(requests.length, 0);
+    replies.push({translations: [{word: "satchel", translation: "сумка через плече"}]});
+    const translated = response();
+    await routes.get("/vocabulary/translations")({body: {words: ["satchel"], allLocales: true, locale: "uk-UA"}, user: {id: "a"}}, translated);
+    assert.deepEqual(translated.out.body.translations, {satchel: {"uk-UA": "сумка через плече"}});
+    assert.equal(requests.length, 1);
+    assert.doesNotMatch(JSON.stringify(requests), /every requested locale|pl-PL|de-DE|ar-SA/);
+    const repeated = response();
+    await routes.get("/vocabulary/translations")({body: {words: ["satchel"], locale: "uk-UA"}, user: {id: "b"}}, repeated);
+    assert.equal(requests.length, 1);
+});

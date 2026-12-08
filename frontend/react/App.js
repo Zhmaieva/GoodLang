@@ -18,10 +18,12 @@ import {
 } from "expo-tracking-transparency";
 import {WebView} from "react-native-webview";
 import {SafeAreaProvider, useSafeAreaInsets} from "react-native-safe-area-context";
-import bundledWebHtml from "./src/generated/webBundle";
+import bundledWebHtml, {bundledApiBaseUrl} from "./src/generated/webBundle";
 import {addNativeContext, getEmbeddedPath, GOODLANG_ORIGIN} from "./src/embeddedApp.mjs";
+import {createNativeApiBridge, isLocalApiBaseUrl} from "./src/nativeApiBridge.mjs";
 
 const APP_BACKGROUND_COLOR = "#f8f7fc";
+const LOCAL_API_BASE = __DEV__ && isLocalApiBaseUrl(bundledApiBaseUrl) ? bundledApiBaseUrl : null;
 
 function GoodLangApp() {
     const safeAreaInsets = useSafeAreaInsets();
@@ -34,6 +36,14 @@ function GoodLangApp() {
     const keyboardOpenRef = useRef(false);
     const viewportRef = useRef({height: 0});
     const currentPathRef = useRef("/");
+    const apiBridge = useMemo(() => createNativeApiBridge({
+        apiBaseUrl: LOCAL_API_BASE,
+        onResponse: (message) => webViewRef.current?.injectJavaScript(
+            `window.__GOODLANG_API_BRIDGE_RESULT__?.(${JSON.stringify(message).replaceAll("<", "\\u003c")}); true;`,
+        ),
+    }), []);
+
+    useEffect(() => () => apiBridge.cancelAll(), [apiBridge]);
 
     const reloadEmbeddedApp = useCallback((path = currentPathRef.current) => {
         const nextPath = getEmbeddedPath(path, currentPathRef.current);
@@ -43,8 +53,9 @@ function GoodLangApp() {
         setPracticeScreen(false);
         setCanGoBack(false);
         setLoadError(null);
+        apiBridge.cancelAll();
         setEmbeddedPage((page) => ({key: page.key + 1, path: nextPath}));
-    }, []);
+    }, [apiBridge]);
 
     const syncEmbeddedViewport = useCallback((layout = viewportRef.current) => {
         viewportRef.current = layout;
@@ -58,6 +69,7 @@ function GoodLangApp() {
     const handleWebMessage = useCallback((event) => {
         try {
             const message = JSON.parse(event.nativeEvent.data);
+            if (apiBridge.handleMessage(message)) return;
             if (message.type === "goodlang:reload") {
                 reloadEmbeddedApp(typeof message.path === "string" ? message.path : undefined);
                 return;
@@ -68,7 +80,7 @@ function GoodLangApp() {
         } catch {
             // Ignore unrelated messages from embedded content.
         }
-    }, [reloadEmbeddedApp]);
+    }, [apiBridge, reloadEmbeddedApp]);
 
     const setEmbeddedKeyboardState = useCallback((keyboardOpen) => {
         keyboardOpenRef.current = keyboardOpen;
@@ -137,6 +149,7 @@ function GoodLangApp() {
                 platform: Platform.OS,
                 trackingStatus,
                 cookieConsentManagedNatively: true,
+                apiBaseUrl: LOCAL_API_BASE,
                 safeAreaInsets,
             }, embeddedPage.path)
             : null,

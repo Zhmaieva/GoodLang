@@ -21,25 +21,24 @@ export default function DailyTasksNeedMorePracticeModal({
             open={open}
             id="marathon-daily-more-modal"
             theme={theme}
-            title="Завдання зроблено"
-            subtitle="Але є ще дещо"
+            title="Tasks completed"
+            subtitle="A little more practice is needed"
             onClose={onClose}
             maxWidth={500}
         >
             <div style={contentBoxStyle}>
-                Всі завдання виконано на сьогодні, але деякі правила ще потребують
-                додаткової практики, щоб пройти марафон.
+                Today’s tasks are complete, but some rules need more practice to continue the marathon.
             </div>
 
             <div style={{ ...contentBoxStyle, marginBottom: 20 }}>
                 <span style={{ opacity: 0.85 }}>
-                    Дороби практику{" "}
+                    Finish your practice{" "}
                 </span>
                 <span style={{ color: "#000", opacity: 1 }}>
-                    до дедлайну
+                    before the deadline
                 </span>
                 <span style={{ opacity: 0.85 }}>
-                    , щоб не вилетіти з марафону.
+                     to stay in the marathon.
                 </span>
             </div>
 
@@ -57,7 +56,7 @@ export default function DailyTasksNeedMorePracticeModal({
                     boxShadow: "0 12px 28px rgba(116, 119, 184, 0.16)",
                 }}
             >
-                Добре
+                OK
             </Button>
         </ModalShell>
     );

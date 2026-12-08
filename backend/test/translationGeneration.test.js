@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test, {after} from "node:test";
+import test, {after, beforeEach, afterEach} from "node:test";
 import {mkdtemp, readFile, rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
@@ -10,8 +10,16 @@ const replies = [];
 const originalFetch = globalThis.fetch;
 const originalApiKey = process.env.OPENAI_API_KEY;
 const originalLogPath = process.env.TRANSLATION_REJECTION_LOG_PATH;
+const originalCachePath = process.env.SENTENCE_CACHE_PATH;
+const originalCacheMongo = process.env.SENTENCE_CACHE_MONGO;
+const originalAiCacheDir = process.env.AI_CACHE_DIR;
+const originalAiCacheMongo = process.env.AI_CACHE_MONGO;
 const logDirectory = await mkdtemp(join(tmpdir(), "goodlang-rejections-"));
 process.env.TRANSLATION_REJECTION_LOG_PATH = join(logDirectory, "rejected.jsonl");
+process.env.SENTENCE_CACHE_PATH = join(logDirectory, "sentences.json");
+process.env.SENTENCE_CACHE_MONGO = "false";
+process.env.AI_CACHE_DIR = logDirectory;
+process.env.AI_CACHE_MONGO = "false";
 process.env.OPENAI_API_KEY = "unit-test-key";
 after(async () => {
     globalThis.fetch = originalFetch;
@@ -19,8 +27,18 @@ after(async () => {
     else process.env.OPENAI_API_KEY = originalApiKey;
     if (originalLogPath === undefined) delete process.env.TRANSLATION_REJECTION_LOG_PATH;
     else process.env.TRANSLATION_REJECTION_LOG_PATH = originalLogPath;
+    if (originalCachePath === undefined) delete process.env.SENTENCE_CACHE_PATH;
+    else process.env.SENTENCE_CACHE_PATH = originalCachePath;
+    if (originalCacheMongo === undefined) delete process.env.SENTENCE_CACHE_MONGO;
+    else process.env.SENTENCE_CACHE_MONGO = originalCacheMongo;
+    if (originalAiCacheDir === undefined) delete process.env.AI_CACHE_DIR;
+    else process.env.AI_CACHE_DIR = originalAiCacheDir;
+    if (originalAiCacheMongo === undefined) delete process.env.AI_CACHE_MONGO;
+    else process.env.AI_CACHE_MONGO = originalAiCacheMongo;
     await rm(logDirectory, {recursive: true, force: true});
 });
+beforeEach(() => {replies.length = 0; requests.length = 0;});
+afterEach(() => assert.equal(replies.length, 0, "All expected paid calls must be consumed, or the test should explicitly assert a cache hit"));
 globalThis.fetch = async (_url, options) => {
     requests.push(JSON.parse(options.body));
     assert.ok(replies.length, "Unexpected model request");
@@ -230,7 +248,7 @@ test("vocabulary checks return native translations for an unused phrasal target 
     assert.equal(result.wordTranslation, "скасовувати");
     assert.equal(result.otherWords[0].translation, "пікнік");
     assert.equal(result.otherWords[0].meaning, "an occasion when people eat a meal outdoors");
-    assert.match(lastPrompt(), /Include translation in that locale on every otherWords entry/);
+    assert.match(lastPrompt(), /Do not regenerate known dictionary metadata/);
     assert.equal(JSON.parse(requests.at(-1).input[1].content[0].text).locale, "uk-UA");
 
     replies.push({meaning: "correct", word: "untested", wordTranslation: {uk: "скасовувати"},
@@ -591,7 +609,7 @@ test("dictionary translation filters articles from mixed requests and unsolicite
     replies.push({translations: [{word: "a", translation: "один"}, {word: "bag", translation: "сумка"},
         {word: "i", translation: "я"}, {word: "other", translation: "інший"}]});
     assert.deepEqual(await translateVocabularyWords({words: ["a", "an", "the", "bag", "I"]}), {bag: "сумка", i: "я"});
-    assert.deepEqual(JSON.parse(requests.at(-1).input[1].content[0].text.split("WORDS:\n")[1]), ["bag", "i"]);
+    assert.deepEqual(JSON.parse(requests.at(-1).input[1].content[0].text.split("WORDS:\n")[1]), ["i"]);
     replies.push({translations: [{word: "the", translations: {"uk-UA": "той"}},
         {word: "a lot of", translations: {"uk-UA": "багато"}}]});
     assert.deepEqual(await translateVocabularyWordsForLocales({words: ["the", "a lot of"], locales: ["uk-UA"]}),
@@ -602,11 +620,12 @@ test("vocabulary checking omits articles while keeping pronouns and the sentence
     const {evaluateVocabularyUsage} = await import("../core/core.js");
     replies.push({words: ["a", "an", "the", "i", "bag"].map((word) => ({
         word, correct: true, mistakeType: null, lexicalStatus: "real", level: "A1",
-    }))}, {translations: [{word: "i", translation: "я"}, {word: "bag", translation: "сумка"}]});
+    }))});
     const result = await evaluateVocabularyUsage({userAnswer: "I have a bag."});
     assert.deepEqual(result.words.map(({word}) => word), ["i", "bag"]);
     assert.deepEqual(Object.keys(result.translations), ["i", "bag"]);
-    assert.match(lastPrompt(-2), /I have a bag\./);
+    assert.match(lastPrompt(), /I have a bag\./);
+    assert.equal(requests.length, 1, "already translated words do not need a second model call");
 });
 
 test("grammar generation has one rule and ignores a supplied vocabulary word", async () => {
@@ -704,7 +723,9 @@ test("quality check sees the exact learner context and every English example", a
     };
     replies.push(pair, { verdict: "reject", reason: "Thicker and longer convey different properties." });
     await assert.rejects(generateTranslationSample(input), { code: "AI_PRACTICE_PAIR" });
-    assert.deepEqual(JSON.parse(requests.at(-1).input[1].content[0].text), {
+    const {dictionary, ...reviewedPair} = JSON.parse(requests.at(-1).input[1].content[0].text);
+    assert.ok(Array.isArray(dictionary));
+    assert.deepEqual(reviewedPair, {
         locale: "uk-UA", ...pair, target: practice.target,
     });
     const entries = (await readFile(process.env.TRANSLATION_REJECTION_LOG_PATH, "utf8")).trim().split("\n").map(JSON.parse);
@@ -788,11 +809,11 @@ test("practice route carries the generated targets through checking", async () =
         assert.match(String(sql), /SELECT COUNT/);
         return { rows: [{ count: 0 }] };
     };
-    const reply = async (body, method = "POST") => {
+    const reply = async (body, method = "POST", accountId = "test-account") => {
         let result;
         let status = 200;
         await translationsController.handleTranslationRequest(
-            { method, body, query: body, user: { id: "test-account" } },
+            { method, body, query: body, user: { id: accountId } },
             {
                 status: (code) => {
                     status = code;
@@ -816,13 +837,26 @@ test("practice route carries the generated targets through checking", async () =
         assert.equal(grammarTask.exercise.level, "B1");
         assert.match(requests.at(-2).input[1].content[0].text, /LEVEL: A2/);
         assert.equal(grammarTask.exercise.variantId, "affirmative");
-        replies.push({meaning: "correct", grammar: "correct", word: "incorrect", grammarChecks: [
-            {rule: "PRESENT_PERFECT", variantId: "affirmative", outcome: "correct", fragment: "I've lost"},
-        ]});
+        const generatedCalls = requests.length;
+        const anotherUser = await reply({rules: ["PRESENT_PERFECT"], level: "A2", practice: {
+            focus: "grammar", rule: "PRESENT_PERFECT", variantId: "affirmative", reason: "review",
+        }}, "POST", "another-account");
+        assert.equal(anotherUser.textToTranslate, grammarTask.textToTranslate);
+        assert.equal(anotherUser.exercise.reason, "review");
+        assert.notEqual(anotherUser.exercise.id, grammarTask.exercise.id);
+        assert.equal(requests.length, generatedCalls, "another account reuses both generation and its quality check");
+        replies.push({text: "Вона вже приготувала вечерю.", en: ["She's already made dinner."]}, {verdict: "ok"});
+        const unseen = await reply({rules: ["PRESENT_PERFECT"], level: "A2", practice: {
+            focus: "grammar", rule: "PRESENT_PERFECT", variantId: "affirmative", seenSentences: [grammarTask.textToTranslate],
+        }});
+        assert.notEqual(unseen.textToTranslate, grammarTask.textToTranslate);
+        assert.equal(requests.length, generatedCalls + 2);
+        const checkedCalls = requests.length;
         const grammarResult = await reply({rules: grammarTask.rules, practice: grammarTask.exercise,
             textToTranslate: grammarTask.textToTranslate, translation: "I've lost my keys."});
         assert.equal(grammarResult.assessment.grammar, "correct");
         assert.equal(grammarResult.assessment.word, "untested");
+        assert.equal(requests.length, checkedCalls, "verified canonical answers are checked locally");
         replies.push({meaning: "correct", grammar: "correct", otherGrammar: [{rule: "ARTICLES", outcome: "incorrect",
             fragment: "on table", correction: "on the table"}], grammarChecks: [
             {rule: "RELATIVE_CLAUSES", variantId: "that", outcome: "correct", fragment: "that's on table"},
@@ -863,6 +897,13 @@ test("practice route carries the generated targets through checking", async () =
         assert.deepEqual(generated.rules, []);
         assert.equal(generated.exercise.target.id, "turn on:make a light or device start working");
         assert.deepEqual(generated.exercise.examples, ["Can you turn on the light?"]);
+        const wordCalls = requests.length;
+        const sharedWord = await reply({rules: [], level: "A2", practice: {focus: "word", target: {...target, id: "other-users-id"}}},
+            "POST", "another-word-account");
+        assert.equal(sharedWord.textToTranslate, generated.textToTranslate);
+        assert.notEqual(sharedWord.exercise.id, generated.exercise.id);
+        assert.deepEqual(sharedWord.exercise.targetUses, generated.exercise.targetUses);
+        assert.equal(requests.length, wordCalls);
         replies.push({ meaning: "correct", grammar: "correct", word: "untested" });
         const evaluated = await reply({
             rules, practice: generated.exercise, textToTranslate: generated.textToTranslate,
@@ -872,12 +913,9 @@ test("practice route carries the generated targets through checking", async () =
         assert.equal(evaluated.assessment.grammar, "untested");
         assert.equal(evaluated.assessment.word, "untested");
 
-        replies.push(
-            { text: "Ця книжка товстіша за ту.", en: ["This book is longer than that one."] }, { verdict: "reject" },
-            { text: "Ця сумка важча за ту.", en: ["This bag is heavier than that one."] }, { verdict: "ok" },
-        );
-        const retried = await reply({ rules: ["COMPARATIVES"], level: "A2" }, "GET");
-        assert.equal(retried.textToTranslate, "Ця сумка важча за ту.");
+        const callsBeforeLegacy = requests.length;
+        assert.equal((await reply({rules: ["COMPARATIVES"], level: "A2"}, "GET")).status, 410);
+        assert.equal(requests.length, callsBeforeLegacy);
     } finally {
         pool.query = query;
         if (previousStripeKey === undefined) delete process.env.STRIPE_SECRET_KEY;
