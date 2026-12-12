@@ -1,5 +1,5 @@
 import React from "react";
-import { CaretLeft, CaretRight } from "@phosphor-icons/react";
+import { CaretLeft, CaretRight } from "./IonicIcons.jsx";
 import {
     APP_ACCENT_COLOR,
     APP_ACCENT_SOFT_COLOR,

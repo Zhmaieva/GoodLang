@@ -8,7 +8,7 @@ import {ACTION_TYPES} from "../../utils/constants.js";
 import {off, on} from "../../services/events.js";
 import {clearAllBodyScrollLocks, disableBodyScroll, enableBodyScroll} from "body-scroll-lock";
 import { Button } from "../Buttons.jsx";
-import { FilePdf, X } from "@phosphor-icons/react";
+import { FilePdf, X } from "../IonicIcons.jsx";
 
 let stripeLoaded = null;
 export async function getStripe() {

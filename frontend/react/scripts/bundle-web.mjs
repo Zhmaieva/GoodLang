@@ -74,7 +74,20 @@ let html = readFileSync(resolve(buildDir, "index.html"), "utf8");
 html = html.replace(/<link\s+[^>]*rel=["']stylesheet["'][^>]*href=["']([^"']+)["'][^>]*>/gi, (_, href) => {
     const cssFile = resolve(buildDir, href.replace(/^\.\//, "").replace(/^\//, ""));
     if (!existsSync(cssFile)) throw new Error(`Missing stylesheet: ${href}`);
-    const css = readFileSync(cssFile, "utf8").replaceAll("</style", "<\\/style");
+    // Vite emits font URLs relative to the CSS file. After the stylesheet is
+    // inlined in index.html those paths would point to the wrong directory.
+    const css = readFileSync(cssFile, "utf8")
+        .replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/gi, (match, _quote, url) => {
+            if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(url)) return match;
+            const assetPath = url.split(/[?#]/)[0];
+            const assetFile = assetPath.startsWith("/")
+                ? resolve(buildDir, assetPath.slice(1)) : resolve(dirname(cssFile), assetPath);
+            if (!assetFile.startsWith(buildDir + "/") || !existsSync(assetFile)) {
+                throw new Error(`Missing stylesheet asset: ${url}`);
+            }
+            return `url("${dataUrl(assetFile)}")`;
+        })
+        .replaceAll("</style", "<\\/style");
     return `<style>${css}</style>`;
 });
 

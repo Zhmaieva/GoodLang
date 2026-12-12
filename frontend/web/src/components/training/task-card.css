@@ -1,0 +1,54 @@
+.gl-task-cue {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 7px;
+    max-width: 100%;
+    padding: 8px 12px;
+    border-radius: 9px;
+    background: #f0edfa;
+    color: #7463b6;
+    font: 600 14px/1.35 var(--gl-font-label);
+}
+
+.gl-task-cue span, .gl-task-cue strong { font-family: var(--gl-font-label); }
+.gl-task-cue strong { font-weight: 600; }
+
+.gl-task-card textarea.task-answer-input,
+.gl-task-card textarea.task-answer-input:active {
+    border: 1px solid var(--border, #e6e8f1) !important;
+    outline: none !important;
+}
+
+.gl-task-card textarea.task-answer-input:focus,
+.gl-task-card textarea.task-answer-input:focus-visible {
+    border-color: var(--accent, #7477b8) !important;
+}
+
+.gl-task-card textarea.task-answer-input::placeholder {
+    color: #6d748c;
+    font-weight: 500;
+    opacity: 1;
+}
+
+.gl-task-actions .gl-exercise-secondary-links {
+    align-items: center;
+    justify-content: flex-end;
+    margin-left: auto;
+    gap: 4px 24px !important;
+}
+
+.gl-task-actions .gl-text-button {
+    color: #6d748c;
+    font: 600 16px/1.4 var(--gl-font-label);
+}
+
+.gl-exercise-secondary-links .gl-text-button span { font-family: inherit; }
+.gl-task-actions .gl-text-button:hover { color: #7463b6; }
+
+.gl-exercise-secondary-links .gl-exercise-secondary-divider { display: none; }
+
+@media (max-width: 360px) {
+    .gl-exercise-task .gl-exercise-secondary-links { gap: 0 10px !important; }
+    .gl-exercise-task .gl-exercise-secondary-links .gl-text-button { gap: 6px; font-size: 13px; }
+}

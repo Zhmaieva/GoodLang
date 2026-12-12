@@ -12,7 +12,7 @@ import React, {useEffect, useRef, useState} from "react";
 import {callAccountVerifyApi, callSendPromoCodeApi} from "../../services/api.js";
 import {ACTION_TYPES} from "../../utils/constants.js";
 import { Button } from "../Buttons.jsx";
-import { Check } from "@phosphor-icons/react";
+import { Check } from "../IonicIcons.jsx";
 
 export default function LandingPageTeacher({theme}) {
     const navigate = useNavigate();

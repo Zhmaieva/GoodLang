@@ -25,7 +25,7 @@ import {
     Note,
     PencilSimple,
     Tree,
-} from "@phosphor-icons/react";
+} from "../IonicIcons.jsx";
 
 // ✅ marathon
 import { marathonService, readAccountInfoFromLS } from "../../services/marathonService.js";

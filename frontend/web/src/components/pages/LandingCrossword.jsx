@@ -13,7 +13,7 @@ import {downloadCrossword} from "../../services/api.js"; // adjust path if neede
 import {useLocation} from "react-router-dom";
 import {ensureAnalytics, trackMetaCustomEvent, trackPageView} from "../../services/gaService.js";
 import { Button } from "../Buttons.jsx";
-import { SpinnerGap } from "@phosphor-icons/react";
+import { SpinnerGap } from "../IonicIcons.jsx";
 
 
 export default function LandingCrossword({theme}) {

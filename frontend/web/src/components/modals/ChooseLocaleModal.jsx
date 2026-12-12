@@ -1,6 +1,6 @@
 import {reloadApp} from "../../services/reloadApp.js";
 import React, { useLayoutEffect, useMemo, useState } from "react";
-import { Check, MagnifyingGlass } from "@phosphor-icons/react";
+import { Check, MagnifyingGlass } from "../IonicIcons.jsx";
 import { localizationService } from "../../localization/localizationService.js";
 import {
     APP_ACCENT_COLOR,

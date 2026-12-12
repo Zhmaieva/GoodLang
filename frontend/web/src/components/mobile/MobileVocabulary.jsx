@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, MagnifyingGlass, Stack } from "@phosphor-icons/react";
+import { ArrowRight, MagnifyingGlass, Stack } from "../IonicIcons.jsx";
 import Pagination from "../Pagination.jsx";
 import { mobileCopy as t } from "./mobileCopy.js";
 import {formatVocabularyWord, getVocabularyTranslation} from "../../../../../shared/vocabularyWords.mjs";

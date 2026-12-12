@@ -1,4 +1,4 @@
-import { SignOut, UserCircle } from "@phosphor-icons/react";
+import { SignOut, UserCircle } from "../IonicIcons.jsx";
 import MobileSettingsRow from "./MobileSettingsRow.jsx";
 import { mobileCopy as t } from "./mobileCopy.js";
 import "./mobile-profile.css";

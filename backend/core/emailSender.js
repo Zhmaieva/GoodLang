@@ -42,7 +42,7 @@ export function sendVerificationEmail(to, code) {
       <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width:560px;background:#ffffff;border:1px solid #e6e8f1;border-radius:24px;">
         <tr>
           <td style="padding:22px;border-bottom:1px solid #e6e8f1;color:#000000;font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:700;letter-spacing:-0.4px;">
-            Good Lang
+            GoodLang
           </td>
         </tr>
         <tr>
@@ -106,7 +106,7 @@ Activate it here: ${SUBSCRIBE_URL}`,
       <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width:560px;background:#ffffff;border:1px solid #e6e8f1;border-radius:24px;">
         <tr>
           <td style="padding:22px;border-bottom:1px solid #e6e8f1;color:#000000;font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:700;letter-spacing:-0.4px;">
-            Good Lang
+            GoodLang
           </td>
         </tr>
         <tr>

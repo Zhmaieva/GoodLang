@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CaretRight, MagnifyingGlass } from "@phosphor-icons/react";
+import { CaretRight, MagnifyingGlass } from "../IonicIcons.jsx";
 import MobileRuleSheet from "./MobileRuleSheet.jsx";
 import PracticeProgress from "./PracticeProgress.jsx";
 import { mobileCopy as t } from "./mobileCopy.js";

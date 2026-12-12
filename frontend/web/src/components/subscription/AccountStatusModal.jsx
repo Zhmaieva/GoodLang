@@ -4,7 +4,7 @@ import LoginModal from "./LoginModal.jsx";
 import { fmtDate } from "../pages/analyticsLogic.js";
 import { marathonService } from "../../services/marathonService.js";
 import { Button } from "../Buttons.jsx";
-import { Check } from "@phosphor-icons/react";
+import { Check } from "../IonicIcons.jsx";
 import ModalShell from "../modals/ModalShell.jsx";
 import MobileSheet from "../mobile/MobileSheet.jsx";
 import { SubscriptionBenefits } from "../mobile/MobileSubscriptionSheet.jsx";

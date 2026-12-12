@@ -1,4 +1,4 @@
-import { CaretRight } from "@phosphor-icons/react";
+import { CaretRight } from "../IonicIcons.jsx";
 
 export default function MobileSettingsRow({ label, value, children, detail, onClick, href }) {
     const Row = href ? "a" : onClick ? "button" : "div";

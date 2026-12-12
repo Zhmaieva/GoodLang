@@ -1,4 +1,4 @@
-<!doctype html><html lang="uk"><meta charset="utf-8"><title>Goodlang — зміна статусу трьох слів</title><style>body{font:18px system-ui;max-width:760px;margin:80px auto;padding:24px;color:#1c2034;background:#f8f8fc}h1{font-size:28px}pre{white-space:pre-wrap}a{color:#6962bd}</style><h1>Goodlang: sleep, exit, lie</h1><p id="status">Перевіряю локальні записи…</p><pre id="details"></pre><p><a href="/vocabulary">Повернутися до словника</a></p><script type="module">
+<!doctype html><html lang="uk"><meta charset="utf-8"><title>GoodLang — зміна статусу трьох слів</title><style>body{font:18px system-ui;max-width:760px;margin:80px auto;padding:24px;color:#1c2034;background:#f8f8fc}h1{font-size:28px}pre{white-space:pre-wrap}a{color:#6962bd}</style><h1>GoodLang: sleep, exit, lie</h1><p id="status">Перевіряю локальні записи…</p><pre id="details"></pre><p><a href="/vocabulary">Повернутися до словника</a></p><script type="module">
 const VOCABULARY_MASTERY_VERSION = 3;
 const DAY = 86400000;
 const REVIEW_INTERVAL = 14 * DAY;
@@ -85,7 +85,7 @@ function getVocabularyMastery(record = {}) {
 function markScreenshotWordsLearned(storage, getMastery, mergeHistory, now = Date.now()) {
  const storageKey = 'goodlang_vocabulary_local';
  const raw = storage.getItem(storageKey);
- if (!raw) throw new Error('Відкрий цю сторінку в тому самому Chrome й за тією самою адресою (127.0.0.1 або localhost), де відкритий твій словник Goodlang.');
+ if (!raw) throw new Error('Відкрий цю сторінку в тому самому Chrome й за тією самою адресою (127.0.0.1 або localhost), де відкритий твій словник GoodLang.');
  const records = JSON.parse(raw);
  const expected = {
   sleep: 'oversleep; sleep longer than intended',
@@ -129,7 +129,7 @@ function markScreenshotWordsLearned(storage, getMastery, mergeHistory, now = Dat
 
 const status = document.getElementById('status');
 try {
- if (!['127.0.0.1','localhost'].includes(location.hostname) || location.port !== '5173') throw new Error('Використовуй лише локальний Goodlang на порту 5173.');
+ if (!['127.0.0.1','localhost'].includes(location.hostname) || location.port !== '5173') throw new Error('Використовуй лише локальний GoodLang на порту 5173.');
  const result = markScreenshotWordsLearned(localStorage, getVocabularyMastery, mergeVocabularyHistory);
  status.textContent = 'Готово. Усі три слова збережено як Learned.';
  document.getElementById('details').textContent = result.map(item => item.word + ' — Learned').join('\n') + '\n\nРезервну копію збережено. Ручне позначення додано до історії; повторення — через 14 днів.';

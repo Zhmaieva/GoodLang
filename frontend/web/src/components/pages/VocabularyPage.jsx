@@ -1,12 +1,13 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {Link} from "react-router-dom";
-import {MagnifyingGlass, Stack} from "@phosphor-icons/react";
+import {MagnifyingGlass, Stack} from "../IonicIcons.jsx";
 import AppShell from "../AppShell.jsx";
 import SiteHeader from "../SiteHeader.jsx";
 import FooterBar from "../FooterBar.jsx";
 import GrammarFilters from "../GrammarFilters.jsx";
 import GrammarSort from "../GrammarSort.jsx";
 import Pagination from "../Pagination.jsx";
+import useMobileLayout from "../mobile/useMobileLayout.js";
 import {callVocabularyApi, callVocabularyTranslationsApi} from "../../services/api.js";
 import {refreshVocabularyMetadata} from "../../services/vocabularyMetadata.js";
 import {localizationService} from "../../localization/localizationService.js";
@@ -14,29 +15,30 @@ import {off, on} from "../../services/events.js";
 import {getOverallAccuracy} from "../../services/dataService.js";
 import {buildLocalVocabularySummary, getLocalVocabularyWords, mergeVocabularyWords} from "../../services/vocabularyService.js";
 import {formatVocabularyWord, getVocabularyTranslation} from "../../../../../shared/vocabularyWords.mjs";
+import {CATALOGUE_LEVEL_FILTERS, matchesCatalogueLevel} from "../../utils/catalogueLevels.js";
 import "./grammar.css";
 import "./vocabulary.css";
 
-const WORDS_PER_PAGE = 10;
 const LEVEL_ORDER = {A1: 1, A2: 2, B1: 3, B2: 4, C1: 5, C2: 6};
-const LEVEL_NAMES = {A1: "Beginner", A2: "Intermediate", B1: "Intermediate", B2: "Advanced", C1: "Advanced", C2: "Advanced"};
-const STATUS_ORDER = {needsPractice: 1, inProgress: 2, learned: 3};
+const STATUS_ORDER = {needsPractice: 1, learned: 2};
 const STATUS_META = {
-    inProgress: {id: "progress", label: "In progress"},
-    learned: {id: "mastered", label: "Mastered"},
+    learned: {id: "mastered", label: "Learned"},
     needsPractice: {id: "weak", label: "Weak"},
 };
 
 function displayStatus(word) {
     const status = word?.displayStatus || word?.status;
-    return STATUS_META[status] ? status : "inProgress";
+    return Object.hasOwn(STATUS_META, status) ? status : null;
 }
 
-const levelName = (level) => LEVEL_NAMES[String(level ?? "").toUpperCase()] || "";
+// Observations stay available to the trainer, but the personal list only shows assessed words.
+const assessedWords = (items) => items.filter((word) => displayStatus(word) !== null);
 
 export default function VocabularyPage({theme}) {
+    const isMobile = useMobileLayout();
+    const wordsPerPage = isMobile ? 8 : 12;
     const locale = localizationService.getLocale() || "uk-UA";
-    const [initialWords] = useState(() => getLocalVocabularyWords(locale));
+    const [initialWords] = useState(() => assessedWords(getLocalVocabularyWords(locale)));
     const [words, setWords] = useState(initialWords);
     const [loading, setLoading] = useState(initialWords.length === 0);
     const [loadError, setLoadError] = useState("");
@@ -56,10 +58,11 @@ export default function VocabularyPage({theme}) {
         const isCancelled = () => cancelled || version !== requestVersion.current;
         const locale = localizationService.getLocale() || "uk-UA";
         const displayWords = (items) => {
-            setWords(items);
+            const visible = assessedWords(items);
+            setWords(visible);
             setLoadError("");
-            void refreshVocabularyMetadata(items, {locale, request: callVocabularyTranslationsApi,
-                requested: requestedTranslations.current, isCancelled, onUpdate: setWords,
+            void refreshVocabularyMetadata(visible, {locale, request: callVocabularyTranslationsApi,
+                requested: requestedTranslations.current, isCancelled, onUpdate: (updated) => setWords(assessedWords(updated)),
             }).catch((error) => console.error("Could not refresh vocabulary metadata:", error));
         };
         if (!silent) setLoading(true);
@@ -71,7 +74,7 @@ export default function VocabularyPage({theme}) {
             .catch((error) => {
                 if (isCancelled()) return;
                 console.error("Failed to load vocabulary", error);
-                const localWords = getLocalVocabularyWords(locale);
+                const localWords = assessedWords(getLocalVocabularyWords(locale));
                 displayWords(localWords);
                 setLoadError(localWords.length > 0 ? "" : "Vocabulary is not available right now. Please try again later.");
             })
@@ -102,13 +105,9 @@ export default function VocabularyPage({theme}) {
     }, [loadVocabulary]);
 
     const summary = useMemo(() => buildLocalVocabularySummary(words), [words]);
-    const counts = useMemo(() => ({
-        learned: words.filter((word) => displayStatus(word) === "learned").length,
-        weak: words.filter((word) => displayStatus(word) === "needsPractice").length,
-    }), [words]);
     const filteredWords = useMemo(() => {
         const search = query.trim().toLocaleLowerCase();
-        const filtered = words.filter((word) => (filterLevel === "all" || levelName(word.level).toLowerCase() === filterLevel)
+        const filtered = words.filter((word) => matchesCatalogueLevel(word.level, filterLevel)
             && (!weakOnly || displayStatus(word) === "needsPractice")
             && (!search || [word.word, word.meaning, getVocabularyTranslation(word, locale)]
                 .some((value) => String(value ?? "").toLocaleLowerCase().includes(search))));
@@ -119,9 +118,9 @@ export default function VocabularyPage({theme}) {
         });
     }, [filterLevel, weakOnly, query, sortKey, words, locale]);
 
-    const totalPages = Math.max(1, Math.ceil(filteredWords.length / WORDS_PER_PAGE));
+    const totalPages = Math.max(1, Math.ceil(filteredWords.length / wordsPerPage));
     const currentPage = Math.min(page, totalPages);
-    const visibleWords = filteredWords.slice((currentPage - 1) * WORDS_PER_PAGE, currentPage * WORDS_PER_PAGE);
+    const visibleWords = filteredWords.slice((currentPage - 1) * wordsPerPage, currentPage * wordsPerPage);
     const resetFilters = () => {setFilterLevel("all"); setWeakOnly(false); setQuery(""); setPage(1);};
     const changePage = (next) => {
         setPage(next);
@@ -130,17 +129,17 @@ export default function VocabularyPage({theme}) {
     const evaluationPending = sentencesLeft > 0;
 
     return <AppShell theme={theme} noPadding>
-        <div className="grammar-layout vocabulary-layout">
+        <div className="grammar-layout grammar-catalogue vocabulary-layout">
             <SiteHeader theme={theme} />
             <main className="grammar-page vocabulary-page">
                 <h1 className="grammar-sr-only">Vocabulary</h1>
                 <p className="grammar-overview" aria-label="Your vocabulary progress">
+                    {!evaluationPending && words.length > 0 && <span className="grammar-level-label">Your level:</span>}
                     <strong>{evaluationPending || !words.length ? "Vocabulary" : summary?.vocabularyLevel?.value || "Vocabulary"}</strong>
                     {evaluationPending && <><span aria-hidden="true">·</span><span>{sentencesLeft} {sentencesLeft === 1 ? "sentence" : "sentences"} left for evaluation</span></>}
-                    {words.length > 0 && <><span aria-hidden="true">·</span><span>{counts.learned} learned</span>
-                        <span aria-hidden="true">·</span><span>{counts.weak} {counts.weak === 1 ? "needs practice" : "need practice"}</span></>}
                 </p>
-                <GrammarFilters filterLevel={filterLevel} onLevelChange={(value) => {setFilterLevel(value); setPage(1);}}
+                <GrammarFilters levels={CATALOGUE_LEVEL_FILTERS}
+                    filterLevel={filterLevel} onLevelChange={(value) => {setFilterLevel(value); setPage(1);}}
                     query={query} onQueryChange={(value) => {setQuery(value); setPage(1);}}
                     weakOnly={weakOnly} onToggleWeak={() => {setWeakOnly((value) => !value); setPage(1);}}
                     levelLabel="Vocabulary level" searchLabel="Search vocabulary by word or translation"
@@ -154,7 +153,7 @@ export default function VocabularyPage({theme}) {
                                 <button className="grammar-open-rule" type="button" onClick={() => loadVocabulary()}>Try again</button>
                             </div> : !words.length ? <div className="grammar-empty">
                                 <Stack size={32} aria-hidden="true" /><h2>Your vocabulary starts here</h2>
-                                <p>Words from your practice will appear here.</p>
+                                <p>Words you use correctly or need to practise will appear here.</p>
                                 <Link className="grammar-practise-rule vocabulary-empty-action" to="/trainer">Start practising</Link>
                             </div> : !visibleWords.length ? <div className="grammar-empty">
                                 <MagnifyingGlass size={30} aria-hidden="true" /><h2>No words found</h2>
@@ -166,13 +165,15 @@ export default function VocabularyPage({theme}) {
                                     const translation = getVocabularyTranslation(word, locale);
                                     return <li className="vocabulary-row" key={word.id || word.senseId || word.word}>
                                         <div className="vocabulary-word-content">
-                                            <p className="vocabulary-word"><strong lang="en">{formatVocabularyWord(word.word)}</strong>
-                                                <span className="vocabulary-translation" lang={locale}> / {translation || "—"}</span></p>
+                                            <p className="vocabulary-word">
+                                                <span className="grammar-status is-dot-only" data-status={status.id}><i aria-hidden="true" /><span className="grammar-status-label grammar-sr-only">{status.label}</span></span>
+                                                <span className="vocabulary-word-text"><strong lang="en">{formatVocabularyWord(word.word)}</strong>
+                                                    <span className="vocabulary-translation" lang={locale}> / {translation || "—"}</span></span>
+                                            </p>
                                             {(word.definition || word.partOfSpeech) && <p className="vocabulary-definition" lang="en">
                                                 {[word.definition, word.partOfSpeech].filter(Boolean).join(" · ")}
                                             </p>}
                                         </div>
-                                        <span className="grammar-status" data-status={status.id}><i aria-hidden="true" />{status.label}</span>
                                     </li>;
                                 })}
                             </ul>}

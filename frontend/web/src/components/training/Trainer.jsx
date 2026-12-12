@@ -1,7 +1,7 @@
 import TaskCard from "./TaskCard.jsx";
 import ResultCard from "./ResultCard.jsx";
 import TranslationPracticeResult from "./TranslationPracticeResult.jsx";
-import React, {useCallback, useEffect, useMemo, useRef, useState} from "react";
+import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {addAnswer, getAllStatistics, getOverallAccuracy, getSeed, saveSeed} from "../../services/dataService.js";
 import {
     callAccountInfoApi,
@@ -35,6 +35,7 @@ import {
     prefetchTrainingTask,
     setCachedTrainingTask
 } from "../../services/trainingTaskCache.js";
+import {getResumableTrainingTask} from "../../services/trainingTaskResume.js";
 import {createTrainingTaskPrefetch} from "../../services/trainingTaskPrefetch.js";
 import PHRASAL_VERBS from "../../../../../shared/phrasalVerbs.json" with {type: "json"};
 import {
@@ -56,6 +57,7 @@ import {
 } from "../../animations/shakespeareAnimation.js";
 import { createBusTrainerAnimation } from "../../animations/busAnimation.js";
 import PracticeProgress from "../mobile/PracticeProgress.jsx";
+import MobileExerciseError from "../mobile/MobileExerciseError.jsx";
 import { mobileCopy as mobileText } from "../mobile/mobileCopy.js";
 
 export default function Trainer({
@@ -221,7 +223,7 @@ export default function Trainer({
     const upcomingTask = useRef(null);
     if (!upcomingTask.current) upcomingTask.current = createTrainingTaskPrefetch();
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         mountedRef.current = true;
         const prefetch = upcomingTask.current;
         return () => {
@@ -1077,14 +1079,23 @@ export default function Trainer({
 
     const loadedLevelRef = useRef(null);
 
-    useEffect(() => {
-        // skip if same level already initialized
+    useLayoutEffect(() => {
+        // Restore a displayed, unanswered task before paint when this route remounts.
         if (loadedLevelRef.current === nextLevel && !nextRule) return;
 
         loadedLevelRef.current = nextLevel;
+        const cacheKey = buildTaskCacheKey();
+        const resumedTask = getResumableTrainingTask(cacheKey);
 
         invalidateBothTasks();
         setLevel(nextLevel);
+        if (resumedTask) {
+            setDifficulty(randomDifficulty(nextLevel));
+            currentTaskCacheKeyRef.current = cacheKey;
+            applyTask(resumedTask);
+            setControlsDisabled(false);
+            return;
+        }
         initCalibration().then();
     }, [nextLevel, nextRule]);
 
@@ -1139,7 +1150,13 @@ export default function Trainer({
                 background: theme.accent, color: "#fff", cursor: "pointer", font: "inherit",
             }}>{mobileText("Перевірити знову", "Check again")}</button>
         </div>
-    ) : isError ? (
+    ) : isError ? isMobileAnimation ? (
+        <MobileExerciseError
+            message={loadError === mobileText("Не вдалося завантажити завдання.", "Could not load the exercise.")
+                ? undefined : loadError}
+            onRetry={() => reloadApp()}
+        />
+    ) : (
         <div
             role="alert"
             style={{
@@ -1183,6 +1200,7 @@ export default function Trainer({
                     exerciseTarget={exercise?.target}
                     exerciseContext={exercise?.context}
                     exerciseExamples={exercise?.examples}
+                    exerciseVariantId={exercise?.variantId}
                     onHint={exercise?.focus === "grammar" ? () => {
                         assistanceRef.current = "grammarHint";
                         recordTranslationHelp(exercise.id, "grammarHint");
@@ -1221,12 +1239,13 @@ export default function Trainer({
 
             {mode === "next" && assessment && (
                 <TranslationPracticeResult
+                    isMobile={isMobileAnimation}
                     assessment={assessment} exercise={exercise} source={textToTranslate} answer={answer}
                     onContinue={advanceTranslation}
-                    onRetry={!assessment.revealed && assessment.meaning === "uncertain" ? () => {
+                    onRetry={!assessment.revealed && (isMobileAnimation || assessment.meaning === "uncertain") ? () => {
                         setLoadError("");
                         setAssessment(null);
-                        setMode("check");
+                        retryCurrentTask();
                     } : undefined}
                 />
             )}
@@ -1243,6 +1262,7 @@ export default function Trainer({
                     violatedRule={violatedRule}
                     weakRules={weakRules}
                     vocabularyFeedback={vocabularyFeedback}
+                    onRetry={retryCurrentTask}
                     quickVerdict={quickVerdict}
                     isDetailedLoading={isDetailedFeedbackLoading}
                     isQuickFeedbackPending={isQuickFeedbackPending}

@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X } from "@phosphor-icons/react";
+import { X } from "../IonicIcons.jsx";
 import { mobileCopy as t } from "./mobileCopy.js";
 
 function keepFieldVisible(content, field) {

@@ -11,7 +11,7 @@ import {
     APP_SURFACE_MUTED_COLOR,
     APP_TEXT_COLOR,
 } from "../../theme.js";
-import { ArrowRight, BookOpen, Check, Lightbulb, Sparkle, X } from "@phosphor-icons/react";
+import { ArrowRight, BookOpen, Check, Lightbulb, Sparkle, X } from "../IonicIcons.jsx";
 import MobileFeedback from "../mobile/MobileFeedback.jsx";
 import useMobileLayout from "../mobile/useMobileLayout.js";
 
@@ -155,6 +155,7 @@ export default function ResultCard({
     isDetailedLoading = false,
     isQuickFeedbackPending = false,
     onContinue,
+    onRetry,
 }) {
     const isMobile = useMobileLayout();
     const SURFACE = theme?.surface ?? APP_SURFACE_COLOR;
@@ -527,7 +528,7 @@ export default function ResultCard({
         return <MobileFeedback isCorrect={isCorrect} sourceSentence={sourceSentence} answer={answerToShow} userAnswer={userAnswer}
             naturalAnswer={hasNaturalAnswer ? naturalAnswerText : ""} explanation={renderInlineMarkdown(explanationText)}
             vocabularyFeedback={vocabularyFeedback} pending={isQuickFeedbackPending} disabled={isContinueDisabled}
-            grammarRule={grammarRuleToOpen} onContinue={onContinue} />;
+            grammarRule={grammarRuleToOpen} onContinue={onContinue} onRetry={onRetry} />;
     }
 
     if (hasNeutralMessage) {

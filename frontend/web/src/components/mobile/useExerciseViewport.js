@@ -1,8 +1,8 @@
 import { useLayoutEffect } from "react";
 
-// The exercise is a bounded screen. Only the prompt and answer may scroll.
-// On native, its height comes from the actual WebView frame after native
-// keyboard avoidance; never subtract the keyboard height again in JavaScript.
+// Native navigation stays at the bottom of the full screen, behind the keyboard.
+// Only practice content uses the visible WebView frame after native keyboard
+// avoidance; never subtract the keyboard height again in JavaScript.
 export default function useExerciseViewport(enabled) {
     useLayoutEffect(() => {
         if (!enabled) return;

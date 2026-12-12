@@ -365,7 +365,7 @@ export default function SiteHeader({
                             aria-label="Go to GoodLang home page"
                             onClick={handleLogoClick}
                         >
-                            <span style={logoWordmarkStyle}>Good Lang</span>
+                            <span style={logoWordmarkStyle}>GoodLang</span>
                         </button>
 
                     </div>

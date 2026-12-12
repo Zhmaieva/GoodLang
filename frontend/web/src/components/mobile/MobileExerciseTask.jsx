@@ -1,19 +1,19 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Lightbulb } from "@phosphor-icons/react";
+import { Lightbulb } from "../IonicIcons.jsx";
 import MobileSheet from "./MobileSheet.jsx";
 import { mobileCopy as t } from "./mobileCopy.js";
 
 export default function MobileExerciseTask({ taskText, answer, setAnswer, textareaRef, onKeyDown,
     grammarInstruction, exerciseContext, exerciseActions, onHint,
     isInputDisabled, taskType, gapOptions, gapSelected, setGapSelected, loading,
-    checking, buttonText, onMainButtonClick, actionDisabled, hint, hintContent }) {
+    checking, buttonText, onMainButtonClick, actionDisabled, hint, hintContent, hintResetKey }) {
     const answerId = useId();
     const promptRef = useRef(null);
     const [hintOpen, setHintOpen] = useState(false);
     useEffect(() => {
         setHintOpen(false);
         if (promptRef.current) promptRef.current.scrollTop = 0;
-    }, [taskText, hint]);
+    }, [taskText, hint, hintResetKey]);
 
     const keepAnswerFocused = (event) => {
         if (textareaRef?.current === document.activeElement) event.preventDefault();
@@ -22,25 +22,22 @@ export default function MobileExerciseTask({ taskText, answer, setAnswer, textar
 
     return <div className="gl-exercise-task" aria-busy={loading || checking}>
         <section className="gl-exercise-prompt" ref={promptRef} aria-label={t("Завдання", "Exercise")} tabIndex={0}>
-            <p>{taskType === "gap" ? t("Доповніть речення", "Complete the sentence") : t("Перекладіть англійською", "Translate into English")}</p>
+            {taskType === "gap" && <p className="gl-exercise-direction">Complete the sentence</p>}
             {loading ? <div className="gl-exercise-loading" role="status">{t("Готуємо завдання…", "Preparing your exercise…")}</div>
                 : taskType === "gap" ? <div className="gl-exercise-sentence" dangerouslySetInnerHTML={{ __html: taskText }} />
                     : <>
                         {exerciseContext && <p dir="auto">{exerciseContext}</p>}
                         <div className="gl-exercise-sentence" dir="auto">{taskText}</div>
                     </>}
-            {!loading && grammarInstruction && <p className="gl-exercise-grammar">{grammarInstruction}</p>}
+            {!loading && grammarInstruction && <p className="gl-exercise-grammar"><Lightbulb size={16} aria-hidden="true" /><span>{typeof grammarInstruction === "string" ? grammarInstruction.replace(/\.$/, "") : grammarInstruction}</span></p>}
         </section>
 
         <section className="gl-exercise-answer">
-            <div className="gl-exercise-answer-label">
-                <label htmlFor={taskType === "gap" ? undefined : answerId}>{t("Ваша відповідь", "Your answer")}</label>
-                <div><span>EN</span>{taskType !== "gap" && <button type="button" className="gl-exercise-done" onPointerDown={keepAnswerFocused} onClick={closeKeyboard}>{t("Готово", "Done")}</button>}</div>
-            </div>
+            {taskType !== "gap" && <label className="gl-exercise-answer-accessible" htmlFor={answerId}>Your answer</label>}
             {taskType === "gap" ? <div className="gl-exercise-options" role="group" aria-label={t("Варіанти відповіді", "Answer choices")}>
                 {gapOptions.map((option) => <button key={option} type="button" aria-pressed={gapSelected === option} disabled={loading || isInputDisabled} onClick={() => setGapSelected(option)}>{option || "—"}</button>)}
             </div> : <textarea id={answerId} ref={textareaRef} data-goodlang-answer="true"
-                placeholder={t("Напишіть переклад…", "Write your translation…")}
+                placeholder="Translate into English..."
                 autoComplete="off" autoCorrect="off" autoCapitalize="sentences" spellCheck={false}
                 value={answer} onChange={(event) => setAnswer(event.target.value)}
                 onKeyDown={onKeyDown} readOnly={isInputDisabled} />}

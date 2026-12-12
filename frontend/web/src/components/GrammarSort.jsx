@@ -1,5 +1,5 @@
 import {useEffect, useId, useRef, useState} from "react";
-import {CaretDown, Check} from "@phosphor-icons/react";
+import {CaretDown, Check} from "./IonicIcons.jsx";
 
 const OPTIONS = [{id: "level", label: "Level"}, {id: "name", label: "Name"}, {id: "status", label: "Status"}];
 

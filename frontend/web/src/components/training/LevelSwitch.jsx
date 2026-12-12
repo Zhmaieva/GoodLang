@@ -5,7 +5,7 @@ import { on, off } from "../../services/events.js";
 import { getTrainingLevel } from "../../services/trainingDirector.js";
 import { getPendingTrainingTaskKeys } from "../../services/trainingTaskCache.js";
 import { Button } from "../Buttons.jsx";
-import { GearSix, LockKey } from "@phosphor-icons/react";
+import { GearSix, LockKey } from "../IonicIcons.jsx";
 import ModalShell from "../modals/ModalShell.jsx";
 
 export default function LevelSwitch({

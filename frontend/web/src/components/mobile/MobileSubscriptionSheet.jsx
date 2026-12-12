@@ -1,4 +1,4 @@
-import { Check } from "@phosphor-icons/react";
+import { Check } from "../IonicIcons.jsx";
 import MobileSheet from "./MobileSheet.jsx";
 import { mobileCopy as t } from "./mobileCopy.js";
 import "./mobile-account-flows.css";

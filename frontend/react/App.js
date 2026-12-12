@@ -21,8 +21,13 @@ import {SafeAreaProvider, useSafeAreaInsets} from "react-native-safe-area-contex
 import bundledWebHtml, {bundledApiBaseUrl} from "./src/generated/webBundle";
 import {addNativeContext, getEmbeddedPath, GOODLANG_ORIGIN} from "./src/embeddedApp.mjs";
 import {createNativeApiBridge, isLocalApiBaseUrl} from "./src/nativeApiBridge.mjs";
+import {embeddedViewportHeights} from "./src/nativeViewport.mjs";
 
-const APP_BACKGROUND_COLOR = "#f8f7fc";
+// Keep native loading/error surfaces aligned with frontend/web/src/theme.js.
+const APP_BACKGROUND_COLOR = "#f8f9fc";
+const APP_TEXT_COLOR = "#20243a";
+const APP_MUTED_TEXT_COLOR = "#7d8499";
+const APP_DARK_COLOR = "#171b2f";
 const LOCAL_API_BASE = __DEV__ && isLocalApiBaseUrl(bundledApiBaseUrl) ? bundledApiBaseUrl : null;
 
 function GoodLangApp() {
@@ -35,6 +40,7 @@ function GoodLangApp() {
     const [practiceScreen, setPracticeScreen] = useState(false);
     const keyboardOpenRef = useRef(false);
     const viewportRef = useRef({height: 0});
+    const fullViewportRef = useRef({height: 0});
     const currentPathRef = useRef("/");
     const apiBridge = useMemo(() => createNativeApiBridge({
         apiBaseUrl: LOCAL_API_BASE,
@@ -60,11 +66,23 @@ function GoodLangApp() {
     const syncEmbeddedViewport = useCallback((layout = viewportRef.current) => {
         viewportRef.current = layout;
         if (!layout.height) return;
+        const {visibleHeight, fullHeight} = embeddedViewportHeights({
+            visibleHeight: layout.height,
+            containerHeight: fullViewportRef.current.height,
+            topInset: safeAreaInsets.top,
+        });
         webViewRef.current?.injectJavaScript(`
-            document.documentElement.style.setProperty("--native-viewport-height", "${layout.height}px");
+            document.documentElement.style.setProperty("--native-viewport-height", "${visibleHeight}px");
+            document.documentElement.style.setProperty("--native-full-viewport-height", "${fullHeight}px");
             true;
         `);
-    }, []);
+    }, [safeAreaInsets.top]);
+
+    const syncFullEmbeddedViewport = useCallback((layout) => {
+        // KeyboardAvoidingView's padding changes its children, not its own full frame.
+        fullViewportRef.current = layout;
+        syncEmbeddedViewport();
+    }, [syncEmbeddedViewport]);
 
     const handleWebMessage = useCallback((event) => {
         try {
@@ -178,13 +196,14 @@ function GoodLangApp() {
     }, [reloadEmbeddedApp]);
 
     return (
-        <KeyboardAvoidingView style={styles.root} behavior="padding" enabled={practiceScreen && Platform.OS === "ios"}>
-            <View style={[styles.root, {paddingTop: safeAreaInsets.top}]}>
-                <StatusBar style="dark" backgroundColor={APP_BACKGROUND_COLOR} />
+        <KeyboardAvoidingView style={styles.root} behavior="padding" enabled={practiceScreen && Platform.OS === "ios"}
+            onLayout={(event) => syncFullEmbeddedViewport(event.nativeEvent.layout)}>
+            <View style={[styles.root, {paddingTop: safeAreaInsets.top, backgroundColor: "#ffffff"}]}>
+                <StatusBar hidden={false} style="dark" backgroundColor="#ffffff" />
                 <View style={styles.root} onLayout={(event) => syncEmbeddedViewport(event.nativeEvent.layout)}>
                     {!html ? (
                         <View style={styles.centered}>
-                            <ActivityIndicator size="large" color="#171a31" />
+                            <ActivityIndicator size="large" color={APP_DARK_COLOR} />
                         </View>
                     ) : loadError ? (
                         <View style={styles.centered}>
@@ -262,14 +281,14 @@ const styles = StyleSheet.create({
         backgroundColor: APP_BACKGROUND_COLOR,
     },
     errorTitle: {
-        color: "#171a31",
+        color: APP_TEXT_COLOR,
         fontSize: 21,
         fontWeight: "700",
         marginBottom: 8,
         textAlign: "center",
     },
     errorText: {
-        color: "#66697a",
+        color: APP_MUTED_TEXT_COLOR,
         fontSize: 15,
         lineHeight: 21,
         marginBottom: 22,
@@ -280,7 +299,7 @@ const styles = StyleSheet.create({
         borderRadius: 14,
         paddingHorizontal: 22,
         paddingVertical: 13,
-        backgroundColor: "#171a31",
+        backgroundColor: APP_DARK_COLOR,
     },
     retryText: {
         color: "#ffffff",

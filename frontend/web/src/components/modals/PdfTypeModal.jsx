@@ -6,7 +6,7 @@ import { getPdfDownloads, setPaymentIntent } from "../../services/dataService.js
 import { callAccountVerifyApi } from "../../services/api.js"; // ✅ optional analytics; safe to keep
 import { ACTION_TYPES } from "../../utils/constants.js";
 import { Button } from "../Buttons.jsx";
-import { Check, LockKey } from "@phosphor-icons/react";
+import { Check, LockKey } from "../IonicIcons.jsx";
 import ModalShell, { modalShellTokens } from "./ModalShell.jsx";
 
 const isPaidStatus = (status) => status === "paid" || status === "attention";

@@ -1,5 +1,5 @@
 import { Button } from "./Buttons.jsx";
-import { ArrowLeft } from "@phosphor-icons/react";
+import { ArrowLeft } from "./IonicIcons.jsx";
 
 export default function AnalyticsHeader({ onBack, onExport }) {
     return (

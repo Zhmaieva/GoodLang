@@ -8,7 +8,7 @@ import {setPaymentIntent, getOverallAccuracy} from "../../services/dataService.j
 import {ACTION_TYPES} from "../../utils/constants.js";
 import {off, on} from "../../services/events.js";
 import { Button } from "../Buttons.jsx";
-import { Check, X } from "@phosphor-icons/react";
+import { Check, X } from "../IonicIcons.jsx";
 import MobileSubscriptionSheet from "../mobile/MobileSubscriptionSheet.jsx";
 import useMobileLayout from "../mobile/useMobileLayout.js";
 

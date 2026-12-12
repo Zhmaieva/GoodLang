@@ -14,7 +14,7 @@ import {
     APP_SURFACE_COLOR,
     APP_TEXT_COLOR,
 } from "../../theme.js";
-import { CaretDown, CaretUp, Printer, SpinnerGap } from "@phosphor-icons/react";
+import { CaretDown, CaretUp, Printer, SpinnerGap } from "../IonicIcons.jsx";
 
 export default function RulesTable({
                                        account,

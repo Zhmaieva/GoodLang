@@ -1,14 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
     CaretRight,
-    Check,
-    ChartBar,
     CrownSimple,
     EnvelopeSimple,
     GlobeHemisphereWest,
     ShieldCheck,
     SignOut,
-} from "@phosphor-icons/react";
+} from "../IonicIcons.jsx";
 import { useNavigate } from "react-router-dom";
 import SiteHeader from "../SiteHeader.jsx";
 import { Button } from "../Buttons.jsx";
@@ -24,7 +22,6 @@ import useMobileLayout from "../mobile/useMobileLayout.js";
 import { mobileCopy as t } from "../mobile/mobileCopy.js";
 import { callAccountInfoApi, callManageSubscriptionApi } from "../../services/api.js";
 import { localizationService } from "../../localization/localizationService.js";
-import { getSavedTrainingLevel, saveTrainingLevel } from "../../services/trainingDirector.js";
 import {
     PRIVACY_POLICY_SECTIONS,
     TERMS_OF_SERVICE_SECTIONS,
@@ -72,12 +69,7 @@ const LOCALE_TO_LANGUAGE = {
     "ar-SA": "Arabic",
 };
 
-const LEVEL_LABELS = {
-    managed: "Adaptive",
-    beginner: "Beginner",
-    intermediate: "Intermediate",
-    advanced: "Advanced",
-};
+
 
 function readCachedAccountInfo() {
     try {
@@ -121,13 +113,11 @@ export default function ProfilePage({ theme }) {
     const [billingLoading, setBillingLoading] = useState(false);
     const [billingError, setBillingError] = useState("");
     const [languageVisible, setLanguageVisible] = useState(false);
-    const [levelVisible, setLevelVisible] = useState(false);
     const [legalVisible, setLegalVisible] = useState(false);
     const [emailChangeVisible, setEmailChangeVisible] = useState(false);
     const [frontendLogsVisible, setFrontendLogsVisible] = useState(false);
     const profileTitlePressCountRef = useRef(0);
     const [legalView, setLegalView] = useState("menu");
-    const [selectedLevel, setSelectedLevel] = useState(getSavedTrainingLevel() || "managed");
     const isMobile = useMobileLayout();
 
     useEffect(() => {
@@ -153,7 +143,6 @@ export default function ProfilePage({ theme }) {
     const email = account?.email || "";
     const isSignedIn = Boolean(email);
     const languagePair = getLanguagePairLabel();
-    const levelLabel = LEVEL_LABELS[selectedLevel] || "Adaptive";
     const planLabel = getPlanLabel(account);
     const isSubscribed = ["active", "paid", "attention"].includes(account?.status) || account?.isPaid;
     const billingStatus = account?.status === "active" || account?.isPaid
@@ -215,12 +204,6 @@ export default function ProfilePage({ theme }) {
         } finally {
             setBillingLoading(false);
         }
-    };
-
-    const handleLevelSelect = (nextLevel) => {
-        saveTrainingLevel(nextLevel);
-        setSelectedLevel(nextLevel);
-        setLevelVisible(false);
     };
 
     const openLegalMenu = () => {
@@ -384,13 +367,6 @@ export default function ProfilePage({ theme }) {
         justifySelf: "end",
     };
 
-    const levelOptions = [
-        { value: "managed", label: "Adaptive", recommended: true },
-        { value: "beginner", label: "Beginner" },
-        { value: "intermediate", label: "Intermediate" },
-        { value: "advanced", label: "Advanced" },
-    ];
-
     const legalOptions = [
         {
             value: "privacy",
@@ -410,11 +386,6 @@ export default function ProfilePage({ theme }) {
             },
     ];
 
-    const levelGridStyle = {
-        display: "grid",
-        gap: 12,
-    };
-
     const legalGridStyle = {
         display: "grid",
         gap: 12,
@@ -424,31 +395,6 @@ export default function ProfilePage({ theme }) {
         display: "grid",
         gap: 12,
     };
-
-    const levelButtonStyle = (selected) => ({
-        justifyContent: "center",
-        gap: 10,
-        background: selected ? colors.dark : colors.surface,
-        color: selected ? "#fff" : colors.text,
-        borderColor: selected ? colors.dark : colors.border,
-        boxShadow: "none",
-    });
-
-    const recommendedBadgeStyle = (selected) => ({
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "4px 8px",
-        borderRadius: 999,
-        background: selected ? "rgba(255, 255, 255, 0.18)" : colors.accentSoft,
-        color: selected ? "#fff" : colors.accent,
-        fontFamily: "var(--font-family-base)",
-        fontSize: "0.68rem",
-        lineHeight: 1,
-        fontWeight: 800,
-        textTransform: "uppercase",
-        letterSpacing: "0.04em",
-    });
 
     const legalButtonStyle = {
         justifyContent: "center",
@@ -722,14 +668,6 @@ export default function ProfilePage({ theme }) {
                             onClick: () => setLanguageVisible(true),
                         })}
                         {renderRow({
-                            key: "level",
-                            icon: <ChartBar style={iconStyle} weight="regular" />,
-                            title: "Level",
-                            subtitle: "Set your current proficiency level",
-                            value: levelLabel,
-                            onClick: () => setLevelVisible(true),
-                        })}
-                        {renderRow({
                             key: "plan",
                             icon: <CrownSimple style={iconStyle} weight="regular" />,
                             title: "Current plan",
@@ -813,53 +751,6 @@ export default function ProfilePage({ theme }) {
                     {billingLoading ? "Opening..." : "Manage subscription"}
                 </Button>
                 {billingError && <p style={billingErrorStyle}>{billingError}</p>}
-            </ProfileDialog>
-            <ProfileDialog mobile={isMobile}
-                open={levelVisible}
-                id="profile-level-modal"
-                theme={theme}
-                title={isMobile ? t("Складність", "Difficulty") : "Choose difficulty"}
-                subtitle={isMobile ? t("Застосуємо до наступних завдань.", "Applies to your next practice tasks.") : "Pick the level for the next training tasks."}
-                onClose={() => setLevelVisible(false)}
-                maxWidth={520}
-                titleStyle={{ fontSize: "1.75rem" }}
-                contentStyle={levelGridStyle}
-            >
-                {isMobile ? <div role="group" aria-label={t("Складність завдань", "Practice difficulty")}>
-                    {levelOptions.map((option) => <button type="button" key={option.value}
-                        className="gl-profile-choice" aria-pressed={selectedLevel === option.value}
-                        onClick={() => handleLevelSelect(option.value)}>
-                        <span><span>{option.value === "managed" ? t("Адаптивна", "Adaptive")
-                            : option.value === "beginner" ? t("Початкова", "Beginner")
-                                : option.value === "intermediate" ? t("Середня", "Intermediate") : t("Висока", "Advanced")}</span>
-                            {option.recommended && <small>{t("Підлаштовується під ваші відповіді", "Adjusts to your answers")}</small>}</span>
-                        <span className="gl-profile-choice-mark">{selectedLevel === option.value && <Check size={15} weight="bold" aria-hidden="true" />}</span>
-                    </button>)}
-                </div> : levelOptions.map((option) => {
-                    const selected = selectedLevel === option.value;
-
-                    return (
-                        <Button
-                            key={option.value}
-                            variant="secondary"
-                            compact
-                            fullWidth
-                            theme={theme}
-                            selected={selected}
-                            shadowOffset={0}
-                            aria-pressed={selected}
-                            style={levelButtonStyle(selected)}
-                            onClick={() => handleLevelSelect(option.value)}
-                        >
-                            <span>{option.label}</span>
-                            {option.recommended && (
-                                <span style={recommendedBadgeStyle(selected)}>
-                                    Recommended
-                                </span>
-                            )}
-                        </Button>
-                    );
-                })}
             </ProfileDialog>
             <ProfileDialog mobile={isMobile}
                 open={legalVisible}

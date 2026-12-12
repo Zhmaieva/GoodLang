@@ -20,7 +20,7 @@ export default function MobileLoginSheet({ step, emailChangeStage, emailChange, 
     const isCode = step === "code";
     const isCurrentEmail = emailChangeStage === "current";
     const title = isCode ? t("Код підтвердження", "Check your email")
-        : emailChange ? t("Новий email", "New email") : t("Увійти в Goodlang", "Sign in to Goodlang");
+        : emailChange ? t("Новий email", "New email") : t("Увійти в GoodLang", "Sign in to GoodLang");
     const errorMessage = Object.hasOwn(ERROR_MESSAGES, error) ? t(...ERROR_MESSAGES[error]) : error;
 
     useEffect(() => {

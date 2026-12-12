@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 import { Button } from "../Buttons.jsx";
-import { GearSix, LockKey } from "@phosphor-icons/react";
+import { GearSix, LockKey } from "../IonicIcons.jsx";
 
 export default function TaskModeSwitch({
                                            theme,

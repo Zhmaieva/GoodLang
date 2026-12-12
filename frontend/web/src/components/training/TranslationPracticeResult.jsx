@@ -1,3 +1,4 @@
+import MobileAnswerFeedback from "../mobile/MobileAnswerFeedback.jsx";
 import { RULE_LABELS } from "../../utils/rules.js";
 import { mobileCopy as t } from "../mobile/mobileCopy.js";
 import "./translationPractice.css";
@@ -19,7 +20,7 @@ const reasons = {
     new: ["У цій вправі є нова ціль.", "This exercise introduces a new target."],
 };
 
-export default function TranslationPracticeResult({ assessment, exercise, source, answer, onContinue, onRetry }) {
+export default function TranslationPracticeResult({ assessment, exercise, source, answer, onContinue, onRetry, isMobile = false }) {
     const { meaning, grammar, word, feedback, correctAnswer, naturalAnswer, revealed } = assessment;
     const targetNotUsed = hasUnusedTargetPhrasalVerb(exercise, assessment);
     const checks = (Array.isArray(assessment.grammarChecks) ? assessment.grammarChecks : [])
@@ -53,6 +54,29 @@ export default function TranslationPracticeResult({ assessment, exercise, source
         ...checks.filter((check) => exercise.focus !== "grammar" || check.rule !== exercise.rule || check.variantId !== exercise.variantId)
             .map(({rule, variantId, outcome}) => [`part:${rule}:${variantId}`, partLabel(rule, variantId), outcome]),
     ];
+
+    if (isMobile) {
+        const notes = [];
+        const addNote = (kind, fragment, correction, label) => {
+            if (notes.some(note => note.kind === kind && note.fragment === fragment && note.correction === correction)) return;
+            notes.push({kind, fragment, correction, label});
+        };
+        if (!revealed) {
+            [...grammarErrors, ...checks.filter(check => check.outcome === "incorrect")].forEach(({fragment, correction, rule}) =>
+                addNote("grammar", fragment, correction, RULE_LABELS[rule]));
+            if (exercise.focus === "grammar" && grammar === "incorrect" && !notes.length)
+                addNote("grammar", assessment.grammarEvidence?.fragment, "", RULE_LABELS[exercise.rule]);
+            (assessment.otherWords || []).filter(item => ["spelling", "word_fit", "omission"].includes(item.kind))
+                .forEach(item => addNote("vocabulary", item.fragment, item.correction || item.word, ""));
+            if (exercise.focus === "word" && word === "incorrect")
+                addNote("vocabulary", assessment.wordEvidence?.fragment, exercise.target?.word, "");
+        }
+        return <MobileAnswerFeedback source={source} context={exercise.context} answer={answer}
+            correctAnswer={correctAnswer} naturalAnswer={naturalAnswer} revealed={revealed}
+            notes={notes} feedback={feedback} onContinue={onContinue} onRetry={onRetry}
+            notice={!revealed && targetNotUsed && assessment.queuedPhrasalVerb
+                ? <>The phrasal verb <strong lang="en">{exercise.target.word}</strong> was added to Vocabulary → Needs practice.</> : null} />;
+    }
 
     return (
         <section className="translation-practice-result" aria-live="polite">

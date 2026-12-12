@@ -1,4 +1,4 @@
-import { Check, MagnifyingGlass } from "@phosphor-icons/react";
+import { Check, MagnifyingGlass } from "../IonicIcons.jsx";
 import MobileSheet from "./MobileSheet.jsx";
 import { mobileCopy as t } from "./mobileCopy.js";
 import "./mobile-locale.css";

@@ -13,9 +13,10 @@ import {
     APP_TEXT_COLOR,
 } from "../../theme.js";
 import { localizationService } from "../../localization/localizationService.js";
-import { Lightbulb } from "@phosphor-icons/react";
+import { Eye, Lightbulb, Shuffle } from "../IonicIcons.jsx";
+import "./task-card.css";
 import MobileExerciseTask from "../mobile/MobileExerciseTask.jsx";
-import { getGrammarConstruction } from "../../utils/grammarConstructions.js";
+import { getGrammarHintPolicy } from "../../utils/grammarHintPolicy.js";
 import { mobileCopy as t } from "../mobile/mobileCopy.js";
 import {vocabularyExerciseInstruction} from "../../services/phrasalVerbPractice.js";
 
@@ -68,6 +69,7 @@ export default function TaskCard({
                                      exerciseTarget,
                                      exerciseContext,
                                      exerciseExamples,
+                                     exerciseVariantId,
                                      onHint,
                                      onShowExample,
                                      onReplaceExercise,
@@ -177,28 +179,34 @@ export default function TaskCard({
         ? `Subscribe or wait ${formatTime(secondsLeft)}`
         : mainBtnText;
     const cleanHint = exerciseFocus === "word" ? "" : String(hint ?? "").replace(/^hint:\s*/i, "").trim();
-    const grammarConstruction = taskType !== "gap" && exerciseFocus !== "word"
-        ? getGrammarConstruction(targetRule, exerciseExamples)
-        : "";
+    const grammarHint = taskType !== "gap" && exerciseFocus !== "word"
+        ? getGrammarHintPolicy(targetRule, {variantId: exerciseVariantId, examples: exerciseExamples})
+        : {required: false, construction: ""};
     const grammarInstruction = exerciseFocus === "word"
-        ? t(...vocabularyExerciseInstruction({focus: exerciseFocus, target: exerciseTarget})) : grammarConstruction
-        ? <>{t("Використай", "Use")} <strong>{grammarConstruction}</strong></>
+        ? t(...vocabularyExerciseInstruction({focus: exerciseFocus, target: exerciseTarget})) : grammarHint.required
+        ? <span data-grammar-cue="required">Use <strong>{grammarHint.construction}</strong></span>
         : null;
+    const optionalHint = [!grammarHint.required && grammarHint.construction ? `Use ${grammarHint.construction}` : "", cleanHint]
+        .filter(Boolean).join("\n\n");
+    const hintResetKey = `${targetRule || ""}:${exerciseVariantId || ""}`;
     const showHintLabel = localizationService.localize("showHint");
     const exerciseActions = onShowExample && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 18px" }}>
+        <div className="gl-exercise-secondary-links" style={{ display: "flex", flexWrap: "wrap", gap: "4px 18px" }}>
             <button type="button" className="gl-text-button" onClick={onShowExample}>
-                {t("Показати відповідь", "Show answer")}
+                <Eye size={17} aria-hidden="true" />
+                <span>{t("Показати відповідь", "Show answer")}</span>
             </button>
+            <span className="gl-exercise-secondary-divider" aria-hidden="true">·</span>
             <button type="button" className="gl-text-button" onClick={onReplaceExercise}>
-                {t("Інше речення", "Try another sentence")}
+                <Shuffle size={17} aria-hidden="true" />
+                <span>{t("Інше речення", "Try another sentence")}</span>
             </button>
         </div>
     );
 
     useEffect(() => {
         setHintVisible(false);
-    }, [cleanHint, taskText]);
+    }, [optionalHint, taskText, hintResetKey]);
 
     const modeWrapDesktopBehavior = useMemo(() => {
         return {
@@ -346,7 +354,8 @@ export default function TaskCard({
             resize: "none",
             flex: 1,
             height: isCompact ? 118 : 136,
-            borderRadius: 18,
+            minHeight: 136,
+            borderRadius: 14,
             border: `1px solid ${BORDER}`,
             outline: "none",
             boxShadow: "none",
@@ -355,7 +364,8 @@ export default function TaskCard({
             background: SURFACE,
             padding: "18px 20px",
             fontWeight: 400,
-            fontSize: "1.04rem",
+            fontSize: 20,
+            lineHeight: 1.5,
             color: TEXT_DARK,
             transition: "border-color 140ms ease, box-shadow 140ms ease",
         },
@@ -471,11 +481,12 @@ export default function TaskCard({
             taskType={taskType} gapOptions={gapOptions} gapSelected={gapSelected} setGapSelected={setGapSelected}
             loading={loading} checking={isCheckingAnswer} buttonText={buttonText} onMainButtonClick={onMainButtonClick}
             actionDisabled={isActionBusy || (!reviewing && !locked && noAnswer)}
-            hint={cleanHint} hintContent={renderHintContent(cleanHint)} />;
+            hint={optionalHint} hintContent={renderHintContent(optionalHint)} hintResetKey={hintResetKey} />;
     }
 
     return (
         <div
+            className="gl-task-card"
             style={styles.card}
             aria-live="polite"
             onMouseEnter={() => setCardHovered(true)}
@@ -494,7 +505,10 @@ export default function TaskCard({
                             {exerciseContext && <p style={styles.hintText} dir="auto">{exerciseContext}</p>}
                             <div style={styles.taskText} dir="auto">{taskText}</div>
                         </>}
-                        {!loading && grammarInstruction && <div style={styles.hintText}>{grammarInstruction}</div>}
+                        {!loading && grammarInstruction && <div className="gl-task-cue">
+                            <Lightbulb size={16} aria-hidden="true" />
+                            <span>{typeof grammarInstruction === "string" ? grammarInstruction.replace(/\.$/, "") : grammarInstruction}</span>
+                        </div>}
                     </div>
                 </div>
 
@@ -533,7 +547,8 @@ export default function TaskCard({
                     <textarea
                         className="highlight-input task-answer-input"
                         ref={textareaRef}
-                        placeholder="... translate into English"
+                        placeholder="Translate into English..."
+                        aria-label="Your translation"
                         autoComplete="off"
                         autoCorrect="off"
                         autoCapitalize="off"
@@ -546,7 +561,7 @@ export default function TaskCard({
                     />
                 )}
 
-                <div style={styles.actionRow}>
+                <div className="gl-task-actions" style={styles.actionRow}>
                     <Button
                         variant="primary"
                         theme={theme}
@@ -555,8 +570,9 @@ export default function TaskCard({
                         onClick={onMainButtonClick}
                         disabled={isActionBusy}
                         style={{
-                            width: isCompact ? "100%" : isLockedNow ? 260 : 220,
-                            minHeight: 50,
+                            width: isCompact ? "100%" : 260,
+                            minHeight: 58,
+                            fontSize: 20,
                             padding: isLockedNow ? "0 26px" : undefined,
                             borderRadius: 14,
                             opacity: isCheckingAnswer ? 1 : undefined,
@@ -581,7 +597,7 @@ export default function TaskCard({
                         )}
                     </Button>
 
-                    {cleanHint && !loading && !hintVisible && (
+                    {optionalHint && !loading && !hintVisible && (
                         <Button
                             variant="unstyled"
                             style={styles.hintButton}
@@ -598,14 +614,14 @@ export default function TaskCard({
                         </Button>
                     )}
 
-                    {cleanHint && !loading && hintVisible && (
+                    {optionalHint && !loading && hintVisible && (
                         <div id="task-hint" style={styles.hintPanel}>
-                            <div style={styles.hintText}>{renderHintContent(cleanHint)}</div>
+                            <div style={styles.hintText}>{renderHintContent(optionalHint)}</div>
                         </div>
                     )}
+                    {exerciseActions}
                 </div>
             </div>
-            {exerciseActions}
         </div>
     );
 }

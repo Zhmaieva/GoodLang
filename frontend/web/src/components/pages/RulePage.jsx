@@ -27,9 +27,11 @@ import {
     LEARNED_STATUS_COLOR,
 } from "../../theme.js";
 import SiteHeader from "../SiteHeader.jsx";
+import MobileRuleContent from "../mobile/MobileRuleContent.jsx";
+import useMobileLayout from "../mobile/useMobileLayout.js";
 
 export default function RulePage({ data, theme }) {
-    const isMobile = typeof window !== "undefined" && window.innerWidth < 600;
+    const isMobile = useMobileLayout();
     const BUTTON_OFFSET = 4;
 
     const [account, setAccount] = useState(null);
@@ -491,7 +493,7 @@ export default function RulePage({ data, theme }) {
         <AppShell theme={theme} noPadding>
             <div style={pageLayoutStyle}>
                 <SiteHeader theme={theme} />
-                <div style={pageShellStyle}>
+                {isMobile ? <MobileRuleContent data={data} theme={theme} formatMistake={formatMistakeBullet} /> : <div style={pageShellStyle}>
                     <main style={container}>
                 <div style={sectionsCanvas}>
                     <section style={ruleContentStyle}>
@@ -508,7 +510,7 @@ export default function RulePage({ data, theme }) {
                 </div>
 
                     </main>
-                </div>
+                </div>}
 
                 <FooterBar theme={theme} />
             </div>

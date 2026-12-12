@@ -6,7 +6,7 @@ import {setPaymentIntent} from "../../services/dataService.js";
 import {syncPrevAccountInfoToLS} from "../../services/marathonService.js";
 import {trackMetaEvent} from "../../services/gaService.js";
 import { Button } from "../Buttons.jsx";
-import { Check } from "@phosphor-icons/react";
+import { Check } from "../IonicIcons.jsx";
 
 export default function PaymentSuccess() {
     const navigate = useNavigate();
@@ -121,7 +121,7 @@ export default function PaymentSuccess() {
                     </div>
 
                     <div style={{display: "flex", alignItems: "flex-start", gap: 12}}>
-                        <div style={logoStyle(64)}>Good Lang</div>
+                        <div style={logoStyle(64)}>GoodLang</div>
                     </div>
                 </div>
 

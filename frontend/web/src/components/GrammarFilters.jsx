@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from "react";
-import {MagnifyingGlass, X} from "@phosphor-icons/react";
+import {MagnifyingGlass, X} from "./IonicIcons.jsx";
 import {mobileCopy as t} from "./mobile/mobileCopy.js";
 
 const LEVELS = [{id: "all", label: "All"}, {id: "beginner", label: "Beginner"},
@@ -7,7 +7,7 @@ const LEVELS = [{id: "all", label: "All"}, {id: "beginner", label: "Beginner"},
 
 export default function GrammarFilters({filterLevel, onLevelChange, query, onQueryChange, weakOnly, onToggleWeak,
     levelLabel = "Grammar level", searchLabel = "Search grammar rules", searchPlaceholder = "Search grammar rules…",
-    searchId = "grammar-search"}) {
+    searchId = "grammar-search", levels = LEVELS}) {
     const [searchOpen, setSearchOpen] = useState(Boolean(query));
     const searchRef = useRef(null);
     const searchButtonRef = useRef(null);
@@ -18,7 +18,7 @@ export default function GrammarFilters({filterLevel, onLevelChange, query, onQue
     return <div className="grammar-filter-area">
         <div className="grammar-toolbar">
             <div className="grammar-levels" role="group" aria-label={levelLabel}>
-                {LEVELS.map((level) => <button key={level.id} type="button" aria-pressed={filterLevel === level.id}
+                {levels.map((level) => <button key={level.id} type="button" aria-pressed={filterLevel === level.id}
                     onClick={() => onLevelChange(level.id)}>{level.label}</button>)}
             </div>
             <div className="grammar-filter-actions">

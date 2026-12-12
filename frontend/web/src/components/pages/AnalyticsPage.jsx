@@ -1,3 +1,4 @@
+import useMobileLayout from "../mobile/useMobileLayout.js";
 import {useEffect, useMemo, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {computeKPIs, statusOf} from "./analyticsLogic";
@@ -12,13 +13,14 @@ import GrammarFilters from "../GrammarFilters.jsx";
 import GrammarRules from "../training/GrammarRules.jsx";
 import MobileRuleSheet from "../mobile/MobileRuleSheet.jsx";
 import {mobileCopy as t} from "../mobile/mobileCopy.js";
+import {CATALOGUE_LEVEL_FILTERS, matchesCatalogueLevel} from "../../utils/catalogueLevels.js";
 import "./grammar.css";
 
-const LEVEL_GROUPS = {beginner: ["A1"], intermediate: ["A2", "B1"], advanced: ["B2"]};
 const LEVEL_NAMES = {A1: "Beginner", A2: "Intermediate", B1: "Intermediate", B2: "Advanced"};
 
 export default function AnalyticsPage({theme}) {
     const navigate = useNavigate();
+    const isMobile = useMobileLayout();
     const [rules, setRules] = useState(() => [...getAllStatistics()]);
     const [filterLevel, setFilterLevel] = useState("all");
     const [weakOnly, setWeakOnly] = useState(false);
@@ -48,7 +50,7 @@ export default function AnalyticsPage({theme}) {
 
     const filteredRules = useMemo(() => {
         const search = query.trim().toLowerCase();
-        return rules.filter((rule) => (filterLevel === "all" || LEVEL_GROUPS[filterLevel]?.includes(rule.level))
+        return rules.filter((rule) => matchesCatalogueLevel(rule.level, filterLevel)
             && (!search || rule.ruleName.toLowerCase().includes(search))
             && (!weakOnly || statusOf(rule).cls === "bad"));
     }, [rules, filterLevel, query, weakOnly]);
@@ -59,7 +61,7 @@ export default function AnalyticsPage({theme}) {
         let level = inferUserLevel()?.level || "A1";
         if (level === "A1" && accuracy > 40) level = "A2";
         if (level !== "B2" && accuracy > 85) level = "B2";
-        return {level: LEVEL_NAMES[level] || "Beginner", attempts: kpis.totalAttempts};
+        return {level: LEVEL_NAMES[level] || "Beginner"};
     }, [rules]);
 
     const openRule = (row) => {
@@ -70,17 +72,16 @@ export default function AnalyticsPage({theme}) {
     const filterKey = JSON.stringify([filterLevel, weakOnly, query]);
 
     return <AppShell theme={theme} noPadding>
-        <div className="grammar-layout">
+        <div className="grammar-layout grammar-catalogue">
             <SiteHeader theme={theme} showPracticeButton />
             <main className="grammar-page">
                 <h1 className="grammar-sr-only">{t("Граматика", "Grammar")}</h1>
                 <p className="grammar-overview" aria-label={t("Ваш прогрес у граматиці", "Your grammar progress")}>
-                    <strong>{summary.level}</strong><span aria-hidden="true">·</span>
-                    <span>{summary.attempts} {t("спроб", summary.attempts === 1 ? "attempt" : "attempts")}</span>
+                    <span className="grammar-level-label">Your level:</span><strong>{summary.level}</strong>
                 </p>
-                <GrammarFilters filterLevel={filterLevel} onLevelChange={setFilterLevel}
+                <GrammarFilters levels={CATALOGUE_LEVEL_FILTERS} filterLevel={filterLevel} onLevelChange={setFilterLevel}
                     query={query} onQueryChange={setQuery} weakOnly={weakOnly} onToggleWeak={() => setWeakOnly((value) => !value)} />
-                <GrammarRules key={filterKey} rows={filteredRules} theme={theme} onOpenRule={openRule}
+                <GrammarRules pageSize={isMobile ? 8 : undefined} key={filterKey} rows={filteredRules} theme={theme} onOpenRule={openRule}
                     onPractiseRule={(row) => navigate(`/rule/${encodeURIComponent(row.rule)}#practice`)} onClearFilters={clearFilters} />
             </main>
             <FooterBar theme={theme} />

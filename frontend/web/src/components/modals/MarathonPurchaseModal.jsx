@@ -9,7 +9,7 @@ import MarathonPlanner from "../training/MarathonPlanner.jsx";
 import {clearAllBodyScrollLocks, disableBodyScroll, enableBodyScroll} from "body-scroll-lock";
 import { Button } from "../Buttons.jsx";
 import {ACTION_TYPES} from "../../utils/constants.js"; // ✅ reuse same Stripe singleton loader
-import { X } from "@phosphor-icons/react";
+import { X } from "../IonicIcons.jsx";
 
 export default function MarathonPurchaseModal({
                                                   open,
