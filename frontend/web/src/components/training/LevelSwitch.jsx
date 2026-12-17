@@ -226,7 +226,7 @@ export default function LevelSwitch({
         justifyContent: "center",
         gap: 10,
         whiteSpace: "normal",
-        boxShadow: selected ? "0 12px 28px rgba(116, 119, 184, 0.16)" : "none",
+        boxShadow: selected ? "0 12px 28px rgba(89, 121, 66, 0.16)" : "none",
     });
 
     const recommendedBadgeStyle = (selected) => ({
@@ -282,8 +282,8 @@ export default function LevelSwitch({
             >
                 {variant !== "header" && (
                     isCalibrationNow
-                        ? <LockKey size={18} weight="bold" style={iconStyle(true)} aria-hidden />
-                        : <GearSix size={18} weight="bold" style={iconStyle(false)} aria-hidden />
+                        ? <LockKey size="inline" style={iconStyle(true)} aria-hidden />
+                        : <GearSix size="inline" style={iconStyle(false)} aria-hidden />
                 )}
 
                 {getLabel(selectedOption.label)}

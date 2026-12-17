@@ -1,3 +1,4 @@
+import {FONT_WEIGHTS} from "../../../../../shared/fontFamily.js";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "../IonicIcons.jsx";
@@ -166,6 +167,7 @@ export default function ModalShell({
 
     return createPortal(
         <div
+            className="modal-shell-backdrop"
             style={{
                 position: "fixed",
                 top: visualViewport.top,
@@ -178,7 +180,7 @@ export default function ModalShell({
                 zIndex,
                 paddingBottom: "env(safe-area-inset-bottom)",
                 paddingTop: "env(safe-area-inset-top)",
-                background: "rgba(248, 249, 252, 0.66)",
+                background: "rgba(247, 247, 245, 0.66)",
                 backdropFilter: "blur(8px)",
                 WebkitBackdropFilter: "blur(8px)",
                 boxSizing: "border-box",
@@ -191,6 +193,10 @@ export default function ModalShell({
                 id={modalId}
                 ref={panelRef}
                 className="modal-shell-scroll"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={title ? `${modalId}-title` : undefined}
+                aria-label={typeof title === "string" ? title : undefined}
                 style={{
                     position: "relative",
                     background: surface,
@@ -199,7 +205,7 @@ export default function ModalShell({
                     border: `${modalShellTokens.panelBorderWidth}px solid ${border}`,
                     width,
                     maxWidth,
-                    boxShadow: "0 24px 80px rgba(31, 36, 54, 0.14)",
+                    boxShadow: "0 24px 80px rgba(28, 28, 26, 0.14)",
                     display: hidden ? "none" : "block",
                     maxHeight: "calc(100% - 24px)",
                     overflowY: "scroll",
@@ -218,6 +224,7 @@ export default function ModalShell({
                         type="button"
                         onClick={handleClose}
                         aria-label="Close modal"
+                        className="modal-shell-close"
                         disabled={closeDisabled}
                         style={{
                             position: "absolute",
@@ -236,21 +243,21 @@ export default function ModalShell({
                             opacity: closeDisabled ? 0.6 : 1,
                         }}
                     >
-                        <X size={28} weight="regular" aria-hidden />
+                        <X size="control" aria-hidden />
                     </button>
                 )}
 
                 {(title || subtitle) && (
-                    <div style={{ marginBottom: 28 }}>
+                    <div className="modal-shell-heading" style={{ marginBottom: 28 }}>
                         {title && (
-                            <h2
+                            <h2 id={`${modalId}-title`} className="modal-shell-title"
                                 style={{
                                     textAlign: "left",
                                     margin: 0,
                                     color: text,
                                     fontFamily: "var(--font-family-base)",
                                     fontSize: "clamp(2rem, 6vw, 3rem)",
-                                    fontWeight: 800,
+                                    fontWeight: FONT_WEIGHTS.bold,
                                     lineHeight: 1.05,
                                     letterSpacing: 0,
                                     ...titleStyle,
@@ -261,12 +268,12 @@ export default function ModalShell({
                         )}
 
                         {subtitle && (
-                            <p
+                            <p className="modal-shell-subtitle"
                                 style={{
                                     margin: "10px 0 0",
                                     color: muted,
                                     fontFamily: "var(--font-family-base)",
-                                    fontWeight: 400,
+                                    fontWeight: FONT_WEIGHTS.regular,
                                     opacity: 1,
                                     fontSize: "1rem",
                                     lineHeight: 1.45,
@@ -280,7 +287,7 @@ export default function ModalShell({
                     </div>
                 )}
 
-                <div style={contentStyle}>{children}</div>
+                <div className="modal-shell-content" style={contentStyle}>{children}</div>
                 {footer}
             </div>
 
@@ -294,7 +301,7 @@ export default function ModalShell({
                         width: 4,
                         height: scrollIndicator.trackHeight,
                         borderRadius: 999,
-                        background: "rgba(32, 36, 58, 0.14)",
+                        background: "rgba(28, 28, 26, 0.14)",
                         pointerEvents: "none",
                         zIndex: zIndex + 2,
                     }}
@@ -304,7 +311,7 @@ export default function ModalShell({
                             width: "100%",
                             height: scrollIndicator.thumbHeight,
                             borderRadius: 999,
-                            background: "rgba(64, 69, 96, 0.62)",
+                            background: "rgba(118, 118, 118, 0.62)",
                             transform: `translateY(${scrollIndicator.thumbOffset}px)`,
                         }}
                     />

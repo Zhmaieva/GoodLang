@@ -420,6 +420,7 @@ export function getOverallAccuracy() {
         a2: { low: 30, cap: 55 },
         b1: { low: 55, cap: 80 },
         b2: { low: 80, cap: 100 },
+        c1: { low: 80, cap: 100 },
     };
 
     const band = BANDS[curLvl] ?? BANDS.a1;
@@ -438,7 +439,8 @@ export function getOverallAccuracy() {
         a1: ["b2", "b1", "a2"],
         a2: ["b2", "b1"],
         b1: ["b2"],
-        b2: [],
+        b2: ["c1"],
+        c1: [],
     };
 
     for (const lvlAbove of ABOVE[curLvl] ?? []) {
@@ -478,7 +480,7 @@ export function getLearnedRulesCount() {
 }
 
 /**
- * Infer user's level from stored answers, collapsing CEFR bands (A1..B2)
+ * Infer user's level from stored answers, collapsing CEFR bands (A1..C1)
  * into GoodLang levels (beginner/intermediate/advanced).
  *
  * Options you can tweak:
@@ -491,7 +493,7 @@ export function inferUserLevel() {
         levelBands = {
             beginner: ["A1"],
             intermediate: ["A2", "B1"],
-            advanced: ["B2"],
+            advanced: ["B2", "C1"],
         },
 
         // Minimum total attempts required to "trust" a level
@@ -602,12 +604,15 @@ export function inferUserLevel() {
         });
     }
 
-    // Group answers by GoodLang level:
-    // 1) If answer.level is already a GoodLang level → use it
-    // 2) Else if answer.level is CEFR → collapse via cefrToStep
-    // 3) Else infer by rule → credit to all step levels that contain that rule
+    // Group answers by current catalogue membership before legacy level metadata.
+    // Stored level metadata remains available as a fallback.
     const byLevel = new Map(stepLevels.map((l) => [l, []]));
     for (const a of answers) {
+        const catalogueLevels = ruleToLevels.get(a?.rule);
+        if (catalogueLevels?.length) {
+            for (const level of catalogueLevels) byLevel.get(level)?.push(a);
+            continue;
+        }
         const raw = a?.level;
         let targetLevel = null;
 

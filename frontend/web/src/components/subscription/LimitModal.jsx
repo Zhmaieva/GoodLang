@@ -39,6 +39,7 @@ export const logoStyle = (size) => ({
 });
 
 export default function LimitModal({
+                                       title,
                                        subscribeIntent = false,
                                        isLimitReached,
                                        theme,
@@ -279,7 +280,7 @@ export default function LimitModal({
 
     if (isMobile) {
         return <>
-            {!loginModalOpen && <MobileSubscriptionSheet account={account} loading={loading} priceLoading={accountLoading} accountError={accountError} checkoutError={checkoutError}
+            {!loginModalOpen && <MobileSubscriptionSheet title={title} account={account} loading={loading} priceLoading={accountLoading} accountError={accountError} checkoutError={checkoutError}
                 onRetry={() => loadAccountInfo().catch(() => {})} onSubscribe={handleSubscribe}
                 onSignIn={async () => {
                     try {
@@ -296,7 +297,7 @@ export default function LimitModal({
         <>
             {
                 !loginModalOpen && (
-                    <div
+                    <div className="gl-plan-backdrop"
                         style={{
                             position: "fixed",
                             inset: 0,
@@ -304,7 +305,7 @@ export default function LimitModal({
                             alignItems: "center",
                             justifyContent: "center",
                             zIndex: 9999,
-                            background: "rgba(248, 249, 252, 0.66)",
+                            background: "rgba(247, 247, 245, 0.66)",
                             paddingBottom: "env(safe-area-inset-bottom)",
                             paddingTop: "env(safe-area-inset-top)",
                             backdropFilter: "blur(8px)",
@@ -312,7 +313,7 @@ export default function LimitModal({
                         }}
                         onClick={onCloseHandler}
                     >
-                        <div
+                        <div className="gl-plan-dialog" role="dialog" aria-modal="true" aria-label={title || "Learn faster"}
                             style={{
                                 background: theme.surface,
                                 padding: 40,
@@ -321,7 +322,7 @@ export default function LimitModal({
                                 width: "90%",
                                 maxWidth: 520,
                                 textAlign: "center",
-                                boxShadow: "0 24px 80px rgba(31, 36, 54, 0.14)",
+                                boxShadow: "0 24px 80px rgba(28, 28, 26, 0.14)",
                                 display: !isPaying ? "block" : "none",
                                 position: "relative",
                                 fontFamily: "var(--font-family-base)",
@@ -352,8 +353,9 @@ export default function LimitModal({
                                     WebkitTouchCallout: "none",
                                 }}
                                 aria-label="Close"
+                                className="gl-plan-close"
                             >
-                                <X size={28} weight="regular" aria-hidden />
+                                <X size="control" aria-hidden />
                             </button>
 
                             {account?.email && (
@@ -380,14 +382,14 @@ export default function LimitModal({
                                 <div style={{display: "flex", flexDirection: "column"}}>
                                     {/* ✅ TITLE SWITCH */}
                                     {!featurePdf && (!hasEnoughEval || improvePct === null) && (
-                                        <h2 style={modalTitleStyle}>
-                                            {"Learn faster"}
+                                        <h2 className="gl-plan-title" style={modalTitleStyle}>
+                                            {title || "Learn faster"}
                                         </h2>
                                     )}
 
                                     {!featurePdf && hasEnoughEval && improvePct != null && (
-                                        <h2 style={modalTitleStyle}>
-                                            Learn faster
+                                        <h2 className="gl-plan-title" style={modalTitleStyle}>
+                                            {title || "Learn faster"}
 
                                             {/*<span style={{ position: "relative" }}>*/}
                                             {/*    <h2*/}
@@ -425,7 +427,7 @@ export default function LimitModal({
                                             {/*                top: "130%",*/}
                                             {/*                left: "25%",*/}
                                             {/*                transform: "translateX(-25%)",*/}
-                                            {/*                background: "#fffdf8",*/}
+                                            {/*                background: "#ffffff",*/}
                                             {/*                borderRadius: 12,*/}
                                             {/*                boxShadow: `3px 3px 0 ${theme.accentDark}`,*/}
                                             {/*                padding: "10px 12px",*/}
@@ -449,12 +451,12 @@ export default function LimitModal({
                                     )}
 
                                     {featurePdf && (
-                                        <h2 style={modalTitleStyle}>
+                                        <h2 className="gl-plan-title" style={modalTitleStyle}>
                                             {"All learning tools"}
                                         </h2>
                                     )}
 
-                                    <p style={{
+                                    <p className="gl-plan-price" style={{
                                         marginBottom: 0,
                                         marginTop: 8,
                                         marginLeft: 0,
@@ -497,7 +499,7 @@ export default function LimitModal({
 
                             </div>
 
-                            <div style={{textAlign: "left", margin: "0 0 28px 0", maxWidth: 360}}>
+                            <div className="gl-plan-benefits" style={{textAlign: "left", margin: "0 0 28px 0", maxWidth: 360}}>
                                 <ul style={{
                                     listStyle: "none",
                                     padding: 0,
@@ -512,40 +514,40 @@ export default function LimitModal({
                                         <>
                                             <li style={benefitItemStyle}>
                                                 <span style={benefitMarkerStyle} aria-hidden>
-                                                    <Check size={18} weight="bold" />
+                                                    <Check size="inline" />
                                                 </span>
                                                 1800+ PDF exercises
                                             </li>
                                             <li style={benefitItemStyle}>
                                                 <span style={benefitMarkerStyle} aria-hidden>
-                                                    <Check size={18} weight="bold" />
+                                                    <Check size="inline" />
                                                 </span>
                                                 No watermarks on PDFs
                                             </li>
 
                                             <li style={benefitItemStyle}>
                                                 <span style={benefitMarkerStyle} aria-hidden>
-                                                    <Check size={18} weight="bold" />
+                                                    <Check size="inline" />
                                                 </span>
                                                 Priority support
                                             </li>
 
                                             <li style={benefitItemStyle}>
                                                 <span style={benefitMarkerStyle} aria-hidden>
-                                                    <Check size={18} weight="bold" />
+                                                    <Check size="inline" />
                                                 </span>
                                                 Unlimited training
                                             </li>
                                             <li style={benefitItemStyle}>
                                                 <span style={benefitMarkerStyle} aria-hidden>
-                                                    <Check size={18} weight="bold" />
+                                                    <Check size="inline" />
                                                 </span>
                                                 Cloud progress saving
                                             </li>
 
                                             <li style={benefitItemStyle}>
                                                 <span style={benefitMarkerStyle} aria-hidden>
-                                                    <Check size={18} weight="bold" />
+                                                    <Check size="inline" />
                                                 </span>
                                                 Cancel anytime
                                             </li>
@@ -556,21 +558,21 @@ export default function LimitModal({
                                         <>
                                             <li style={benefitItemStyle}>
                                                 <span style={benefitMarkerStyle} aria-hidden>
-                                                    <Check size={18} weight="bold" />
+                                                    <Check size="inline" />
                                                 </span>
                                                 Unlimited training
                                             </li>
 
                                             <li style={benefitItemStyle}>
                                                 <span style={benefitMarkerStyle} aria-hidden>
-                                                    <Check size={18} weight="bold" />
+                                                    <Check size="inline" />
                                                 </span>
                                                 Cloud progress saving
                                             </li>
 
                                             <li style={benefitItemStyle}>
                                                 <span style={benefitMarkerStyle} aria-hidden>
-                                                    <Check size={18} weight="bold" />
+                                                    <Check size="inline" />
                                                 </span>
                                                 Priority support
                                             </li>
@@ -586,7 +588,7 @@ export default function LimitModal({
 
                                             <li style={benefitItemStyle}>
                                                 <span style={benefitMarkerStyle} aria-hidden>
-                                                    <Check size={18} weight="bold" />
+                                                    <Check size="inline" />
                                                 </span>
                                                 Cancel anytime
                                             </li>
@@ -596,7 +598,7 @@ export default function LimitModal({
                             </div>
 
                         <div style={{display: "flex", flexDirection: "column", gap: 12}}>
-                            <Button
+                            <Button className="gl-plan-subscribe"
                                 variant="offset"
                                 compact
                                 fullWidth
@@ -610,7 +612,7 @@ export default function LimitModal({
                                 {loading ? "Loading…" : "Subscribe"}
                             </Button>
 
-                                <Button
+                                <Button className="gl-plan-signin"
                                     variant="offset"
                                     compact
                                     fullWidth
@@ -639,7 +641,7 @@ export default function LimitModal({
                                 background: theme.surface,
                                 borderRadius: theme.radius * 1.2,
                                 border: `1px solid ${theme.border}`,
-                                boxShadow: "0 24px 80px rgba(31, 36, 54, 0.14)",
+                                boxShadow: "0 24px 80px rgba(28, 28, 26, 0.14)",
                                 maxHeight: "75%",
                                 overflow: "auto",
                             }}

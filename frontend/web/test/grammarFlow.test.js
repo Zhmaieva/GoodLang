@@ -470,3 +470,27 @@ test("an in-flight sync does not erase a new grammar answer", async () => {
     assert.equal(getAnswers().length, 2);
     assert.equal(stat().status, "learned");
 });
+
+test("reclassified C1 rules retain old B2 attempts, mastery and review history", () => {
+    const moved = ["CLEFT_SENTENCES", "THIRD_CONDITIONAL_VARIATIONS"];
+    for (const rule of moved) {
+        addAnswer([0], [rule], "B2", {practiceId: `legacy-${rule}`, sentence: "A previous exercise.", now: start});
+    }
+    const answersBefore = JSON.stringify(getAnswers());
+    const masteriesBefore = getGrammarMasteries();
+    const rows = getAllStatistics();
+    assert.equal(rows.length, 90);
+    for (const rule of moved) {
+        const row = rows.find((row) => row.rule === rule);
+        assert.equal(row.level, "C1");
+        assert.equal(row.attemptsNumber, 1);
+        assert.equal(row.accuracy, 0);
+        assert.equal(row.status, "needs practice");
+        assert.deepEqual(row.mastery, masteriesBefore[rule]);
+        assert.equal(chooseTranslationTargets({rulePool: moved, fixedRule: rule, now: start}).rule, rule);
+    }
+    const inferred = inferUserLevel();
+    assert.equal(inferred.levels.find((item) => item.level === "C1").attempts, 2);
+    assert.equal(inferred.levels.find((item) => item.level === "B2").attempts, 0);
+    assert.equal(JSON.stringify(getAnswers()), answersBefore);
+});

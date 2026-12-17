@@ -152,7 +152,7 @@ export default function MarathonPurchaseModal({
                             alignItems: "center",
                             justifyContent: "center",
                             zIndex: 9998,
-                            background: "rgba(248, 249, 252, 0.66)",
+                            background: "rgba(247, 247, 245, 0.66)",
                             paddingBottom: "env(safe-area-inset-bottom)",
                             paddingTop: "env(safe-area-inset-top)",
                             backdropFilter: "blur(8px)",
@@ -183,7 +183,7 @@ export default function MarathonPurchaseModal({
                         background: theme.surface,
                         borderRadius: theme.radius * 1.2,
                         border: `1px solid ${theme.border}`,
-                        boxShadow: "0 24px 80px rgba(31, 36, 54, 0.14)",
+                        boxShadow: "0 24px 80px rgba(28, 28, 26, 0.14)",
 
                         // ✅ make it usable on mobile
                         maxHeight: window.innerWidth < 400 ? "75vh" : "85vh",
@@ -201,7 +201,7 @@ export default function MarathonPurchaseModal({
                                 maxWidth: 520,
 
                                 textAlign: "center",
-                                boxShadow: "0 24px 80px rgba(31, 36, 54, 0.14)",
+                                boxShadow: "0 24px 80px rgba(28, 28, 26, 0.14)",
                             }}
                             onClick={(e) => e.stopPropagation()}
                         >
@@ -231,7 +231,7 @@ export default function MarathonPurchaseModal({
                                         opacity: loading ? 0.6 : 1,
                                     }}
                                 >
-                                    <X size={28} weight="regular" aria-hidden />
+                                    <X size="control" aria-hidden />
                                 </p>
                             </div>
 
@@ -297,10 +297,10 @@ export default function MarathonPurchaseModal({
                                             fontSize: "clamp(0.95rem, 3.5vw, 1rem)",
                                             lineHeight: 1,
                                             borderRadius: 14,
-                                            background: (loading || safeRuleIds.length !== 7) ? "#999" : theme.accent,
+                                            background: (loading || safeRuleIds.length !== 7) ? "#999" : theme.dark,
                                             color: "#fff",
                                             border: "1px solid transparent",
-                                            boxShadow: "0 12px 28px rgba(116, 119, 184, 0.16)",
+                                            boxShadow: "0 12px 28px rgba(89, 121, 66, 0.16)",
                                             fontFamily: 'var(--font-family-base)',
                                             whiteSpace: "nowrap",
                                             opacity: (loading || safeRuleIds.length !== 7) ? 0.7 : 1,

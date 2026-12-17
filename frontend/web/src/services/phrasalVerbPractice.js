@@ -10,7 +10,7 @@ export function isPhrasalVerbExercise(exercise) {
 export function vocabularyExerciseInstruction(exercise) {
     return isPhrasalVerbExercise(exercise)
         ? ["Використай фразове дієслово.", "Use a phrasal verb."]
-        : ["Практика словникового запасу.", "Vocabulary practice."];
+        : ["", ""];
 }
 
 export function hasUnusedTargetPhrasalVerb(exercise, assessment) {

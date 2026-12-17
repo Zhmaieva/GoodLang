@@ -1,3 +1,8 @@
+import {createAssessmentTiming, measureAssessmentStage} from "../core/assessmentTiming.js";
+import {backgroundTasks} from "../core/backgroundTasks.js";
+import {getVerifiedInitialTranslationSample} from "../../shared/initialTranslationTask.mjs";
+import {evaluateCampaignTranslation} from "../core/campaignAssessment.js";
+import {getCampaignExercise, CAMPAIGN_EXERCISE_VERSION} from "../../shared/campaignExercises.mjs";
 import { randomUUID } from "node:crypto";
 import {
     evaluateTranslationPractice, generateTranslationSample, OPENAI_QUICK_CHECK_MODEL, OPENAI_RUNTIME_MODEL,
@@ -13,12 +18,12 @@ import {GrammarRule, LEVEL_RULES} from "../core/rules.js";
 import {getGrammarVariant, getGrammarVariants} from "../../shared/grammarVariants.mjs";
 import {answerNextMarathonTaskByRuleId} from "../database/repositories/marathonsRepository.js";
 import {getAccountById} from "../database/repositories/accountsRepository.js";
-import {buildSentenceCacheKey, getCachedTranslationSample} from "../core/generatedSentenceCache.js";
+import {buildSentenceCacheKey, getCachedTranslationSample, recordTranslationReceipt} from "../core/generatedSentenceCache.js";
 
 const name = "translations";
 const PROJECT_RULES = Object.freeze(Object.values(GrammarRule));
 const PROJECT_RULE_SET = new Set(PROJECT_RULES);
-const PRACTICE_LEVELS = new Set(["A1", "A2", "B1", "B2"]);
+const PRACTICE_LEVELS = new Set(Object.keys(LEVEL_RULES));
 const PRACTICE_REASONS = new Set(["review", "consolidate", "new"]);
 
 function parsePractice(value) {
@@ -39,10 +44,12 @@ function parsePractice(value) {
     return {
         id: typeof id === "string" ? id.slice(0, 80) : "",
         focus,
+        ...(Object.hasOwn(value, "initialVersion") && {initialVersion: value.initialVersion}),
         rule: focus === "grammar" ? rule : null,
         ...(focus === "grammar" && {variantId: value.variantId || getGrammarVariants(rule)[0]?.id}),
         target: focus === "word"
             ? { id: `${word}:${meaning}`, word, meaning, level: PRACTICE_LEVELS.has(target.level) ? target.level : "A1" } : null,
+        ...(typeof value.receiptKey === "string" && /^[a-f0-9]{64}$/.test(value.receiptKey) && {receiptKey: value.receiptKey}),
         ...(typeof value.sampleKey === "string" && /^[a-f0-9]{64}$/.test(value.sampleKey) && {sampleKey: value.sampleKey}),
         ...(PRACTICE_LEVELS.has(value.generationLevel) && {generationLevel: value.generationLevel}),
         recentSentences: strings(value.recentSentences, 5),
@@ -139,6 +146,7 @@ async function buildRuntimeTask({
                                     level,
                                     userLocale,
                                     model,
+                                    getModel,
                                     avoidSentence,
                                     vocabularyWord,
                                     practice,
@@ -159,33 +167,39 @@ async function buildRuntimeTask({
     // The personalized client retries without advancing the exercise focus.
     const maxAttempts = practice ? 1 : 3;
     const sample = await getCachedTranslationSample(generationOptions, async () => {
+        const selectedModel = model || await getModel?.() || OPENAI_RUNTIME_MODEL;
         for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
             try {
-                return await generateTranslationSample(generationOptions);
+                return await generateTranslationSample({...generationOptions, model: selectedModel});
             } catch (error) {
                 if (error.code !== "AI_PRACTICE_PAIR" || attempt === maxAttempts) throw error;
             }
         }
     });
 
+    const exercise = practice ? {
+        id: randomUUID(), focus: practice.focus, rule: sample.rules[0] ?? null, target: sample.target ?? practice.target,
+        sampleKey: buildSentenceCacheKey(generationOptions), generationLevel: level,
+        ...(practice.focus === "grammar" && {variantId: sample.variantId || practice.variantId}),
+        reason: practice.reason, examples: sample.en, context: sample.context,
+        level: practice.focus === "grammar" ? getRuleLevel(sample.rules[0]) ?? level : level,
+        ...(sample.targetUses && {targetUses: sample.targetUses}),
+    } : null;
+    const receiptKey = exercise ? await recordTranslationReceipt({exercise, sample, source: sample.text, locale: userLocale}) : null;
     return {
         taskType: 0,
         rules: sample.rules,
         textToTranslate: sample.text,
         textToTranslateOriginal: sample.text,
         hint: sample.hint,
-        ...(practice && {
-            exercise: {
-                id: randomUUID(), focus: practice.focus, rule: sample.rules[0] ?? null, target: sample.target ?? practice.target,
-                sampleKey: buildSentenceCacheKey(generationOptions), generationLevel: level,
-                ...(practice.focus === "grammar" && {variantId: sample.variantId || practice.variantId}),
-                reason: practice.reason, examples: sample.en, context: sample.context,
-                level: practice.focus === "grammar" ? getRuleLevel(sample.rules[0]) ?? level : level,
-                ...(sample.targetUses && {targetUses: sample.targetUses}),
-            },
-        }),
+        ...(exercise && {exercise: {...exercise, ...(receiptKey && {receiptKey})}}),
         options: undefined,
     };
+}
+
+async function saveMarathonAssessment(accountId, rule) {
+    const account = await getAccountById(accountId);
+    if (account && account.status !== "free") await answerNextMarathonTaskByRuleId(accountId, rule);
 }
 
 export const translationsController = {
@@ -193,6 +207,7 @@ export const translationsController = {
         app.get(`/${name}/`, authMiddleware, async (req, res, next) => {
             return this.handleTranslationRequest(req, res, next);
         });
+        app.post(`/${name}/campaign`, authMiddleware, (req, res, next) => this.handleCampaignRequest(req, res, next));
         app.post(`/${name}/practice`, authMiddleware, async (req, res, next) => {
             return this.handleTranslationRequest(req, res, next);
         });
@@ -201,55 +216,89 @@ export const translationsController = {
         });
     },
 
+    handleCampaignRequest: async function (req, res, next, {
+        checkLimit = checkTranslationLimit, recordUsage = recordTranslationUsage, evaluate = evaluateCampaignTranslation,
+        createTiming = createAssessmentTiming,
+    } = {}) {
+        const timing = createTiming();
+        const send = (status, body) => {timing?.finish(res); return res.status(status).json(body);};
+        try {
+            const {id, answer, version} = req.body || {};
+            if (!getCampaignExercise(id) || typeof answer !== "string" || !answer.trim() || answer.length >= 200) {
+                return send(400, {code: "CAMPAIGN_INPUT", message: "Invalid campaign exercise answer."});
+            }
+            if (version !== CAMPAIGN_EXERCISE_VERSION) return send(409, {
+                code: "CAMPAIGN_OUTDATED", message: "Reload this exercise to use the current version.",
+            });
+            const availability = await measureAssessmentStage(timing, "quota_check", () => checkLimit(req.user.id, true));
+            if (!availability.allowed) return send(429, {...availability, message: "Free translation limit reached."});
+            const assessment = await measureAssessmentStage(timing, "assessment", () => evaluate({id, answer, timing}));
+            if (assessment.meaning !== "uncertain") {
+                const remaining = await measureAssessmentStage(timing, "quota_consume", () => checkLimit(req.user.id, false));
+                if (!remaining.allowed) return send(429, {...remaining, message: "Free translation limit reached."});
+                await measureAssessmentStage(timing, "usage", () => recordUsage(req.user.id, 0));
+            }
+            return send(200, {assessment, allowed: true});
+        } catch (error) {timing?.finish(res); next(error);}
+    },
+
     handleQuickEvaluationRequest: async function (_req, res) {
         return res.status(410).json({code: "PRACTICE_UNAVAILABLE", message: "Reload the updated trainer."});
     },
 
-    handleTranslationRequest: async function (req, res, next, {skipCoach = false, checkLimit = checkTranslationLimit} = {}) {
+    handleTranslationRequest: async function (req, res, next, {
+        skipCoach = false, checkLimit = checkTranslationLimit, recordUsage = recordTranslationUsage,
+        evaluate = evaluateTranslationPractice, saveProgress = saveMarathonAssessment, background = backgroundTasks,
+        createTiming = createAssessmentTiming,
+    } = {}) {
+        const timing = req.body?.textToTranslate ? createTiming() : null;
+        const send = (status, body) => {timing?.finish(res); return res.status(status).json(body);};
         try {
             // Obsolete clients must not trigger the former quick + coach + vocabulary pipeline.
-            if (req.method !== "POST") return res.status(410).json({code: "PRACTICE_UNAVAILABLE", message: "Reload the updated trainer."});
+            if (req.method !== "POST") return send(410, {code: "PRACTICE_UNAVAILABLE", message: "Reload the updated trainer."});
             const accountId = req.user.id;
             const {level, rules, translation, textToTranslate, skip, task_type = 0, userLocale = "uk-UA",
                 avoidSentence = "", vocabularyWord = "", practice} = req.body || {};
-            if (Number(task_type) !== 0) return res.status(410).json({code: "PRACTICE_UNAVAILABLE", message: "Use translation practice."});
+            if (Number(task_type) !== 0) return send(410, {code: "PRACTICE_UNAVAILABLE", message: "Use translation practice."});
             const rulesArr = normalizeRulesInput(rules);
             const currentSkip = parseSkip(skip);
             const practiceData = parsePractice(practice);
             if (!practiceData || (practiceData.focus === "grammar" ? practiceData.rule !== rulesArr[0] : rulesArr.length > 0)) {
-                return res.status(400).json({message: "Invalid exercise targets."});
+                return send(400, {message: "Invalid exercise targets."});
             }
             if (textToTranslate && (!practiceData.id || typeof translation !== "string" || !translation.trim()
                 || translation.length >= 200 || typeof textToTranslate !== "string" || textToTranslate.length > 300)) {
-                return res.status(400).json({message: "Invalid exercise answer."});
+                return send(400, {message: "Invalid exercise answer."});
             }
-            const availability = skipCoach ? {allowed: true, waitTimeSeconds: 0} : await checkLimit(accountId, true);
-            if (!availability.allowed) return res.status(429).json({...availability, message: "Free translation limit reached."});
+            if (Object.hasOwn(practiceData, "initialVersion") && (!textToTranslate
+                || !getVerifiedInitialTranslationSample({exercise: practiceData, source: textToTranslate, locale: userLocale}))) {
+                return send(409, {code: "PRACTICE_UNAVAILABLE", message: "Reload this exercise to use the current version."});
+            }
+            const availability = skipCoach ? {allowed: true, waitTimeSeconds: 0} : await measureAssessmentStage(timing, "quota_check", () => checkLimit(accountId, true));
+            if (!availability.allowed) return send(429, {...availability, message: "Free translation limit reached."});
 
             if (!textToTranslate) {
                 const task = await buildRuntimeTask({taskType: 0, targetRules: rulesArr,
                     level: PRACTICE_LEVELS.has(level) ? level : getRuleLevel(rulesArr[0]) ?? "A1",
-                    userLocale, model: await selectRuntimeModelForAccount(accountId), avoidSentence, practice: practiceData,
+                    userLocale, getModel: () => selectRuntimeModelForAccount(accountId), avoidSentence, practice: practiceData,
                     vocabularyWord: practiceData.target?.word || vocabularyWord || null});
-                return res.json({...task, isAnswerCorrect: false, correctAnswer: "", tipIfWrong: "", score: 0,
+                return send(200, {...task, isAnswerCorrect: false, correctAnswer: "", tipIfWrong: "", score: 0,
                     skip: currentSkip + 1, allowed: true, waitTimeSeconds: 0});
             }
-            const assessment = await evaluateTranslationPractice({exercise: practiceData, source: textToTranslate,
-                userEnglish: translation, locale: userLocale});
+            const assessment = await measureAssessmentStage(timing, "assessment", () => evaluate({exercise: practiceData, source: textToTranslate,
+                userEnglish: translation, locale: userLocale, timing}));
             if (!skipCoach && assessment.meaning !== "uncertain") {
-                const {allowed, waitTimeSeconds} = await checkLimit(accountId, false);
-                if (!allowed) return res.status(429).json({waitTimeSeconds, message: "Free translation limit reached."});
-                await recordTranslationUsage(accountId, 0);
-                try {
-                    const account = await getAccountById(accountId);
-                    if (account && account.status !== "free" && practiceData.focus === "grammar") {
-                        await answerNextMarathonTaskByRuleId(accountId, practiceData.rule);
-                    }
-                } catch (error) {console.error("Could not update marathon progress after assessment:", error.message);}
+                const {allowed, waitTimeSeconds} = await measureAssessmentStage(timing, "quota_consume", () => checkLimit(accountId, false));
+                if (!allowed) return send(429, {waitTimeSeconds, message: "Free translation limit reached."});
+                // Quota/usage accounting stays synchronous to preserve limit enforcement.
+                await measureAssessmentStage(timing, "usage", () => recordUsage(accountId, 0));
+                if (practiceData.focus === "grammar") background.run("Save marathon assessment progress",
+                    () => saveProgress(accountId, practiceData.rule), {key: `marathon:${accountId}`});
             }
-            return res.json({assessment, allowed: true, waitTimeSeconds: 0, skip: currentSkip + 1});
+            return send(200, {assessment, allowed: true, waitTimeSeconds: 0, skip: currentSkip + 1});
         } catch (error) {
-            if (error?.code === "AI_PRACTICE_PAIR") return res.status(422).json({code: error.code, message: error.message});
+            if (error?.code === "AI_PRACTICE_PAIR") return send(422, {code: error.code, message: error.message});
+            timing?.finish(res);
             next(error);
         }
     },

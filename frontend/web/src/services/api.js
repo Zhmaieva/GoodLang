@@ -1,3 +1,4 @@
+import {CAMPAIGN_EXERCISE_VERSION} from "../../../../shared/campaignExercises.mjs";
 import {reloadApp} from "./reloadApp.js";
 import {getToken, recoverInvalidToken} from "./accountService.js";
 import {logError, logInfo, logWarning} from "./logger.js";
@@ -859,4 +860,17 @@ export async function callCompleteMarathonDayApi(opts = {}) {
         logError(e);
         return { isSuccess: false, error: "network_error" };
     }
+}
+
+// Curated campaign exercises never request sentence generation.
+export async function callCampaignPracticeApi({id, answer}, {signal} = {}) {
+    const response = await apiFetch(`${API_BASE}/translations/campaign`, {method: "POST", signal,
+        headers: {"Content-Type": "application/json", Authorization: `Bearer ${await getToken()}`},
+        body: JSON.stringify({id, answer, version: CAMPAIGN_EXERCISE_VERSION})});
+    const data = await response.json();
+    if (!response.ok) throw Object.assign(new Error(response.status === 409
+        ? "Please reload the page to update this exercise." : response.status === 429
+        ? "You've reached the free practice limit. Please try again later."
+        : "Couldn't check the answer. Please try again."), {status: response.status, code: data?.code});
+    return data.assessment;
 }

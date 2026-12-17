@@ -24,18 +24,18 @@ export default function GrammarFilters({filterLevel, onLevelChange, query, onQue
             <div className="grammar-filter-actions">
                 <button ref={searchButtonRef} type="button" className="grammar-search-toggle" aria-expanded={visible}
                     aria-controls={searchId} aria-label={searchLabel}
-                    onClick={() => visible ? closeSearch() : setSearchOpen(true)}><MagnifyingGlass size={22} aria-hidden="true" /></button>
+                    onClick={() => visible ? closeSearch() : setSearchOpen(true)}><MagnifyingGlass size="control" aria-hidden="true" /></button>
                 <button type="button" className="grammar-weak-toggle" role="switch" aria-checked={weakOnly} onClick={onToggleWeak}>
                     <span className="grammar-switch" aria-hidden="true"><i /></span><span>{t("Лише слабкі", "Weak only")}</span>
                 </button>
             </div>
         </div>
         {visible && <div className="grammar-search-field" id={searchId}>
-            <MagnifyingGlass size={21} aria-hidden="true" />
+            <MagnifyingGlass size="control" aria-hidden="true" />
             <input ref={searchRef} type="search" value={query} onChange={(event) => onQueryChange(event.target.value)}
                 aria-label={searchLabel} placeholder={searchPlaceholder}
                 onKeyDown={(event) => {if (event.key === "Escape") closeSearch();}} />
-            <button type="button" onClick={closeSearch} aria-label={t("Закрити пошук", "Close search")}><X size={19} aria-hidden="true" /></button>
+            <button type="button" onClick={closeSearch} aria-label={t("Закрити пошук", "Close search")}><X size="control" aria-hidden="true" /></button>
         </div>}
     </div>;
 }

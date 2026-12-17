@@ -1,3 +1,4 @@
+import {FONT_WEIGHTS} from "../../../../shared/fontFamily.js";
 import React from "react";
 import { CaretLeft, CaretRight } from "./IonicIcons.jsx";
 import {
@@ -81,7 +82,7 @@ export default function Pagination({
         background: minimal ? "transparent" : surface,
         color: text,
         fontFamily: "var(--font-family-base)",
-        fontWeight: minimal ? 500 : 800,
+        fontWeight: minimal ? FONT_WEIGHTS.medium : FONT_WEIGHTS.bold,
         fontSize: minimal ? "var(--grammar-font-size, .95rem)" : "0.9rem",
         lineHeight: 1,
         cursor: "pointer",
@@ -114,7 +115,7 @@ export default function Pagination({
                     ...(disabled ? disabledButtonStyle : null),
                 }}
             >
-                <Icon size={17} weight="bold" />
+                <Icon size="inline" />
             </button>
         );
     };
@@ -133,7 +134,7 @@ export default function Pagination({
                                 minWidth: 22,
                                 color: muted,
                                 textAlign: "center",
-                                fontWeight: minimal ? 500 : 800,
+                                fontWeight: minimal ? FONT_WEIGHTS.medium : FONT_WEIGHTS.bold,
                             }}
                         >
                             ...
@@ -155,7 +156,7 @@ export default function Pagination({
                             background: selected ? accentSoft : minimal ? "transparent" : surface,
                             borderColor: minimal ? "transparent" : selected ? accent : border,
                             color: selected ? accent : text,
-                            fontWeight: minimal && selected ? 600 : buttonBaseStyle.fontWeight,
+                            fontWeight: minimal && selected ? FONT_WEIGHTS.semibold : buttonBaseStyle.fontWeight,
                             cursor: selected ? "default" : "pointer",
                         }}
                     >

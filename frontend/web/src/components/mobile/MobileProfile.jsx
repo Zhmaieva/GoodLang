@@ -10,7 +10,7 @@ export default function MobileProfile({ account, isSubscribed, onPlan, onEmail, 
     return <main className="gl-mobile-page gl-profile-page">
         <section className="gl-profile-identity" aria-label={t("Акаунт", "Account")}>
             <button type="button" className="gl-profile-identity-icon" aria-label={t("Інформація про профіль", "Profile information")} onClick={onTitlePress}>
-                <UserCircle size={34} weight="light" aria-hidden="true" />
+                <UserCircle size="illustration" aria-hidden="true" />
             </button>
             <div className="gl-profile-identity-copy">
                 <strong>{email ? name : t("Гостьовий акаунт", "Guest account")}</strong>
@@ -28,6 +28,6 @@ export default function MobileProfile({ account, isSubscribed, onPlan, onEmail, 
             <MobileSettingsRow label={t("Конфіденційність та умови", "Privacy & terms")} onClick={onLegal} />
             <MobileSettingsRow label={t("Підтримка", "Help & support")} href="mailto:goodlang.app@gmail.com" />
         </section>
-        {email && <button type="button" className="gl-profile-logout" onClick={onLogout}><SignOut size={18} aria-hidden="true" />{t("Вийти з акаунта", "Sign out")}</button>}
+        {email && <button type="button" className="gl-profile-logout" onClick={onLogout}><SignOut size="inline" aria-hidden="true" />{t("Вийти з акаунта", "Sign out")}</button>}
     </main>;
 }

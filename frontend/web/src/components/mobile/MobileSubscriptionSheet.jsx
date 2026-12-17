@@ -9,7 +9,7 @@ function money(value) {
 
 export function SubscriptionBenefits({ items }) {
     return <ul className="gl-subscription-benefits">{items.map(([uk, en]) => <li key={en}>
-        <span aria-hidden="true"><Check size={15} weight="bold" /></span>{t(uk, en)}
+        <span aria-hidden="true"><Check size="inline" /></span>{t(uk, en)}
     </li>)}</ul>;
 }
 
@@ -19,7 +19,7 @@ export function MobileCheckoutSheet({ title, containerId, onClose, dismissible }
     </MobileSheet>;
 }
 
-export default function MobileSubscriptionSheet({ account, loading, priceLoading, accountError, checkoutError, onRetry, onSubscribe, onSignIn, onClose,
+export default function MobileSubscriptionSheet({ title, account, loading, priceLoading, accountError, checkoutError, onRetry, onSubscribe, onSignIn, onClose,
     isPaying, isLimitReached, timeLeft, hoursLeft, improvePct, hasEnoughEval }) {
     const promo = account?.promo;
     const price = priceLoading || accountError ? null : money(promo?.discountedPrice);
@@ -27,7 +27,7 @@ export default function MobileSubscriptionSheet({ account, loading, priceLoading
     const originalPrice = money(promo?.originalPrice);
     const hasDiscount = price && originalPrice && promo?.discountPercentage > 0;
 
-    return <MobileSheet title={isPaying ? t("Оплата", "Checkout") : t("Більше практики", "More practice")}
+    return <MobileSheet title={isPaying ? t("Оплата", "Checkout") : title || t("Більше практики", "More practice")}
         className={isPaying ? "gl-checkout-sheet" : "gl-subscription-sheet"} onClose={onClose} dismissible={!loading}
         footer={!isPaying && <div className="gl-flow-actions">
             {checkoutError && <p className="gl-flow-error" role="alert">{t("Не вдалося відкрити оплату. Спробуйте пізніше.", "Couldn't open checkout. Please try again later.")}</p>}

@@ -1,3 +1,4 @@
+import {resolveIconSize, iconStrokeWidth, prepareIonicSvg} from "./ionicSvg.js";
 import svg0 from "../assets/ionicons/albums-outline.svg?raw";
 import svg1 from "../assets/ionicons/arrow-back-outline.svg?raw";
 import svg2 from "../assets/ionicons/arrow-forward-outline.svg?raw";
@@ -35,22 +36,27 @@ import svg33 from "../assets/ionicons/sync-outline.svg?raw";
 import svg34 from "../assets/ionicons/cloud-outline.svg?raw";
 import svg35 from "../assets/ionicons/refresh-outline.svg?raw";
 import svg36 from "../assets/ionicons/eye-outline.svg?raw";
+import svg38 from "../assets/ionicons/card-outline.svg?raw";
 import svg37 from "../assets/ionicons/shuffle-outline.svg?raw";
+
+import infoSvg from "../assets/ionicons/information-circle-outline.svg?raw";
+import warningSvg from "../assets/ionicons/warning-outline.svg?raw";
+import trophySvg from "../assets/ionicons/trophy-outline.svg?raw";
 
 // Official Ionicons SVGs are inlined so icons work in the offline Expo WebView.
 // The assets are trusted build-time files, never user-provided HTML.
 function icon(name, svg) {
-    const viewBox = svg.match(/viewBox="([^"]+)"/)?.[1] || "0 0 512 512";
-    const body = svg.replace(/^<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "")
-        .replace(/#000(?:000)?\b/g, "currentColor");
-    function IonicIcon({size = 24, color = "currentColor", weight, mirrored, style, ...props}) {
+    function IonicIcon({size = "navigation", color = "currentColor", mirrored, style, ...props}) {
+        const pixels = resolveIconSize(size);
+        const {viewBox, body} = prepareIonicSvg(svg, iconStrokeWidth(size), name);
+        const {weight, ...svgProps} = props;
         const labelled = props["aria-label"] || props["aria-labelledby"];
-        return <svg xmlns="http://www.w3.org/2000/svg" viewBox={viewBox} width={size} height={size}
+        return <svg xmlns="http://www.w3.org/2000/svg" viewBox={viewBox} width={pixels} height={pixels}
             fill="currentColor" color={color} role={labelled ? "img" : undefined}
-            aria-hidden={labelled ? undefined : true} focusable="false" data-ionicon={name} data-weight={weight}
-            style={{display: "inline-block", verticalAlign: "middle", flexShrink: 0,
+            aria-hidden={labelled ? undefined : true} focusable="false" data-ionicon={name} data-icon-size={pixels} data-weight={weight}
+            style={{display: "inline-block", verticalAlign: "middle", flexShrink: 0, width: pixels, height: pixels,
                 ...(mirrored ? {transform: "scaleX(-1)"} : {}), ...style}}
-            {...props} dangerouslySetInnerHTML={{__html: body}} />;
+            {...svgProps} dangerouslySetInnerHTML={{__html: body}} />;
     }
     IonicIcon.displayName = `Ionicon(${name})`;
     return IonicIcon;
@@ -66,6 +72,7 @@ export const CaretDown = icon("chevron-down-outline", svg7);
 export const CaretLeft = icon("chevron-back-outline", svg6);
 export const CaretRight = icon("chevron-forward-outline", svg8);
 export const CaretUp = icon("chevron-up-outline", svg9);
+export const CreditCard = icon("card-outline", svg38);
 export const ChartBar = icon("stats-chart-outline", svg32);
 export const Check = icon("checkmark-outline", svg5);
 export const Cloud = icon("cloud-outline", svg34);
@@ -96,3 +103,7 @@ export const TextAa = icon("albums-outline", svg0);
 export const Tree = icon("leaf-outline", svg19);
 export const UserCircle = icon("person-circle-outline", svg25);
 export const X = icon("close-outline", svg10);
+
+export const InformationCircle = icon("information-circle-outline", infoSvg);
+export const Warning = icon("warning-outline", warningSvg);
+export const Trophy = icon("trophy-outline", trophySvg);

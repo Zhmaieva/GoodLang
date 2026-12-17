@@ -46,13 +46,13 @@ export default function GrammarSort({value, onChange}) {
                     if (event.key === "Escape") close();
                 }}>
                 <span id={`${id}-value`}>{OPTIONS.find((option) => option.id === value)?.label}</span>
-                <CaretDown size={12} aria-hidden="true" />
+                <CaretDown size="inline" aria-hidden="true" />
             </button>
             {open && <div className="grammar-sort-menu" id={`${id}-options`} role="listbox" aria-labelledby={`${id}-label`}
                 ref={menuRef} onKeyDown={moveFocus}>
                 {OPTIONS.map((option) => <button key={option.id} type="button" role="option" aria-selected={value === option.id}
                     tabIndex={value === option.id ? 0 : -1} onClick={() => choose(option)}>
-                    <span>{option.label}</span>{value === option.id && <Check size={17} aria-hidden="true" />}
+                    <span>{option.label}</span>{value === option.id && <Check size="inline" aria-hidden="true" />}
                 </button>)}
             </div>}
         </div>

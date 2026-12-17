@@ -68,7 +68,7 @@ export function selectPracticalGrammar(candidates, {recentRules = [], random = M
 }
 
 export function recommendPracticalGrammarRules({levelRules, stats = new Map(), max = 7, random = Math.random, now = Date.now()}) {
-    const levels = ["A1", "A2", "B1", "B2"];
+    const levels = Object.keys(levelRules);
     const levelOf = new Map(levels.flatMap((level) => (levelRules[level] || []).map((rule) => [rule, level])));
     let candidates = [...levelOf.keys()].map((rule) => {
         const stat = stats.get(rule);

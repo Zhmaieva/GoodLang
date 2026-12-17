@@ -1,6 +1,10 @@
+import {backgroundTasks} from "../core/backgroundTasks.js";
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {createVocabularyDictionary} from "../core/vocabularyDictionary.js";
+import {mkdtemp, readFile, rm, writeFile} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {VOCABULARY_DICTIONARY_VERSION, createVocabularyDictionary} from "../core/vocabularyDictionary.js";
 import {createPersistentValueCache} from "../core/persistentValueCache.js";
 
 function fixture(seed = []) {
@@ -108,4 +112,72 @@ test("observing existing lexical metadata does not replace a known dictionary se
         {word: "book", meaning: "a work you read", translation: "книжка", level: "A1", levelSource: "lexical", levelVersion: 1}], "uk-UA");
     assert.equal((await dictionary.lookup("book", "reserve a place")).level, "A2");
     assert.equal((await dictionary.lookup("book", "a work you read")).translations["uk-UA"], "книжка");
+});
+
+test("permanent dictionary entries retain distinct senses, languages and levels after decades and restart", async () => {
+    const records = new Map();
+    const repository = {read: async (key) => records.has(key) ? [structuredClone(records.get(key))] : [],
+        save: async (row) => records.set(row.key, structuredClone(row))};
+    let now = 1000;
+    const make = () => createVocabularyDictionary({seed: [], cache: createPersistentValueCache({
+        namespace: "permanent-dictionary-unit", permanent: true, repository, now: () => now,
+    })});
+    const dictionary = make();
+    const senses = [sense("reading", "a work you read"), sense("reserve")];
+    await dictionary.resolve(senses, {locale: "uk-UA", includeLevels: true, load: async () => ({
+        reading: {translation: "книжка", level: "A1"}, reserve: {translation: "бронювати", level: "A2"},
+    })});
+    await dictionary.resolve(senses, {locale: "pl-PL", includeLevels: true, load: async () => ({
+        reading: {translation: "książka"}, reserve: {translation: "rezerwować"},
+    })});
+    assert.ok([...records.values()].every((row) => !Object.hasOwn(row, "expiresAt")));
+    now += 20 * 365 * 86400000;
+    for (const bank of [dictionary, make()]) {
+        const ukrainian = await bank.resolve(senses, {locale: "uk-UA", includeLevels: true,
+            load: () => assert.fail("old translations do not need another AI request")});
+        assert.equal(ukrainian.reading.translation, "книжка");
+        assert.equal(ukrainian.reserve.translation, "бронювати");
+        assert.equal(ukrainian.reading.level, "A1");
+        assert.equal(ukrainian.reserve.level, "A2");
+        const polish = await bank.resolve(senses, {locale: "pl-PL", includeLevels: true,
+            load: () => assert.fail("keep the correct native language")});
+        assert.equal(polish.reading.translation, "książka");
+        assert.equal(polish.reserve.translation, "rezerwować");
+    }
+});
+
+test("the default dictionary bank saves without expiry and reuses a legacy annual snapshot", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "goodlang-permanent-dictionary-"));
+    const previous = {AI_CACHE_DIR: process.env.AI_CACHE_DIR, AI_CACHE_MONGO: process.env.AI_CACHE_MONGO};
+    process.env.AI_CACHE_DIR = directory;
+    process.env.AI_CACHE_MONGO = "false";
+    try {
+        const dictionary = createVocabularyDictionary({seed: []});
+        await dictionary.resolve([sense()], {locale: "uk-UA", includeLevels: true,
+            load: async () => ({one: {translation: "бронювати", level: "A2"}})});
+        const path = join(directory, `vocabulary_dictionary_v${VOCABULARY_DICTIONARY_VERSION}.json`);
+        await backgroundTasks.drain();
+        const snapshot = JSON.parse(await readFile(path, "utf8"));
+        assert.equal(snapshot.entries.length, 1);
+        assert.ok(!Object.hasOwn(snapshot.entries[0], "expiresAt"));
+        snapshot.entries[0].expiresAt = 1000; // A still-present entry from the former annual policy.
+        await writeFile(path, JSON.stringify(snapshot));
+        const restarted = createVocabularyDictionary({seed: []});
+        const result = await restarted.resolve([sense("another-user")], {locale: "uk-UA", includeLevels: true,
+            load: () => assert.fail("reuse the stored translation after restart")});
+        assert.equal(result["another-user"].translation, "бронювати");
+        assert.equal(result["another-user"].level, "A2");
+        await restarted.resolve([sense("polish-user")], {locale: "pl-PL", includeLevels: true,
+            load: async () => ({"polish-user": {translation: "rezerwować"}})});
+        await backgroundTasks.drain();
+        const migrated = JSON.parse(await readFile(path, "utf8"));
+        assert.ok(migrated.entries.every((entry) => !Object.hasOwn(entry, "expiresAt")));
+        assert.doesNotMatch(JSON.stringify(migrated), /another-user|polish-user|recordId|senseId/);
+    } finally {
+        await backgroundTasks.drain();
+        for (const [name, value] of Object.entries(previous)) {
+            if (value === undefined) delete process.env[name]; else process.env[name] = value;
+        }
+        await rm(directory, {recursive: true, force: true});
+    }
 });

@@ -168,8 +168,8 @@ export default function LandingCrossword({theme}) {
 * { box-sizing: border-box; }
 
 :root{
-  --bg: #fff4de;
-  --accent: #fe6037;
+  --bg: #f7f7f5;
+  --accent: #ebf2e1;
   --ink: #000;
   --text: #111;
   --muted: rgba(0,0,0,0.88);
@@ -360,8 +360,8 @@ html{ scroll-behavior: smooth; }
 }
 
 .primaryBtn{
-  background: var(--accent);
-  color: var(--ink);
+  background: var(--dark, #1c1c1a);
+  color: #fff;
 }
 .secondaryBtn{
   background: #fff;
@@ -547,8 +547,8 @@ html{ scroll-behavior: smooth; }
                             {isDownloading ? (
                                 <>
                                     <SpinnerGap
-                                        size={18}
-                                        weight="bold"
+                                        size="inline"
+
                                         className="btnIcon btnIconSpinning"
                                         aria-label="Loading"
                                     />

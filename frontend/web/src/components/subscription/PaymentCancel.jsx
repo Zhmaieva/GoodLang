@@ -42,7 +42,7 @@ export default function PaymentCancel() {
 
                 <div style={{display: "flex", justifyContent: "center"}}>
                     <Button style={{
-                        background: legacyGlobalStyling.accent,
+                        background: legacyGlobalStyling.dark,
                         color: "white",
                         padding: "10px 20px",
                         borderRadius: legacyGlobalStyling.radius,

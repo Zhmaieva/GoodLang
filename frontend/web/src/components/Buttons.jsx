@@ -1,3 +1,4 @@
+import {FONT_WEIGHTS} from "../../../../shared/fontFamily.js";
 import React, { useState } from "react";
 import {
     APP_ACCENT_COLOR,
@@ -11,7 +12,7 @@ import {
 
 const FONT_FAMILY = "var(--font-family-base)";
 export const HEADER_BUTTON_FONT_FAMILY = "Inter, system-ui, -apple-system, BlinkMacSystemFont, sans-serif";
-export const HEADER_BUTTON_FONT_WEIGHT = 500;
+const HEADER_BUTTON_FONT_WEIGHT = FONT_WEIGHTS.medium;
 
 const mergeStyles = (...styles) => Object.assign({}, ...styles.filter(Boolean));
 
@@ -69,7 +70,7 @@ function getVariantStyle({
 
     const sharedControl = {
         borderRadius: 14,
-        fontWeight: 700,
+        fontWeight: FONT_WEIGHTS.bold,
         fontSize: compact ? "0.92rem" : "1rem",
         minHeight: compact ? 40 : 46,
         padding: compact ? "0 14px" : "0 18px",
@@ -87,14 +88,16 @@ function getVariantStyle({
         },
         secondary: {
             ...sharedControl,
+            fontWeight: FONT_WEIGHTS.medium,
             background: surface,
             color: text,
             border: `1px solid ${border}`,
-            boxShadow: hovered && !disabled ? "0 10px 22px rgba(32, 36, 58, 0.08)" : "none",
+            boxShadow: hovered && !disabled ? "0 10px 22px rgba(28, 28, 26, 0.08)" : "none",
             transform: hovered && !disabled ? "translateY(-1px)" : "none",
         },
         ghost: {
             ...sharedControl,
+            fontWeight: FONT_WEIGHTS.medium,
             background: "transparent",
             color: text,
             border: `1px solid ${border}`,
@@ -102,20 +105,22 @@ function getVariantStyle({
         },
         nav: {
             ...sharedControl,
+            fontWeight: FONT_WEIGHTS.medium,
             background: active ? accentSoft : "transparent",
             color: active ? accent : text,
             border: `1px solid ${active ? "transparent" : border}`,
         },
         offset: {
             ...sharedControl,
+            fontWeight: FONT_WEIGHTS.medium,
             minWidth: isMobile ? 92 : 112,
             background: active ? accentSoft : surface,
             color: text,
             border: `1px solid ${active ? accent : border}`,
             boxShadow: hasSoftShadow
                 ? hovered && !disabled
-                    ? "0 12px 24px rgba(116, 119, 184, 0.16)"
-                    : "0 8px 18px rgba(116, 119, 184, 0.10)"
+                    ? "0 12px 24px rgba(89, 121, 66, 0.16)"
+                    : "0 8px 18px rgba(89, 121, 66, 0.10)"
                 : "none",
             transform: hovered && !disabled ? "translateY(-1px)" : "none",
         },
@@ -124,14 +129,14 @@ function getVariantStyle({
             background: active ? dark : surface,
             color: active ? "#fff" : text,
             border: `1px solid ${active ? dark : border}`,
-            boxShadow: active ? "none" : "0 8px 18px rgba(32, 36, 58, 0.06)",
+            boxShadow: active ? "none" : "0 8px 18px rgba(28, 28, 26, 0.06)",
         },
         segmented: {
             ...sharedControl,
             background: active ? accent : surface,
             color: active ? "#fff" : text,
             border: `1px solid ${active ? accent : border}`,
-            boxShadow: active ? "0 10px 24px rgba(116, 119, 184, 0.16)" : "none",
+            boxShadow: active ? "0 10px 24px rgba(89, 121, 66, 0.16)" : "none",
         },
         icon: {
             width: compact ? 36 : 40,
@@ -141,7 +146,7 @@ function getVariantStyle({
             background: active ? accentSoft : surface,
             color: active ? accent : text,
             border: `1px solid ${border}`,
-            boxShadow: hovered && !disabled ? "0 10px 22px rgba(32, 36, 58, 0.08)" : "none",
+            boxShadow: hovered && !disabled ? "0 10px 22px rgba(28, 28, 26, 0.08)" : "none",
         },
         plain: {
             padding: 0,
@@ -179,6 +184,7 @@ function getVariantStyle({
 
     if (variant === "header" && active) {
         styles.header.color = accent;
+        styles.header.fontWeight = FONT_WEIGHTS.semibold;
     }
 
     if (variant === "plain") {

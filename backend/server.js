@@ -1,3 +1,5 @@
+import {backgroundTasks} from "./core/backgroundTasks.js";
+import {closePdfBrowser} from "./pdf/pdfGeneration.js";
 import './config/env.js';
 import express from "express";
 import {translationsController} from "./controllers/translationController.js";
@@ -53,7 +55,7 @@ app.use(async (req, res) => {
 // Global error handler (Catches all unhandled exceptions)
 app.use(errorHandler);
 
-app.listen(port, (error) => {
+const server = app.listen(port, (error) => {
     if (error) {
         console.error(`Could not start server on port ${port}: ${error.message}`);
         process.exitCode = 1;
@@ -61,3 +63,26 @@ app.listen(port, (error) => {
     }
     console.log(`Server is running on port ${port}`);
 });
+
+let stopping = false;
+async function shutdown() {
+    if (stopping) return;
+    stopping = true;
+    const deadline = setTimeout(() => {
+        console.error("Backend shutdown timed out before all requests and background saves finished.");
+        process.exit(1);
+    }, 60000);
+    deadline.unref();
+    try {
+        await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+        await backgroundTasks.drain();
+        await closePdfBrowser();
+        clearTimeout(deadline);
+        process.exit(0);
+    } catch (error) {
+        console.error("Could not finish backend shutdown:", error.message);
+        process.exit(1);
+    }
+}
+process.once("SIGINT", shutdown);
+process.once("SIGTERM", shutdown);

@@ -1,11 +1,11 @@
 .gl-auth-sheet .gl-sheet-heading, .gl-subscription-sheet .gl-sheet-heading { margin-bottom: 14px; }
 .gl-auth-sheet .gl-sheet-heading h2, .gl-subscription-sheet .gl-sheet-heading h2, .gl-checkout-sheet .gl-sheet-heading h2 { font-size: var(--gl-type-title); }
 .gl-flow-description { margin: 0 0 22px; color: var(--gl-muted); font-size: var(--gl-type-body); line-height: 1.5; overflow-wrap: anywhere; }
-.gl-auth-email { display: inline-block; margin-top: 5px; color: var(--gl-text); font-weight: 500; overflow-wrap: anywhere; }
+.gl-auth-email { display: inline-block; margin-top: 5px; color: var(--gl-text); font-weight: var(--font-weight-medium); overflow-wrap: anywhere; }
 .gl-auth-form { display: flex; flex-direction: column; gap: 9px; padding-bottom: 2px; }
 .gl-flow-label { color: var(--gl-text); font-size: var(--gl-type-support); line-height: 1.4; }
-.gl-flow-input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 52px; padding: 12px 14px; border: 1px solid var(--gl-line); border-radius: 14px; background: var(--gl-bg); color: var(--gl-text); font: 400 var(--gl-type-control)/1.5 var(--gl-font-ui); -webkit-appearance: none; outline: none; }
-.gl-flow-input::placeholder { color: var(--gl-muted); font-size: inherit; font-weight: 400; text-align: inherit; opacity: 1; }
+.gl-flow-input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 52px; padding: 12px 14px; border: 1px solid var(--gl-line); border-radius: 14px; background: var(--gl-bg); color: var(--gl-text); font: var(--font-weight-regular) var(--gl-type-control)/1.5 var(--gl-font-ui); -webkit-appearance: none; outline: none; }
+.gl-flow-input::placeholder { color: var(--gl-muted); font-size: inherit; font-weight: var(--font-weight-regular); text-align: inherit; opacity: 1; }
 .gl-flow-input:focus { border-color: var(--gl-accent); }
 .gl-flow-input[aria-invalid="true"] { border-color: var(--gl-error); }
 .gl-flow-input.gl-auth-code { min-height: 58px; padding: 8px 12px; text-align: center; font-size: 28px; line-height: 1.4; letter-spacing: .3em; padding-left: calc(12px + .3em); font-variant-numeric: tabular-nums; }
@@ -18,9 +18,9 @@
 .gl-subscription-price { padding: 16px; margin-bottom: 22px; border-radius: 16px; background: var(--gl-surface-muted); }
 .gl-subscription-price > p:first-child { margin: 0 0 8px; color: var(--gl-muted); font-size: var(--gl-type-support); line-height: 1.4; }
 .gl-subscription-price > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 7px; }
-.gl-subscription-price strong { color: var(--gl-text); font-size: 32px; font-weight: 650; line-height: 1.2; letter-spacing: -.8px; }
+.gl-subscription-price strong { color: var(--gl-text); font-size: 32px; font-weight: var(--font-weight-semibold); line-height: 1.2; letter-spacing: -.8px; }
 .gl-subscription-price span, .gl-subscription-price del { color: var(--gl-muted); font-size: var(--gl-type-support); }
-.gl-subscription-price small { padding: 3px 7px; border-radius: 7px; background: var(--gl-soft); color: var(--gl-accent); font-size: 12px; font-weight: 600; }
+.gl-subscription-price small { padding: 3px 7px; border-radius: 7px; background: var(--gl-soft); color: var(--gl-accent); font-size: 12px; font-weight: var(--font-weight-semibold); }
 .gl-subscription-price .gl-subscription-price-status { margin: 0; color: var(--gl-muted); font-size: var(--gl-type-body); line-height: 1.5; }
 .gl-subscription-price .gl-subscription-offer { margin: 10px 0 0; color: var(--gl-accent); font-size: 12px; line-height: 1.4; }
 .gl-subscription-benefits { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0 0 3px; list-style: none; }

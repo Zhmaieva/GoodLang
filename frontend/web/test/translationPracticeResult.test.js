@@ -12,8 +12,9 @@ import {build} from "esbuild";
 const directory = await mkdtemp(join(tmpdir(), "goodlang-translation-result-"));
 after(() => rm(directory, {recursive: true, force: true}));
 const result = await build({entryPoints: [new URL("../src/components/training/TranslationPracticeResult.jsx", import.meta.url).pathname],
-    bundle: true, write: false, platform: "node", format: "cjs", jsx: "automatic", loader: {".css": "empty"},
+    bundle: true, write: false, platform: "node", format: "cjs", jsx: "automatic", loader: {".css": "empty", ".svg": "text"},
     plugins: [{name: "local-copy", setup(bundler) {
+        bundler.onResolve({filter: /^react(?:\/.*)?$/}, ({path}) => ({path: createRequire(import.meta.url).resolve(path), external: true}));
         bundler.onLoad({filter: /mobileCopy\.js$/}, () => ({contents: "export const mobileCopy = (_uk, en) => en;", loader: "js"}));
     }}]});
 const bundle = join(directory, "result.cjs");
@@ -50,7 +51,9 @@ test("a valid synonym preserves accepted meaning while showing the unused phrasa
     assert.match(html, /<h2>Translation accepted<\/h2>/);
     assert.match(html, /<dt>Meaning<\/dt><dd>Correct<\/dd>/);
     assert.match(html, /<dt>call off<\/dt><dd>Not used<\/dd>/);
-    assert.match(html, /was added to Vocabulary → Needs practice/);
+    assert.match(html, /was added to Vocabulary/);
+    assert.match(html, /data-ionicon="arrow-forward-outline"/);
+    assert.match(html, /Needs practice/);
     const ordinary = render({meaning: "correct", word: "untested"},
         {focus: "word", target: {word: "book", meaning: "reserve a place"}});
     assert.match(ordinary, /<dt>book<\/dt><dd>Not tested<\/dd>/);
@@ -63,7 +66,10 @@ test("accepted meaning and a correct relative clause still show the separate art
     assert.match(html, /<dt>Meaning<\/dt><dd>Correct<\/dd>/);
     assert.match(html, /<dt>Relative clauses \(who, which, that, where\)<\/dt><dd>Correct<\/dd>/);
     assert.match(html, /<dt>Articles \(a \/ an \/ the\)<\/dt><dd>Needs correction<\/dd>/);
-    assert.match(html, /<span lang="en">on table<\/span> → <span lang="en">on the table<\/span>/);
+    assert.match(html, /<del lang="en">on table<\/del>/);
+    assert.match(html, /data-ionicon="arrow-forward-outline"/);
+    assert.match(html, /aria-label="to"/);
+    assert.match(html, /<strong lang="en">on the table<\/strong>/);
 });
 
 test("a vocabulary result displays incidental grammar independently of the correctly used word", () => {
@@ -91,4 +97,43 @@ test("clean legacy results still work without incidental fields and revealed ans
     const revealed = render({revealed: true, otherGrammar: [articleError]});
     assert.match(revealed, /<h2>Example translation<\/h2>/);
     assert.doesNotMatch(revealed, /Needs correction|on table/);
+});
+
+
+test("feedback uses labelled sentence rows and marks grammar and vocabulary fragments independently", () => {
+    const html = renderToStaticMarkup(createElement(Result, {
+        source: "Попри втому, я пішов на роботу.", answer: "Despite of tiredness, I went to the job.",
+        exercise: {focus: "grammar", rule: "DESPITE_IN_SPITE_OF_ING", variantId: "despite"},
+        assessment: {meaning: "correct", grammar: "incorrect", correctAnswer: "Despite being tired, I went to work.",
+            otherGrammar: [{rule: "PREP_TIME", outcome: "incorrect", fragment: "Despite of", correction: "Despite"}],
+            otherWords: [{kind: "word_fit", fragment: "to the job", correction: "to work"}]},
+    }));
+    assert.match(html, /gl-answer-row-label">Original/);
+    assert.match(html, /gl-answer-row-label">Your answer/);
+    assert.match(html, /gl-answer-row-label">Correct/);
+    assert.match(html, /<mark[^>]*is-grammar[^>]*>Despite of<\/mark>/);
+    assert.match(html, /<mark[^>]*is-vocabulary[^>]*>to the job<\/mark>/);
+    assert.match(html, /<del lang="en">Despite of<\/del>/);
+    assert.match(html, /<strong lang="en">Despite<\/strong>/);
+});
+
+test("natural alternatives use the same sentence-row layout and identical alternatives are omitted", () => {
+    for (const isMobile of [false, true]) {
+        const props = {assessment: {meaning: "correct", grammar: "correct", correctAnswer: "I am on my way.", naturalAnswer: "I'm on my way."},
+            exercise: {focus: "grammar", rule: "TO_BE"}, source: "Я вже в дорозі.", answer: "I am on my way.", isMobile};
+        const html = renderToStaticMarkup(createElement(Result, props));
+        assert.match(html, /gl-answer-result-section is-natural/);
+        assert.match(html, /gl-answer-row-label">More natural/);
+        const same = renderToStaticMarkup(createElement(Result, {...props, assessment: {...props.assessment, naturalAnswer: "I am on my way."}}));
+        assert.doesNotMatch(same, /gl-answer-result-section is-natural/);
+    }
+});
+
+test("highlighting preserves escaped answers and word boundaries", () => {
+    const html = renderToStaticMarkup(createElement(Result, {source: "Сьогодні.", answer: "Today to <img src=x>",
+        exercise: {focus: "grammar", rule: "PREP_TIME"}, assessment: {meaning: "incorrect", grammar: "correct",
+            otherWords: [{kind: "word_fit", fragment: "to", correction: "at"}]}}));
+    assert.match(html, /Today <mark[^>]*>to<\/mark>/);
+    assert.doesNotMatch(html, /<img|>To<\/mark>/);
+    assert.match(html, /&lt;img src=x&gt;/);
 });

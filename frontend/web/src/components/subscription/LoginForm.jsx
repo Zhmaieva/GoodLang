@@ -74,7 +74,7 @@ export default function LoginForm({
     // (same colors/border/shadow; no new focus behavior)
     // -----------------------------
     const SOFT_INNER = "rgba(255, 250, 243, 0.92)";
-    const SOFT_STROKE_ACCENT = "rgba(255,97,56,0.55)";
+    const SOFT_STROKE_ACCENT = "rgba(89, 121, 66,0.55)";
     const INPUT_RADIUS = 14;
 
     const baseInputStyle = {
@@ -642,7 +642,7 @@ export default function LoginForm({
                                     inset: 0,
                                     width: "100vw",
                                     height: "100vh",
-                                    background: "rgba(248, 249, 252, 0.66)",
+                                    background: "rgba(247, 247, 245, 0.66)",
                                     display: "flex",
                                     alignItems: isMobile ? "top" : "center",
                                     justifyContent: "center",
@@ -661,7 +661,7 @@ export default function LoginForm({
                                         background: theme.surface,
                                         borderRadius: 26,
                                         border: `1px solid ${theme.border}`,
-                                        boxShadow: "0 24px 80px rgba(31, 36, 54, 0.14)",
+                                        boxShadow: "0 24px 80px rgba(28, 28, 26, 0.14)",
                                         maxHeight: "75%",
                                         overflow: "auto",
                                     }}

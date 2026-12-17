@@ -1,3 +1,5 @@
+import {withIonicSymbols} from "../ionicSymbols.js";
+import {FONT_WEIGHTS} from "../../../../../shared/fontFamily.js";
 import React, { useEffect, useLayoutEffect, useState } from "react";
 import AppShell from "../AppShell";
 import Badge from "../Badge";
@@ -201,7 +203,7 @@ export default function RulePage({ data, theme }) {
         border: `1px solid ${border}`,
         borderRadius: 22,
         padding: isMobile ? 22 : 40,
-        boxShadow: "0 18px 60px rgba(31, 36, 54, 0.06)",
+        boxShadow: "0 18px 60px rgba(28, 28, 26, 0.06)",
     };
 
     const getRuleSectionStyle = (isFirst) => ({
@@ -217,7 +219,7 @@ export default function RulePage({ data, theme }) {
                 fontSize: isMobile ? ".82rem" : "1rem",
                 letterSpacing: ".08em",
                 textTransform: "uppercase",
-                fontWeight: 850,
+                fontWeight: FONT_WEIGHTS.bold,
                 color: text,
                 fontFamily: 'var(--font-family-base)',
             }}
@@ -235,7 +237,7 @@ export default function RulePage({ data, theme }) {
         lineHeight: 1.45,
         color: text,
         fontFamily: 'var(--font-family-base)',
-        fontWeight: 400,
+        fontWeight: FONT_WEIGHTS.regular,
     };
 
     const removeLeadingExampleIcon = (value) =>
@@ -354,7 +356,7 @@ export default function RulePage({ data, theme }) {
                 return (
                     <>
                         <SectionTitle>{section.title}</SectionTitle>
-                        <p style={textStyle} dangerouslySetInnerHTML={{ __html: section.html }} />
+                        <p style={textStyle} dangerouslySetInnerHTML={{ __html: withIonicSymbols(section.html) }} />
                     </>
                 );
 
@@ -364,7 +366,7 @@ export default function RulePage({ data, theme }) {
                 return (
                     <>
                         <SectionTitle>{section.title}</SectionTitle>
-                        <div style={textStyle} dangerouslySetInnerHTML={{ __html: section.html }} />
+                        <div style={textStyle} dangerouslySetInnerHTML={{ __html: withIonicSymbols(section.html) }} />
                     </>
                 );
 
@@ -380,7 +382,7 @@ export default function RulePage({ data, theme }) {
                                     borderColor={theme.warn}
                                     fontSize={ruleBodyFontSize}
                                 >
-                                    <span dangerouslySetInnerHTML={{ __html: removeLeadingExampleIcon(b) }} />
+                                    <span dangerouslySetInnerHTML={{ __html: withIonicSymbols(removeLeadingExampleIcon(b)) }} />
                                 </Badge>
                             ))}
                         </div>
@@ -391,9 +393,9 @@ export default function RulePage({ data, theme }) {
                                     fontSize: ruleBodyFontSize,
                                     marginTop: 8,
                                     fontFamily: 'var(--font-family-base)',
-                                    fontWeight: 400,
+                                    fontWeight: FONT_WEIGHTS.regular,
                                 }}
-                                dangerouslySetInnerHTML={{ __html: section.hint }}
+                                dangerouslySetInnerHTML={{ __html: withIonicSymbols(section.hint) }}
                             />
                         )}
                     </>
@@ -432,9 +434,9 @@ export default function RulePage({ data, theme }) {
                                     fontSize: ruleBodyFontSize,
                                     marginTop: 8,
                                     fontFamily: 'var(--font-family-base)',
-                                    fontWeight: 400,
+                                    fontWeight: FONT_WEIGHTS.regular,
                                 }}
-                                dangerouslySetInnerHTML={{ __html: section.hint }}
+                                dangerouslySetInnerHTML={{ __html: withIonicSymbols(section.hint) }}
                             />
                         )}
                     </>
@@ -465,14 +467,14 @@ export default function RulePage({ data, theme }) {
                                 <li
                                     key={i}
                                     style={{ marginBottom: 6 }}
-                                    dangerouslySetInnerHTML={{ __html: formatMistakeBullet(b) }}
+                                    dangerouslySetInnerHTML={{ __html: withIonicSymbols(formatMistakeBullet(b)) }}
                                 />
                             ))}
                         </ul>
                         {section.note && (
                             <div style={{ marginTop: 10 }}>
                                 <Note theme={theme} borderColor={theme.bad} fontSize={ruleBodyFontSize}>
-                                    <span dangerouslySetInnerHTML={{ __html: section.note }} />
+                                    <span dangerouslySetInnerHTML={{ __html: withIonicSymbols(section.note) }} />
                                 </Note>
                             </div>
                         )}

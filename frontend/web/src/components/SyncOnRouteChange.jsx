@@ -36,6 +36,7 @@ export function checkRouteRedirect(navigate) {
                 && location.pathname !== '/hello'
                 && location.pathname !== '/crossword'
                 && location.pathname !== '/marathon'
+                && !location.pathname.startsWith("/try/")
                 && !shouldOpenSubscribe) {
                 navigate("/greetings", { replace: true });
                 return true;

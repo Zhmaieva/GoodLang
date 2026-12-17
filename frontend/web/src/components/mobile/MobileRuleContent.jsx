@@ -1,3 +1,4 @@
+import {withIonicSymbols} from "../ionicSymbols.js";
 import {Link} from "react-router-dom";
 import {ArrowRight, CaretLeft, Lightbulb} from "../IonicIcons.jsx";
 import Trainer from "../training/Trainer.jsx";
@@ -8,12 +9,12 @@ const CONTENT_TYPES = new Set(["meaning", "form", "clarification", "short_answer
 
 // Rule content is trusted, bundled teaching material shared with the desktop page.
 function Prose({html, className = ""}) {
-    return html ? <div className={`gl-full-rule-prose ${className}`} dangerouslySetInnerHTML={{__html: html}} /> : null;
+    return html ? <div className={`gl-full-rule-prose ${className}`} dangerouslySetInnerHTML={{__html: withIonicSymbols(html)}} /> : null;
 }
 
 function RuleNote({html}) {
     return html ? <aside className="gl-full-rule-note">
-        <Lightbulb size={18} aria-hidden="true" />
+        <Lightbulb size="control" aria-hidden="true" />
         <Prose html={html} />
     </aside> : null;
 }
@@ -39,7 +40,7 @@ function RuleSection({section, formatMistake}) {
                         {section.headers?.length > 0 && <thead><tr>{section.headers.map((header, index) => <th scope="col" key={index}>{header}</th>)}</tr></thead>}
                         <tbody>{(section.rows || []).map((row, index) => <tr key={index}>
                             {row.map((cell, cellIndex) => <td key={cellIndex}>{typeof cell === "string"
-                                ? <span dangerouslySetInnerHTML={{__html: cell}} /> : cell}</td>)}
+                                ? <span dangerouslySetInnerHTML={{__html: withIonicSymbols(cell)}} /> : cell}</td>)}
                         </tr>)}</tbody>
                     </table>
                 </div>
@@ -72,8 +73,8 @@ export default function MobileRuleContent({data, theme, formatMistake}) {
     return <main className="gl-full-rule-page" aria-labelledby="gl-full-rule-title">
         <header className="gl-full-rule-hero">
             <div className="gl-full-rule-links">
-                <Link to="/analytics" className="gl-full-rule-back"><CaretLeft size={18} aria-hidden="true" />Grammar</Link>
-                {hasPractice && <Link to={`/rule/${encodeURIComponent(data.id)}#practice`} className="gl-full-rule-jump">Practise<ArrowRight size={17} aria-hidden="true" /></Link>}
+                <Link to="/analytics" className="gl-full-rule-back"><CaretLeft size="inline" aria-hidden="true" />Grammar</Link>
+                {hasPractice && <Link to={`/rule/${encodeURIComponent(data.id)}#practice`} className="gl-full-rule-jump">Practise<ArrowRight size="inline" aria-hidden="true" /></Link>}
             </div>
             <h1 id="gl-full-rule-title">{data.title}</h1>
         </header>

@@ -1,3 +1,4 @@
+import {backgroundTasks} from "../core/backgroundTasks.js";
 import assert from "node:assert/strict";
 import {after, beforeEach, test} from "node:test";
 import {mkdtemp, readFile, rm} from "node:fs/promises";
@@ -38,6 +39,7 @@ beforeEach(() => {
     globalThis.window = {localStorage};
 });
 after(async () => {
+    await backgroundTasks.drain();
     pool.query = originalQuery; globalThis.fetch = originalFetch;
     for (const [key, value] of Object.entries(previous)) {if (value === undefined) delete process.env[key]; else process.env[key] = value;}
     await rm(directory, {recursive: true, force: true});
@@ -77,6 +79,7 @@ test("approved examples award the correct part and incidental word progress with
 test("cached assessments serve other users and concurrent retries with their own vocabulary IDs", async () => {
     const task = await reply({rules: ["MAY_MIGHT"], level: "A2", practice: {focus: "grammar", rule: "MAY_MIGHT", variantId: "might"}});
     assert.equal(requests.length, 0, "the shared sentence is already ready");
+    assert.equal(sqlCalls, 0, "a shared-bank hit does not query runtime model budgets");
     replies.push((request) => ({meaning: "correct", grammar: "untested", word: "untested", grammarChecks: [
         {rule: "PREP_TIME", variantId: "on", outcome: "correct", fragment: "on Friday"}],
         usedWords: [{dictionarySense: JSON.parse(request.input[1].content[0].text).dictionary.find((item) => item.word === "come").sense,
@@ -94,6 +97,7 @@ test("cached assessments serve other users and concurrent retries with their own
     const modelInput = JSON.parse(requests[0].input[1].content[0].text);
     assert.equal(modelInput.knownVocabulary, undefined);
     assert.ok(modelInput.dictionary.some((entry) => entry.word === "come" && entry.translationKnown && entry.levelKnown));
+    await backgroundTasks.drain();
     const persisted = await readFile(join(directory, "practice_assessments_v1.json"), "utf8");
     assert.doesNotMatch(persisted, /record-a|record-b|exercise-a|exercise-b|knownVocabulary/);
     assert.equal(replies.length, 0);
@@ -185,4 +189,49 @@ test("retired routes make no AI calls, and allLocales no longer requests transla
     const repeated = response();
     await routes.get("/vocabulary/translations")({body: {words: ["satchel"], locale: "uk-UA"}, user: {id: "b"}}, repeated);
     assert.equal(requests.length, 1);
+});
+
+test("the quality review of an identical pair is reused across generation levels", async () => {
+    const pair = {text: "Я купив парасольку.", en: ["I bought an umbrella."]};
+    const practice = {focus: "grammar", rule: "ARTICLES", variantId: "indefinite"};
+    replies.push(pair, {verdict: "ok", exampleEvidence: [{grammarChecks: [{rule: "ARTICLES", variantId: "indefinite", outcome: "correct", fragment: "an umbrella"}],
+        usedWords: [{word: "umbrella", meaning: "a cover that protects you from rain", fragment: "umbrella", translation: "парасолька", level: "A2"}]}]});
+    const first = await reply({rules: ["ARTICLES"], level: "A1", practice});
+    assert.match(first.exercise.receiptKey, /^[a-f0-9]{64}$/);
+    assert.equal(requests.length, 2);
+    replies.push(pair);
+    const second = await reply({rules: ["ARTICLES"], level: "A2", practice}, {account: "another-account"});
+    assert.equal(second.textToTranslate, first.textToTranslate);
+    assert.equal(requests.length, 3, "only the second generation is paid; its review is cached");
+    const checked = await reply({rules: second.rules, practice: {...second.exercise, examples: ["I buy umbrella."]},
+        textToTranslate: second.textToTranslate, translation: "I bought an umbrella."});
+    assert.equal(checked.assessment.grammar, "correct");
+    assert.ok(checked.assessment.usedWords.some((item) => item.word === "umbrella"));
+    assert.equal(requests.length, 3, "the receipt uses the server's examples and approved incidental evidence");
+});
+
+test("a repeated rejected pair pays for generation again but reuses the quality verdict", async () => {
+    const pair = {text: "Він купив ручка.", en: ["He bought a pen."]};
+    const practice = {focus: "grammar", rule: "ARTICLES", variantId: "indefinite"};
+    replies.push(pair, {verdict: "reject", reason: "Unnatural source."});
+    assert.equal((await reply({rules: ["ARTICLES"], level: "B1", practice})).status, 422);
+    assert.equal(requests.length, 2);
+    replies.push(pair);
+    assert.equal((await reply({rules: ["ARTICLES"], level: "B1", practice})).status, 422);
+    assert.equal(requests.length, 3);
+});
+
+test("the bundled first task is checked with no generation, quality review or evaluation model call", async () => {
+    const {createInitialTranslationTask} = await import("../../shared/initialTranslationTask.mjs");
+    const task = createInitialTranslationTask({locale: "uk-UA", id: "initial-learner-task"});
+    const checked = await reply({rules: task.rules, practice: {...task.exercise, examples: ["Forged example"]},
+        textToTranslate: task.textToTranslate, translation: "I went to the shop yesterday."});
+    assert.equal(checked.assessment.meaning, "correct");
+    assert.equal(checked.assessment.grammar, "correct");
+    assert.equal(requests.length, 0);
+    recordTranslationOutcome({...task.exercise,sentence:task.textToTranslate},checked.assessment);
+    assert.equal(readTranslationPractice().grammar.PAST_SIMPLE.coverage.tested, 1);
+    assert.equal(readTranslationPractice().grammar.PAST_SIMPLE.variants.find(part=>part.id==="regular").status,"not defined");
+    const invalid = await reply({rules:task.rules,practice:{...task.exercise,initialVersion:0},textToTranslate:task.textToTranslate,translation:"I went to the shop yesterday."});
+    assert.equal(invalid.status,409);assert.equal(requests.length,0);
 });

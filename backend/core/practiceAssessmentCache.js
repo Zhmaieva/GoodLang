@@ -1,5 +1,6 @@
 import {createPersistentValueCache, cacheDigest} from "./persistentValueCache.js";
 import {getGrammarVariant} from "../../shared/grammarVariants.mjs";
+// Bump when assessment prompts, diagnostics or the stored result schema change.
 export const ASSESSMENT_CACHE_VERSION = 1;
 
 // Do not remove articles, commas, question marks, negation, or change internal capitalization.
@@ -31,7 +32,7 @@ const sharedResult = (value) => {
 };
 
 export function createPracticeAssessmentCache({cache = createPersistentValueCache({namespace: `practice_assessments_v${ASSESSMENT_CACHE_VERSION}`,
-    ttl: 14 * 86400000, maxKeys: 3000})} = {}) {
+    permanent: true, maxKeys: 3000, writeBehind: true})} = {}) {
     async function evaluate({exercise, source, userEnglish, locale, model}, load) {
         const key = cacheDigest([ASSESSMENT_CACHE_VERSION, model, locale, source, exercise.context || "", exercise.sampleKey,
             exercise.focus, exercise.rule, exercise.variantId, exercise.target?.word, exercise.target?.meaning,

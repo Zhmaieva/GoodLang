@@ -1,3 +1,4 @@
+import IonicText from "./IonicText.jsx";
 import React, { useEffect, useState } from "react";
 import ChooseLocaleModal from "./modals/ChooseLocaleModal.jsx";
 import { localizationService } from "../localization/localizationService.js";
@@ -99,7 +100,7 @@ export default function LocaleButton({
                 }}
                 onClick={handleOpen}
             >
-                {languageDirection}
+                <IonicText>{languageDirection}</IonicText>
             </Button>
 
             <ChooseLocaleModal

@@ -5,7 +5,7 @@ import { LEVEL_RULES, RULE_LABELS } from "../../utils/rules.js";
 
 import {recommendPracticalGrammarRules} from "../../../../../shared/grammarPriorities.mjs";
 
-const LEVEL_ORDER = ["A1", "A2", "B1", "B2"];
+const LEVEL_ORDER = Object.keys(LEVEL_RULES);
 
 
 const ALL_RULE_LABELS = (() => {
@@ -32,6 +32,7 @@ const LEVEL_MAP = {
     A2: { label: "Intermediate", percent: 66 },
     B1: { label: "Intermediate", percent: 66 },
     B2: { label: "Advanced", percent: 100 },
+    C1: { label: "Advanced", percent: 100 },
 };
 
 export function normalizeLevel(raw) {

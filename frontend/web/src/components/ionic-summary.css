@@ -1,0 +1,7 @@
+.gl-ionic-summary { display: flex !important; align-items: center; gap: 7px; list-style: none !important; cursor: pointer; }
+.gl-ionic-summary::-webkit-details-marker { display: none; }
+.gl-ionic-summary::marker { content: ""; }
+.gl-ionic-summary > svg { flex-shrink: 0; transform: rotate(-90deg); }
+details[open] > .gl-ionic-summary > svg { transform: none; }
+.gl-ionic-summary-label { min-width: 0; flex: 1; }
+.gl-ionic-summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

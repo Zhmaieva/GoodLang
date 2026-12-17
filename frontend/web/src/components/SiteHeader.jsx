@@ -1,3 +1,4 @@
+import {FONT_WEIGHTS} from "../../../../shared/fontFamily.js";
 import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "./Buttons.jsx";
@@ -211,7 +212,7 @@ export default function SiteHeader({
         zIndex: isMobile ? 1001 : undefined,
         background: surface,
         borderBottom: `1px solid ${border}`,
-        boxShadow: "0 8px 28px rgba(31, 36, 54, 0.04)",
+        boxShadow: "0 8px 28px rgba(28, 28, 26, 0.04)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -253,7 +254,7 @@ export default function SiteHeader({
         paddingRight: 0,
         boxSizing: "border-box",
         fontFamily: "var(--font-family-base)",
-        fontWeight: 700,
+        fontWeight: FONT_WEIGHTS.regular,
     };
 
     const headerGroupStyle = {
@@ -300,9 +301,9 @@ export default function SiteHeader({
         alignItems: "center",
         justifyContent: "center",
         flex: "0 0 auto",
-        color: "#000",
+        color: theme?.text ?? APP_TEXT_COLOR,
         fontFamily: 'Georgia, "Times New Roman", serif',
-        fontWeight: 700,
+        fontWeight: FONT_WEIGHTS.bold,
         fontSize: isMobile ? "1.28rem" : "1.48rem",
         lineHeight: 1,
         letterSpacing: "-0.035em",
@@ -326,7 +327,7 @@ export default function SiteHeader({
         justifyContent: "center",
         background: surface,
         borderTop: `1px solid ${border}`,
-        boxShadow: "0 -8px 28px rgba(31, 36, 54, 0.08)",
+        boxShadow: "0 -8px 28px rgba(28, 28, 26, 0.08)",
         // Extend one safe-area height below the CSS viewport while adding the
         // same amount back as padding. Buttons stay put and the white surface
         // continues behind the home indicator/system navigation area.
@@ -375,7 +376,7 @@ export default function SiteHeader({
                             <Button
                                 variant="header"
                                 compact
-                                active={pathname === "/" || pathname.startsWith("/trainer")}
+                                active={pathname === "/" || pathname.startsWith("/trainer") || pathname.startsWith("/try/")}
                                 isMobile={isMobile}
                                 theme={theme}
                                 onClick={handlePracticeClick}
@@ -418,6 +419,7 @@ export default function SiteHeader({
                                 style={{
                                     minWidth: isMobile ? 82 : 96,
                                     backgroundColor: dark,
+                                    fontWeight: FONT_WEIGHTS.bold,
                                     color: "#fff",
                                     borderColor: dark,
                                 }}
@@ -447,7 +449,7 @@ export default function SiteHeader({
                             <Button
                                 variant="header"
                                 compact
-                                active={pathname === "/" || pathname.startsWith("/trainer")}
+                                active={pathname === "/" || pathname.startsWith("/trainer") || pathname.startsWith("/try/")}
                                 isMobile
                                 theme={theme}
                                 style={mobileNavButtonStyle}

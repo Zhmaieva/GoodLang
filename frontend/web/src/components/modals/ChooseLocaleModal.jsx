@@ -1,276 +1,132 @@
 import {reloadApp} from "../../services/reloadApp.js";
-import React, { useLayoutEffect, useMemo, useState } from "react";
-import { Check, MagnifyingGlass } from "../IonicIcons.jsx";
-import { localizationService } from "../../localization/localizationService.js";
-import {
-    APP_ACCENT_COLOR,
-    APP_ACCENT_SOFT_COLOR,
-    APP_BORDER_COLOR,
-    APP_DARK_COLOR,
-    APP_MUTED_TEXT_COLOR,
-    APP_SURFACE_COLOR,
-    APP_TEXT_COLOR,
-} from "../../theme.js";
-import { Button } from "../Buttons.jsx";
+import {useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
+import {createPortal} from "react-dom";
+import {X} from "../IonicIcons.jsx";
+import {localizationService} from "../../localization/localizationService.js";
 import MobileLocalePicker from "../mobile/MobileLocalePicker.jsx";
+import LocalePickerContent from "../mobile/LocalePickerContent.jsx";
 import useMobileLayout from "../mobile/useMobileLayout.js";
-import ModalShell from "./ModalShell.jsx";
+import "../mobile/mobile-locale.css";
 
-function localeFlag(locale) {
-    const region = String(locale ?? "").split("-")[1]?.toUpperCase();
-    if (!region || region.length !== 2) return "";
+// Native names are display data, shared by web and Expo; no translation request is needed.
+const NATIVE_NAMES = {
+    "uk-UA": "Українська", "ru-RU": "Русский", "pl-PL": "Polski", "de-DE": "Deutsch",
+    "fr-FR": "Français", "es-ES": "Español", "it-IT": "Italiano", "pt-PT": "Português",
+    "nl-NL": "Nederlands", "sv-SE": "Svenska", "no-NO": "Norsk", "da-DK": "Dansk",
+    "fi-FI": "Suomi", "cs-CZ": "Čeština", "sk-SK": "Slovenčina", "hu-HU": "Magyar",
+    "ro-RO": "Română", "bg-BG": "Български", "el-GR": "Ελληνικά", "tr-TR": "Türkçe",
+    "zh-CN": "简体中文", "ja-JP": "日本語", "ko-KR": "한국어", "th-TH": "ไทย",
+    "vi-VN": "Tiếng Việt", "id-ID": "Bahasa Indonesia", "ms-MY": "Bahasa Melayu",
+    "he-IL": "עברית", "ar-SA": "العربية",
+};
+const nativeLanguageName = (locale, fallback) => NATIVE_NAMES[locale] || fallback;
 
-    return String.fromCodePoint(...[...region].map((letter) => 127397 + letter.charCodeAt(0)));
+const NO_SUGGESTIONS = Object.freeze([]);
+
+function LocaleDialog({canCancel, onClose, onContinue, selected, children, title, confirmLabel}) {
+    const panelRef = useRef(null);
+    const [viewport, setViewport] = useState(null);
+    useEffect(() => {
+        const visual = window.visualViewport;
+        const update = () => setViewport({top: visual?.offsetTop ?? 0, left: visual?.offsetLeft ?? 0,
+            width: visual?.width ?? window.innerWidth, height: visual?.height ?? window.innerHeight});
+        update();
+        visual?.addEventListener("resize", update);
+        visual?.addEventListener("scroll", update);
+        window.addEventListener("resize", update);
+        const previousFocus = document.activeElement;
+        const previousOverflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        panelRef.current?.focus({preventScroll: true});
+        return () => {
+            visual?.removeEventListener("resize", update);
+            visual?.removeEventListener("scroll", update);
+            window.removeEventListener("resize", update);
+            document.body.style.overflow = previousOverflow;
+            if (previousFocus?.isConnected) previousFocus.focus({preventScroll: true});
+        };
+    }, []);
+    const handleKeyDown = (event) => {
+        if (event.key === "Escape") {
+            event.stopPropagation();
+            if (canCancel) onClose();
+        }
+        if (event.key !== "Tab") return;
+        const controls = [...panelRef.current.querySelectorAll('button, input')].filter((el) => !el.disabled && el.getClientRects().length);
+        const first = controls[0], last = controls[controls.length - 1];
+        if (!first) {event.preventDefault(); return;}
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === panelRef.current)) {
+            event.preventDefault(); last.focus();
+        } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === panelRef.current)) {
+            event.preventDefault(); first.focus();
+        }
+    };
+    return createPortal(<div className={`gl-locale-backdrop${canCancel ? " is-settings" : " is-onboarding"}`}
+        style={viewport ? {top: viewport.top, left: viewport.left, width: viewport.width, height: viewport.height} : undefined}
+        onClick={canCancel ? onClose : undefined}>
+        <div className="gl-locale-layout">
+            <div className="gl-locale-brand">GoodLang</div>
+            <section id="choose-locale-modal" className="gl-locale-dialog" role="dialog" aria-modal="true"
+                aria-labelledby="choose-locale-title" aria-describedby="choose-locale-description" tabIndex={-1}
+                ref={panelRef} onKeyDown={handleKeyDown} onClick={(event) => event.stopPropagation()}>
+                <header className="gl-locale-heading">
+                    <h2 id="choose-locale-title">{title}</h2>
+                    {canCancel && <button type="button" className="gl-locale-close" aria-label="Close language selection" onClick={onClose}><X size="control" /></button>}
+                </header>
+                {children}
+                <footer className="gl-locale-footer">
+                    <button type="button" className="gl-locale-continue" disabled={!selected} onClick={onContinue}>{confirmLabel}</button>
+                </footer>
+            </section>
+        </div>
+    </div>, document.body);
 }
 
-export default function ChooseLocaleModal({
-    open,
-    theme,
-    onClose,
-}) {
+export default function ChooseLocaleModal({open, onClose, title = "What's your native language?",
+    description = "You'll translate sentences from it into English.", confirmLabel = "Continue"}) {
     const isMobile = useMobileLayout();
-    const getSavedLocale = () => localizationService.isLocaleDefined()
-        ? localizationService.getLocale()
-        : null;
+    const getSavedLocale = () => localizationService.getLocale();
     const browserLocale = useMemo(() => localizationService.getBrowserLocale(), []);
     const [selected, setSelected] = useState(() => getSavedLocale() || browserLocale);
     const [initial, setInitial] = useState(getSavedLocale);
     const [query, setQuery] = useState("");
-
-    const options = useMemo(() => localizationService.getAvailableLocales(), []);
-    const orderedOptions = useMemo(() => {
-        const priorityLocales = [isMobile ? initial || browserLocale : selected, browserLocale].filter(Boolean);
-        const prioritized = priorityLocales
-            .map((locale) => options.find((option) => option.locale === locale))
-            .filter((option, index, list) => (
-                option && list.findIndex((candidate) => candidate?.locale === option.locale) === index
-            ));
-        const prioritySet = new Set(prioritized.map((option) => option.locale));
-
-        return [...prioritized, ...options.filter((option) => !prioritySet.has(option.locale))];
-    }, [browserLocale, initial, isMobile, options, selected]);
+    const options = useMemo(() => localizationService.getAvailableLocales()
+        .map((option) => ({...option, nativeName: nativeLanguageName(option.locale, option.name)}))
+        .sort((a, b) => a.nativeName.localeCompare(b.nativeName, "en")), []);
+    // Stable recommendations: changing the selection never moves the row being clicked.
+    const suggested = useMemo(() => [...new Set([initial, browserLocale, "uk-UA", "pl-PL"].filter(Boolean))]
+        .slice(0, 2).map((locale) => options.find((option) => option.locale === locale)).filter(Boolean), [initial, browserLocale, options]);
     const filteredOptions = useMemo(() => {
-        const normalizedQuery = query.trim().toLocaleLowerCase();
-        if (!normalizedQuery) return orderedOptions;
-
-        return orderedOptions.filter((option) => (
-            option.name.toLocaleLowerCase().includes(normalizedQuery)
-            || option.locale.toLocaleLowerCase().includes(normalizedQuery)
-        ));
-    }, [orderedOptions, query]);
-
-    const canCancel = !!initial;
-    const accent = theme?.accent ?? APP_ACCENT_COLOR;
-    const accentSoft = theme?.accentSoft ?? APP_ACCENT_SOFT_COLOR;
-    const border = theme?.border ?? APP_BORDER_COLOR;
-    const dark = theme?.dark ?? APP_DARK_COLOR;
-    const muted = theme?.muted ?? APP_MUTED_TEXT_COLOR;
-    const surface = theme?.surface ?? APP_SURFACE_COLOR;
-    const text = theme?.text ?? APP_TEXT_COLOR;
-
+        const normalize = (value) => value.normalize("NFKD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+        const search = normalize(query.trim());
+        return search ? options.filter((option) => [option.name, option.nativeName, option.locale].some((value) => normalize(value).includes(search)))
+            : options.filter((option) => !suggested.some((item) => item.locale === option.locale));
+    }, [options, query, suggested]);
     useLayoutEffect(() => {
         if (!open) return;
-
         const saved = getSavedLocale();
         setSelected(saved || browserLocale);
         setInitial(saved);
         setQuery("");
     }, [browserLocale, open]);
-
     if (!open) return null;
-
+    const canCancel = Boolean(initial);
     const handleCancel = () => {
         if (!canCancel) return;
         setSelected(initial);
         onClose?.();
     };
-
     const handleContinue = () => {
         if (!selected) return;
-
-        if (selected === initial) {
-            onClose?.();
-            return;
-        }
-
+        if (selected === initial) {onClose?.(); return;}
         localizationService.setLocale(selected);
         onClose?.();
         reloadApp();
     };
-
-    if (isMobile) {
-        return <MobileLocalePicker
-            options={filteredOptions}
-            selected={selected}
-            query={query}
-            canCancel={canCancel}
-            onQueryChange={setQuery}
-            onSelect={setSelected}
-            onClose={handleCancel}
-            onContinue={handleContinue}
-        />;
-    }
-
-    const optionButtonStyle = (isActive) => ({
-        appearance: "none",
-        width: "100%",
-        minWidth: 0,
-        minHeight: 50,
-        padding: "8px 14px",
-        display: "grid",
-        gridTemplateColumns: "34px minmax(0, 1fr) 24px",
-        alignItems: "center",
-        gap: 10,
-        border: `1px solid ${isActive ? accent : border}`,
-        borderRadius: 14,
-        background: isActive ? accentSoft : surface,
-        color: text,
-        cursor: "pointer",
-        fontFamily: "var(--font-family-base)",
-        fontSize: "0.95rem",
-        fontWeight: 700,
-        textAlign: "left",
-        boxShadow: "none",
-    });
-
-    return (
-        <ModalShell
-            open={open}
-            id="choose-locale-modal"
-            theme={theme}
-            onClose={handleCancel}
-            closeDisabled={!canCancel}
-            closeOnBackdrop={canCancel}
-            hideClose={!canCancel}
-            maxWidth={760}
-            panelStyle={{ padding: "28px 32px 32px" }}
-        >
-            <h2
-                style={{
-                    margin: "2px 52px 18px 0",
-                    color: text,
-                    fontFamily: "var(--font-family-base)",
-                    fontSize: "clamp(1.75rem, 4vw, 2.25rem)",
-                    fontWeight: 800,
-                    lineHeight: 1.1,
-                    letterSpacing: 0,
-                }}
-            >
-                What’s your native language?
-            </h2>
-
-            <label
-                style={{
-                    minHeight: 48,
-                    padding: "0 14px",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 10,
-                    border: `1px solid ${border}`,
-                    borderRadius: 14,
-                    background: surface,
-                    color: muted,
-                    boxSizing: "border-box",
-                }}
-            >
-                <MagnifyingGlass size={21} weight="regular" aria-hidden />
-                <input
-                    type="search"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Search language..."
-                    aria-label="Search language"
-                    autoComplete="off"
-                    style={{
-                        width: "100%",
-                        minWidth: 0,
-                        padding: 0,
-                        border: "none",
-                        outline: "none",
-                        background: "transparent",
-                        color: text,
-                        fontFamily: "var(--font-family-base)",
-                        fontSize: "0.95rem",
-                        fontWeight: 500,
-                    }}
-                />
-            </label>
-
-            <div
-                style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 250px), 1fr))",
-                    gap: 10,
-                    maxHeight: "48vh",
-                    marginTop: 12,
-                    paddingRight: 3,
-                    overflowY: "auto",
-                    overscrollBehaviorY: "contain",
-                }}
-            >
-                {filteredOptions.map((option) => {
-                    const isActive = selected === option.locale;
-
-                    return (
-                        <button
-                            key={option.locale}
-                            type="button"
-                            aria-pressed={isActive}
-                            onClick={() => setSelected(option.locale)}
-                            style={optionButtonStyle(isActive)}
-                        >
-                            <span aria-hidden style={{ fontSize: "1.55rem", lineHeight: 1 }}>
-                                {localeFlag(option.locale)}
-                            </span>
-                            <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
-                                {option.name}
-                            </span>
-                            {isActive ? (
-                                <span
-                                    aria-hidden
-                                    style={{
-                                        width: 22,
-                                        height: 22,
-                                        borderRadius: 999,
-                                        display: "inline-flex",
-                                        alignItems: "center",
-                                        justifyContent: "center",
-                                        background: dark,
-                                        color: "#fff",
-                                    }}
-                                >
-                                    <Check size={14} weight="bold" />
-                                </span>
-                            ) : <span aria-hidden />}
-                        </button>
-                    );
-                })}
-            </div>
-
-            {filteredOptions.length === 0 && (
-                <p
-                    style={{
-                        margin: "20px 0",
-                        color: muted,
-                        fontFamily: "var(--font-family-base)",
-                        fontSize: "0.95rem",
-                        textAlign: "center",
-                    }}
-                >
-                    No languages found.
-                </p>
-            )}
-
-            <Button
-                variant="primary"
-                fullWidth
-                theme={theme}
-                disabled={!selected}
-                onClick={handleContinue}
-                style={{ minHeight: 50, marginTop: 14 }}
-            >
-                Continue
-            </Button>
-        </ModalShell>
-    );
+    const pickerProps = {description, options: filteredOptions, suggested: query.trim() ? NO_SUGGESTIONS : suggested, selected, query,
+        onQueryChange: setQuery, onSelect: setSelected};
+    if (isMobile && canCancel) return <MobileLocalePicker title={title} confirmLabel={confirmLabel} {...pickerProps} onClose={handleCancel} onContinue={handleContinue} />;
+    return <LocaleDialog title={title} confirmLabel={confirmLabel} canCancel={canCancel} selected={selected} onClose={handleCancel} onContinue={handleContinue}>
+        <LocalePickerContent {...pickerProps} />
+    </LocaleDialog>;
 }

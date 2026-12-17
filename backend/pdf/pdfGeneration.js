@@ -422,11 +422,7 @@ export async function getPreGeneratedPdf(ruleName, {pdfType, withWatermarks}) {
     }
 }
 
-/** Optional: graceful shutdown */
-process.on("SIGTERM", async () => {
-    try {
-        const b = await browserPromise;
-        if (b) await b.close();
-    } catch {}
-    process.exit(0);
-});
+export async function closePdfBrowser() {
+    const browser = await browserPromise;
+    if (browser) await browser.close();
+}

@@ -68,7 +68,7 @@ export default function PaymentSuccess() {
         fontSize: "clamp(0.9rem, 3.5vw, 1rem)",
         lineHeight: 1,
         borderRadius: 999,
-        background: legacyGlobalStyling.accent,
+        background: legacyGlobalStyling.dark,
         color: "#fff",
         border: "2px solid rgba(0,0,0,0.12)",
         boxShadow: `2px 2px 0 rgba(0,0,0,0.18)`,
@@ -137,7 +137,7 @@ export default function PaymentSuccess() {
                     }}>
                         {benefits.map((txt, i) => (
                             <li key={i}>
-                                <Check size={16} weight="bold" color={legacyGlobalStyling.accent} aria-hidden style={{ marginRight: 8, verticalAlign: "-2px" }} />
+                                <Check size="inline" color={legacyGlobalStyling.accent} aria-hidden style={{ marginRight: 8, verticalAlign: "-2px" }} />
                                 {txt}
                             </li>
                         ))}

@@ -7,7 +7,7 @@ import { connectDB } from "../mongo.js";
 import {pool} from "../pool.js";
 import {startMarathon} from "./marathonsRepository.js";                // <-- adjust if needed
 
-const LEVEL_ORDER = ["A1", "A2", "B1", "B2"];
+const LEVEL_ORDER = Object.keys(LEVEL_RULES);
 
 function averageScorePercent(attempts) {
     const arr = Array.isArray(attempts) ? attempts : [];

@@ -1,3 +1,4 @@
+import IonicText from "../IonicText.jsx";
 import handPict from "../../../public/handPict.PNG";
 import marathonPict from "../../../public/marathon-img.png";
 import hand2 from "../../../public/hand2.PNG";
@@ -123,8 +124,8 @@ export default function LandingPageMarathon({ theme }) {
 * { box-sizing: border-box; }
 
 :root{
-  --bg: #fff4de;
-  --accent: #fe6037;
+  --bg: #f7f7f5;
+  --accent: #ebf2e1;
   --ink: #000;
   --text: #111;
   --muted: rgba(0,0,0,0.88);
@@ -309,7 +310,7 @@ html{ scroll-behavior: smooth; }
   font-weight: 300;
   line-height: 1.35;
   font-size: 15px;
-  color: #3a2a1d;
+  color: #1c1c1a;
 }
 
 .miniList{
@@ -317,7 +318,7 @@ html{ scroll-behavior: smooth; }
   padding: 0 0 0 18px;
   font-family: var(--font-soft);
   font-weight: 300;
-  color: #3a2a1d;
+  color: #1c1c1a;
   line-height: 1.35;
   font-size: 14px;
 }
@@ -328,7 +329,7 @@ html{ scroll-behavior: smooth; }
   font-family: var(--font-soft);
   font-weight: 800;
   font-size: 13px;
-  color: #3a2a1d;
+  color: #1c1c1a;
   opacity: 0.9;
 }
 
@@ -363,8 +364,8 @@ html{ scroll-behavior: smooth; }
 }
 
 .primaryBtn{
-  background: var(--accent);
-  color: var(--ink);
+  background: var(--dark, #1c1c1a);
+  color: #fff;
 }
 .secondaryBtn{
   background: #fff;
@@ -413,7 +414,7 @@ html{ scroll-behavior: smooth; }
   font-weight: 300;
   font-size: 16px;
   line-height: 1.45;
-  color: #3a2a1d;
+  color: #1c1c1a;
   max-width: 860px;
 }
 
@@ -459,7 +460,7 @@ html{ scroll-behavior: smooth; }
   font-weight: 300;
   font-size: 15px;
   line-height: 1.35;
-  color: #3a2a1d;
+  color: #1c1c1a;
 }
 
 /* =========================
@@ -485,7 +486,7 @@ html{ scroll-behavior: smooth; }
   font-family: var(--font-soft);
   font-weight: 300;
   line-height: 1.35;
-  color: #3a2a1d;
+  color: #1c1c1a;
   font-size: 14px;
 }
 
@@ -520,7 +521,7 @@ html{ scroll-behavior: smooth; }
   border: var(--border);
   border-radius: 999px;
   box-shadow: var(--shadow-btn);
-  background: #fffdf8;
+  background: #ffffff;
   overflow: hidden;
 }
 
@@ -551,7 +552,7 @@ html{ scroll-behavior: smooth; }
   font-weight: 300;
   font-size: 13px;
   line-height: 1.4;
-  color: #3a2a1d;
+  color: #1c1c1a;
   opacity: 0.85;
 }
 
@@ -615,7 +616,7 @@ html{ scroll-behavior: smooth; }
   font-family: var(--font-soft);
   font-weight: 300;
   line-height: 1.35;
-  color: #3a2a1d;
+  color: #1c1c1a;
   font-size: 14px;
 }
 
@@ -693,7 +694,7 @@ html{ scroll-behavior: smooth; }
 
 .rowWhite{ background: #fff; }
 .rowOrange{ 
-background: #fe6037; 
+background: #ebf2e1;
 color: #fff;
 }
 
@@ -750,7 +751,7 @@ color: #fff;
   font-family: var(--font-soft);
   font-weight: 300;
   line-height: 1.35;
-  color: #3a2a1d;
+  color: #1c1c1a;
 }
 
 .testimonialsGrid{
@@ -774,7 +775,7 @@ color: #fff;
   font-weight: 300;
   font-size: 15px;
   line-height: 1.35;
-  color: #3a2a1d;
+  color: #1c1c1a;
 }
 .quoteAuthor{
   margin: 0;
@@ -944,7 +945,7 @@ color: #fff;
                         </h1>
 
                         <p className="subtitle">
-                            Інтенсив англійської 7 днів поспіль → відпрацьовуєш grammar до автомату
+                            Інтенсив англійської 7 днів поспіль <IonicText>{"→"}</IonicText> відпрацьовуєш grammar до автомату
                         </p>
                     </div>
                 </div>
@@ -985,12 +986,12 @@ color: #fff;
                                 рівень</strong>.
                             </p>
                             <ul className="miniList">
-                                <li><strong style={{fontWeight: 800}}>День 1</strong> → Оцінка рівня + Правило 1</li>
-                                <li><strong style={{fontWeight: 800}}>День 2</strong> → Правило 2 + повторення
+                                <li><strong style={{fontWeight: 800}}>День 1</strong> <IonicText>{"→"}</IonicText> Оцінка рівня + Правило 1</li>
+                                <li><strong style={{fontWeight: 800}}>День 2</strong> <IonicText>{"→"}</IonicText> Правило 2 + повторення
                                     попередніх
                                 </li>
                                 <li>…</li>
-                                <li><strong style={{fontWeight: 800}}>День 7</strong> → Правило 7 + мікс з попередніх
+                                <li><strong style={{fontWeight: 800}}>День 7</strong> <IonicText>{"→"}</IonicText> Правило 7 + мікс з попередніх
                                     правил
                                 </li>
                             </ul>
@@ -1210,7 +1211,7 @@ color: #fff;
                                 <div className="featureTitle">Практика перекладу</div>
                             </div>
                             <p className="featureText">
-                                Українська → англійська. Миттєвий фідбек і пояснення “чому так”, щоб помилка більше не
+                                Українська <IonicText>{"→"}</IonicText> англійська. Миттєвий фідбек і пояснення “чому так”, щоб помилка більше не
                                 повторювалась.
                             </p>
                         </div>

@@ -14,6 +14,7 @@ export const LEVEL_MAP = {
     A2: { label: "Intermediate", percent: 66 },
     B1: { label: "Intermediate", percent: 66 },
     B2: { label: "Advanced", percent: 100 },
+    C1: { label: "Advanced", percent: 100 },
 };
 
 function getLevelKpiSnapshot() {
@@ -77,7 +78,7 @@ export default function LevelKpi({ mobile, theme }) {
         background: CARD_BG,
         border: `1px solid ${CARD_BORDER}`,
         borderRadius: 18,
-        boxShadow: "0 16px 44px rgba(31, 36, 54, 0.06)",
+        boxShadow: "0 16px 44px rgba(28, 28, 26, 0.06)",
         boxSizing: "border-box",
         width: "100%",
         minWidth: 0,
@@ -119,7 +120,7 @@ export default function LevelKpi({ mobile, theme }) {
         width: "100%",
         height: 8,
         borderRadius: 999,
-        background: "#edf0f7",
+        background: "#f1f3ed",
         border: "none",
         position: "relative",
         overflow: "hidden",

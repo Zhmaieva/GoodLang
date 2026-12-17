@@ -1,3 +1,4 @@
+import IonicText from "../IonicText.jsx";
 import handPict from "../../../public/handPict.PNG";
 import hand2 from "../../../public/hand2.PNG";
 import hand1 from "../../../public/hand1.PNG";
@@ -87,8 +88,8 @@ export default function LandingPageTeacher({theme}) {
 * { box-sizing: border-box; }
 
 :root{
-  --bg: #fff4de;
-  --accent: #fe6037;
+  --bg: #f7f7f5;
+  --accent: #ebf2e1;
   --ink: #000;
   --text: #111;
   --muted: rgba(0,0,0,0.88);
@@ -259,7 +260,7 @@ html{ scroll-behavior: smooth; }
   font-weight: 300;
   line-height: 1.35;
   font-size: 15px;
-  color: #3a2a1d;
+  color: #1c1c1a;
 }
 
 /* hand under card */
@@ -293,8 +294,8 @@ html{ scroll-behavior: smooth; }
 }
 
 .primaryBtn{
-  background: var(--accent);
-  color: var(--ink);
+  background: var(--dark, #1c1c1a);
+  color: #fff;
 }
 .secondaryBtn{
   background: #fff;
@@ -342,7 +343,7 @@ html{ scroll-behavior: smooth; }
   font-weight: 300;
   font-size: 16px;
   line-height: 1.45;
-  color: #3a2a1d;
+  color: #1c1c1a;
   max-width: 760px;
 }
 
@@ -388,7 +389,7 @@ html{ scroll-behavior: smooth; }
   font-weight: 300;
   font-size: 15px;
   line-height: 1.35;
-  color: #3a2a1d;
+  color: #1c1c1a;
 }
 
 /* =========================
@@ -442,7 +443,7 @@ html{ scroll-behavior: smooth; }
   font-family: var(--font-soft);
   font-weight: 300;
   line-height: 1.35;
-  color: #3a2a1d;
+  color: #1c1c1a;
   font-size: 14px;
 }
 
@@ -624,7 +625,7 @@ html{ scroll-behavior: smooth; }
 
                         <p className="subtitle">
                             If you are currently teaching a specific grammar structure and need ready-made
-                            “Ukr → Eng” translation exercises — simply download them from GoodLang. Free.
+                            “Ukr <IonicText>{"→"}</IonicText> Eng” translation exercises — simply download them from GoodLang. Free.
                         </p>
                     </div>
                 </div>
@@ -651,7 +652,7 @@ html{ scroll-behavior: smooth; }
                         <div className="heroCard">
                             <h3 className="heroCardTitle">1700+ grammar exercises</h3>
                             <p className="heroCardText">
-                                Choose a rule → download the PDF → have your students translate from Ukrainian to
+                                Choose a rule <IonicText>{"→"}</IonicText> download the PDF <IonicText>{"→"}</IonicText> have your students translate from Ukrainian to
                                 English.
                                 The file includes answer keys for quick checking.
                             </p>
@@ -758,7 +759,7 @@ html{ scroll-behavior: smooth; }
                                 <div>
                                     <p className="stepTitle">From a specific rule page</p>
                                     <p className="stepText">
-                                        Open a rule → click the <strong>“Print tasks”</strong> button (the PDF will be
+                                        Open a rule <IonicText>{"→"}</IonicText> click the <strong>“Print tasks”</strong> button (the PDF will be
                                         generated and downloaded).
                                     </p>
                                 </div>
@@ -766,7 +767,7 @@ html{ scroll-behavior: smooth; }
 
                             <div className="step">
                                 <div className="stepNum">
-                                    <Check size={20} weight="bold" aria-hidden />
+                                    <Check size="control" aria-hidden />
                                 </div>
                                 <div>
                                     <p className="stepTitle">Done</p>

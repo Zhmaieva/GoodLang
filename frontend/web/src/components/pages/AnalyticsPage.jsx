@@ -10,13 +10,14 @@ import AppShell from "../AppShell.jsx";
 import SiteHeader from "../SiteHeader.jsx";
 import FooterBar from "../FooterBar.jsx";
 import GrammarFilters from "../GrammarFilters.jsx";
+import CatalogueOverview from "../CatalogueOverview.jsx";
 import GrammarRules from "../training/GrammarRules.jsx";
 import MobileRuleSheet from "../mobile/MobileRuleSheet.jsx";
 import {mobileCopy as t} from "../mobile/mobileCopy.js";
 import {CATALOGUE_LEVEL_FILTERS, matchesCatalogueLevel} from "../../utils/catalogueLevels.js";
 import "./grammar.css";
 
-const LEVEL_NAMES = {A1: "Beginner", A2: "Intermediate", B1: "Intermediate", B2: "Advanced"};
+const LEVEL_NAMES = {A1: "Beginner", A2: "Intermediate", B1: "Intermediate", B2: "Advanced", C1: "Advanced"};
 
 export default function AnalyticsPage({theme}) {
     const navigate = useNavigate();
@@ -61,7 +62,7 @@ export default function AnalyticsPage({theme}) {
         let level = inferUserLevel()?.level || "A1";
         if (level === "A1" && accuracy > 40) level = "A2";
         if (level !== "B2" && accuracy > 85) level = "B2";
-        return {level: LEVEL_NAMES[level] || "Beginner"};
+        return {level: LEVEL_NAMES[level] || "Beginner", sentencesLeft: Math.max(0, Number(kpis.accuracy?.attemptsLeft) || 0)};
     }, [rules]);
 
     const openRule = (row) => {
@@ -76,9 +77,8 @@ export default function AnalyticsPage({theme}) {
             <SiteHeader theme={theme} showPracticeButton />
             <main className="grammar-page">
                 <h1 className="grammar-sr-only">{t("Граматика", "Grammar")}</h1>
-                <p className="grammar-overview" aria-label={t("Ваш прогрес у граматиці", "Your grammar progress")}>
-                    <span className="grammar-level-label">Your level:</span><strong>{summary.level}</strong>
-                </p>
+                <CatalogueOverview name="Grammar" level={summary.level} sentencesLeft={summary.sentencesLeft}
+                    ariaLabel="Your grammar progress" />
                 <GrammarFilters levels={CATALOGUE_LEVEL_FILTERS} filterLevel={filterLevel} onLevelChange={setFilterLevel}
                     query={query} onQueryChange={setQuery} weakOnly={weakOnly} onToggleWeak={() => setWeakOnly((value) => !value)} />
                 <GrammarRules pageSize={isMobile ? 8 : undefined} key={filterKey} rows={filteredRules} theme={theme} onOpenRule={openRule}

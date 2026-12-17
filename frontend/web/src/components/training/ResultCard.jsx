@@ -1,3 +1,4 @@
+import IonicText from "../IonicText.jsx";
 import { useEffect } from "react";
 import { RULE_LABELS } from "../../utils/rules.js";
 import { Button } from "../Buttons.jsx";
@@ -54,12 +55,12 @@ function renderInlineMarkdown(value) {
         const start = match.index ?? 0;
 
         if (start > lastIndex) {
-            parts.push(text.slice(lastIndex, start));
+            parts.push(<IonicText key={`plain-${lastIndex}`}>{text.slice(lastIndex, start)}</IonicText>);
         }
 
         parts.push(
             <strong key={`feedback-bold-${start}`} style={{ fontWeight: 700 }}>
-                {match[1]}
+                <IonicText>{match[1]}</IonicText>
             </strong>
         );
 
@@ -67,11 +68,11 @@ function renderInlineMarkdown(value) {
     }
 
     if (!parts.length) {
-        return text;
+        return <IonicText>{text}</IonicText>;
     }
 
     if (lastIndex < text.length) {
-        parts.push(text.slice(lastIndex));
+        parts.push(<IonicText key={`tail-${lastIndex}`}>{text.slice(lastIndex)}</IonicText>);
     }
 
     return parts;
@@ -165,11 +166,11 @@ export default function ResultCard({
     const ACCENT = theme?.accent ?? APP_ACCENT_COLOR;
     const ACCENT_SOFT = theme?.accentSoft ?? APP_ACCENT_SOFT_COLOR;
     const DARK = theme?.dark ?? APP_DARK_COLOR;
-    const SUCCESS = "#2f9f5f";
-    const SUCCESS_SOFT = "#effaf3";
+    const SUCCESS = "#597942";
+    const SUCCESS_SOFT = "#ebf2e1";
     const DANGER = "#e5484d";
     const DANGER_SOFT = "#fff4f4";
-    const INSIGHT_SOFT = "#f7f4ff";
+    const INSIGHT_SOFT = "#f1f3ed";
 
     const cleanHint = removeTrailingCorrectAnswer(
         String(hint ?? "").replaceAll("❌", "").replaceAll("✔", "").trim(),
@@ -291,7 +292,7 @@ export default function ResultCard({
                 success: {
                     background: SUCCESS_SOFT,
                     border: "rgba(47, 159, 95, 0.22)",
-                    color: "#175c35",
+                    color: "#456032",
                 },
                 danger: {
                     background: DANGER_SOFT,
@@ -319,7 +320,7 @@ export default function ResultCard({
                 color: current.color,
                 padding: "14px 18px",
                 boxSizing: "border-box",
-                boxShadow: "0 12px 30px rgba(31, 36, 54, 0.035)",
+                boxShadow: "0 12px 30px rgba(28, 28, 26, 0.035)",
                 animation: "glFeedbackPanel 480ms cubic-bezier(0.22, 1, 0.36, 1) both",
                 animationDelay: `${delay}ms`,
             };
@@ -562,7 +563,7 @@ export default function ResultCard({
                         <div style={styles.panel({ tone: "danger", delay: 40 })}>
                             <div style={styles.answerRow}>
                                 <span style={styles.iconBubble({ tone: "danger" })}>
-                                    <X size={22} weight="bold" />
+                                    <X size="control" />
                                 </span>
                                 <div style={{ flex: "1 1 auto", minWidth: 0 }}>
                                     <p style={styles.label({ tone: "danger" })}>Your answer</p>
@@ -576,7 +577,7 @@ export default function ResultCard({
                         <div style={styles.panel({ tone: "success", delay: isIncorrect ? 90 : 40 })}>
                             <div style={styles.answerRow}>
                                 <span style={styles.iconBubble({ tone: "success" })}>
-                                    <Check size={22} weight="bold" />
+                                    <Check size="control" />
                                 </span>
                                 <div style={{ flex: "1 1 auto", minWidth: 0 }}>
                                     {isIncorrect ? (
@@ -592,7 +593,7 @@ export default function ResultCard({
                         <div style={styles.panel({ tone: "insight", delay: 90 })}>
                             <div style={styles.naturalRow}>
                                 <span style={styles.explanationIcon}>
-                                    <Sparkle size={22} weight="fill" />
+                                    <Sparkle size="control" />
                                 </span>
                                 <div>
                                     <p style={styles.naturalIntro}>
@@ -613,7 +614,7 @@ export default function ResultCard({
                         <div style={styles.panel({ tone: "insight", delay: 140 })}>
                             <div style={styles.explanationRow}>
                                 <span style={styles.explanationIcon}>
-                                    <Lightbulb size={26} weight="regular" />
+                                    <Lightbulb size="control" />
                                 </span>
                                 <div>
                                     <p style={styles.explanationTitle}>What to adjust</p>
@@ -642,7 +643,7 @@ export default function ResultCard({
                                 onClick={openGrammarRule}
                                 style={styles.grammarButton}
                             >
-                                <BookOpen size={22} weight="regular" />
+                                <BookOpen size="control" />
                                 See grammar rule
                             </Button>
                         ) : <span />}
@@ -654,7 +655,7 @@ export default function ResultCard({
                             style={styles.actionButton}
                         >
                             Continue
-                            <ArrowRight size={24} weight="regular" />
+                            <ArrowRight size="navigation" />
                         </Button>
                     </div>
                 )}

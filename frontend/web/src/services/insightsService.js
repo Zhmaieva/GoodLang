@@ -10,6 +10,7 @@ export const LEVEL_MAP_TO = {
     A2: { label: "intermediate", percent: 66 },
     B1: { label: "intermediate", percent: 66 },
     B2: { label: "advanced", percent: 100 },
+    C1: { label: "advanced", percent: 100 },
 };
 
 function computeRuleLearningDurations() {

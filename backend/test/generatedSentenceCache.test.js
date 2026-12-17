@@ -97,18 +97,35 @@ test("failed quality checks leave no cached result or stuck pending request", as
     assert.deepEqual(await cache.get(options, async () => pair()), pair());
 });
 
-test("expiry and malformed stored targets cannot reintroduce stale or incompatible content", async () => {
+test("sentences and hints remain reusable after years and a backend restart", async () => {
     const repository = storage();
     let now = 1000;
-    const cache = createGeneratedSentenceCache({repository, now: () => now, ttl: 100});
-    await cache.get(options, async () => pair());
-    now += 101;
-    assert.equal((await cache.get(options, async () => pair("Курси почнуться в понеділок."))).text, "Курси почнуться в понеділок.");
+    const sample = {...pair(), hint: "Use on before a day of the week."};
+    const cache = createGeneratedSentenceCache({repository, now: () => now});
+    await cache.get(options, async () => sample);
+    assert.ok([...repository.records.values()].every((entry) => !Object.hasOwn(entry, "expiresAt")));
+    now += 20 * 365 * 86400000;
+    assert.deepEqual(await cache.get(options, () => assert.fail("memory must not expire")), sample);
+    const restarted = createGeneratedSentenceCache({repository, now: () => now});
+    assert.deepEqual(await restarted.get(options, () => assert.fail("stored pair must not expire")), sample);
+    const exercise = {...options.practice, sampleKey: buildSentenceCacheKey(options), generationLevel: options.level};
+    assert.deepEqual(await restarted.verified({exercise, source: sample.text, locale: options.targetLocale}), sample);
+});
+
+test("legacy expiry dates do not discard still-compatible paid examples", async () => {
+    const repository = storage();
+    const key = buildSentenceCacheKey(options);
+    repository.records.set("legacy", {id: "legacy", key, sample: pair(), createdAt: 1000, expiresAt: 2000});
+    const cache = createGeneratedSentenceCache({repository, now: () => 1000000});
+    assert.deepEqual(await cache.get(options, () => assert.fail("reuse legacy pair")), pair());
+});
+
+test("malformed or incompatible stored targets are rejected even without time expiry", async () => {
     const invalid = storage();
     const key = buildSentenceCacheKey(options);
     for (const [id, sample] of [["wrong-part", {...pair(), variantId: "in"}], ["wrong-rule", {...pair(), rules: ["PREP_PLACE"]}],
-        ["corrupt", {...pair(), en: []}]]) invalid.records.set(id, {id, key, sample, createdAt: now, expiresAt: now + 1000});
-    const fresh = createGeneratedSentenceCache({repository: invalid, now: () => now});
+        ["corrupt", {...pair(), en: []}]]) invalid.records.set(id, {id, key, sample, createdAt: 1000});
+    const fresh = createGeneratedSentenceCache({repository: invalid, now: () => 1000000});
     assert.equal((await fresh.get(options, async () => pair("Новий приклад."))).text, "Новий приклад.");
 });
 
@@ -132,4 +149,49 @@ test("storage outages keep the in-memory cache usable", async () => {
     const cache = createGeneratedSentenceCache({repository});
     await cache.get(options, async () => pair());
     assert.deepEqual(await cache.get(options, () => assert.fail("memory hit during outage")), pair());
+});
+
+test("the full durable bank serves unseen examples and verifies old exercises beyond the hot pool", async () => {
+    const {mkdtemp, rm} = await import("node:fs/promises");
+    const {tmpdir} = await import("node:os");const {join} = await import("node:path");
+    const {createTranslationSamplesRepository} = await import("../database/repositories/translationSamplesRepository.js");
+    const directory = await mkdtemp(join(tmpdir(), "goodlang-full-bank-"));
+    try {
+        let now = 1000;
+        const repository = () => createTranslationSamplesRepository({filePath: join(directory, "sentences.json"), mongoEnabled: false,
+            poolSize: 2, maxKeys: 1, now: () => now});
+        const bank = createGeneratedSentenceCache({repository: repository(), poolSize: 2, maxKeys: 1, now: () => now});
+        const seen = [];
+        for (let i = 1; i <= 16; i++) {
+            now++;
+            const sample = await bank.get({...options, practice: {...options.practice, seenSentences: [...seen]}}, async () => pair(`Приклад ${i}.`));
+            seen.push(sample.text);
+        }
+        const restarted = createGeneratedSentenceCache({repository: repository(), poolSize: 2, maxKeys: 1});
+        const available = await restarted.get({...options, practice: {...options.practice, seenSentences: seen.slice(-12)}},
+            () => assert.fail("an older unseen paid example must be found in the archive"));
+        assert.ok(seen.slice(0, 4).includes(available.text));
+        const exercise = {...options.practice, sampleKey: buildSentenceCacheKey(options), generationLevel: options.level};
+        assert.equal((await restarted.verified({exercise, source: seen[0], locale: options.targetLocale})).text, seen[0]);
+        assert.equal((await restarted.get({...options, practice: {...options.practice, seenSentences: seen}},
+            async () => pair("Новий приклад після всіх побачених."))).text, "Новий приклад після всіх побачених.");
+    } finally {await rm(directory, {recursive: true, force: true});}
+});
+
+test("a persisted sentence is served while optional MongoDB connection is stalled", async () => {
+    const {mkdtemp, writeFile, rm} = await import("node:fs/promises");
+    const {tmpdir} = await import("node:os");
+    const {join} = await import("node:path");
+    const {createTranslationSamplesRepository} = await import("../database/repositories/translationSamplesRepository.js");
+    const directory = await mkdtemp(join(tmpdir(), "goodlang-local-first-"));
+    let timer;
+    try {
+        const key = buildSentenceCacheKey(options), filePath = join(directory, "sentences.json");
+        await writeFile(filePath, JSON.stringify({schema: 1, entries: [{key, id: "a".repeat(64), createdAt: Date.now(), sample: pair()}]}));
+        const repository = createTranslationSamplesRepository({filePath, connect: () => new Promise(() => {})});
+        const cache = createGeneratedSentenceCache({repository});
+        const result = await Promise.race([cache.get(options, () => assert.fail("A cached pair needs no generation")),
+            new Promise((_, reject) => {timer = setTimeout(() => reject(Error("A local hit waited for MongoDB")), 400);})]);
+        assert.equal(result.text, pair().text);
+    } finally {clearTimeout(timer); await rm(directory, {recursive: true, force: true});}
 });

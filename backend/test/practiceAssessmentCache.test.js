@@ -1,6 +1,10 @@
+import {backgroundTasks} from "../core/backgroundTasks.js";
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {createPracticeAssessmentCache, localExampleAssessment, normalizeExampleAnswer} from "../core/practiceAssessmentCache.js";
+import {mkdtemp, readFile, rm, writeFile} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {ASSESSMENT_CACHE_VERSION, createPracticeAssessmentCache, localExampleAssessment, normalizeExampleAnswer} from "../core/practiceAssessmentCache.js";
 import {createPersistentValueCache} from "../core/persistentValueCache.js";
 import {buildSentenceCacheKey, createGeneratedSentenceCache} from "../core/generatedSentenceCache.js";
 
@@ -96,4 +100,43 @@ test("an incompatible persisted assessment is recomputed instead of silently los
     let calls = 0;
     assert.equal((await make().evaluate(args, async () => {calls++; return assessment;})).grammar, "incorrect");
     assert.equal(calls, 1);
+});
+
+test("the default assessment bank persists feedback permanently and migrates an old file after restart", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "goodlang-permanent-feedback-"));
+    const previous = {AI_CACHE_DIR: process.env.AI_CACHE_DIR, AI_CACHE_MONGO: process.env.AI_CACHE_MONGO};
+    process.env.AI_CACHE_DIR = directory;
+    process.env.AI_CACHE_MONGO = "false";
+    try {
+        await createPracticeAssessmentCache().evaluate(args, async () => assessment);
+        const path = join(directory, `practice_assessments_v${ASSESSMENT_CACHE_VERSION}.json`);
+        await backgroundTasks.drain();
+        const snapshot = JSON.parse(await readFile(path, "utf8"));
+        assert.equal(snapshot.entries.length, 1);
+        assert.ok(!Object.hasOwn(snapshot.entries[0], "expiresAt"));
+        assert.equal(snapshot.entries[0].sample.feedback, assessment.feedback);
+        snapshot.entries[0].expiresAt = 1000; // A still-present entry from the former 14-day policy.
+        await writeFile(path, JSON.stringify(snapshot));
+        const restarted = createPracticeAssessmentCache();
+        assert.equal((await restarted.evaluate({...args, exercise: {...exercise, id: "another-user"}},
+            () => assert.fail("reuse the saved assessment and feedback"))).feedback, assessment.feedback);
+    } finally {
+        await backgroundTasks.drain();
+        for (const [name, value] of Object.entries(previous)) {
+            if (value === undefined) delete process.env[name]; else process.env[name] = value;
+        }
+        await rm(directory, {recursive: true, force: true});
+    }
+});
+
+test("permanent feedback still separates punctuation, capitalization, context and source sentences", async () => {
+    const repository = storage();
+    const cache = createPracticeAssessmentCache({cache: createPersistentValueCache({namespace: "unit-assessment", repository, permanent: true})});
+    let calls = 0;
+    for (const changes of [{}, {userEnglish: "I might comes later?"}, {userEnglish: "i might comes later."},
+        {source: "Вона, мабуть, прийде пізніше."}, {exercise: {...exercise, context: "a different meaning"}}]) {
+        await cache.evaluate({...args, ...changes}, async () => {calls++; return assessment;});
+        await cache.evaluate({...args, ...changes}, () => assert.fail("reuse only this exact result"));
+    }
+    assert.equal(calls, 5);
 });

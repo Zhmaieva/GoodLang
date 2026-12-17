@@ -1,24 +1,108 @@
-.gl-sheet.gl-locale-sheet {
-    height: min(720px, 84dvh);
-    padding-inline: 20px;
+.gl-locale-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 28px 24px;
+    background: var(--bg, #f7f7f5);
+    color: var(--text);
+    box-sizing: border-box;
+    font-family: var(--font-family-base);
+}
+.gl-locale-backdrop.is-settings { background: #f7f7f5d9; backdrop-filter: blur(8px); }
+.gl-locale-layout { display: flex; flex-direction: column; align-items: center; gap: 26px; width: 100%; max-height: 100%; min-height: 0; }
+.gl-locale-brand { flex-shrink: 0; color: var(--text); font: var(--font-weight-bold) 26px/1.2 var(--font-family-base); }
+.gl-locale-dialog {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    width: 100%;
+    max-width: 672px;
+    height: 820px;
+    min-height: 0;
+    padding: 38px;
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    background: var(--surface);
+    outline: none;
+    box-sizing: border-box;
+}
+.gl-locale-heading { position: relative; flex-shrink: 0; }
+.gl-locale-heading h2 { margin: 0; font: var(--font-weight-bold) 34px/1.2 var(--font-family-base); letter-spacing: -.5px; }
+.gl-locale-close { position: absolute; top: -20px; right: -24px; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--muted-text); cursor: pointer; }
+.gl-locale-content { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
+.gl-locale-description { flex-shrink: 0; margin: 12px 0 26px; color: var(--muted-text); font: var(--font-weight-medium) 17px/1.45 var(--gl-font-label); }
+.gl-locale-search { display: flex; flex-shrink: 0; align-items: center; gap: 14px; min-height: 56px; padding: 0 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--muted-text); }
+.gl-locale-search input { width: 100%; min-width: 0; margin: 0; padding: 12px 0; border: 0; outline: none; background: transparent; color: var(--text); font: var(--font-weight-medium) 18px/1.4 var(--font-family-base); }
+.gl-locale-search input::placeholder { color: var(--muted-text); opacity: 1; }
+.gl-locale-search:focus-within { border-color: var(--accent); }
+.gl-locale-options-viewport { position: relative; display: flex; flex: 1 1 0; min-height: 0; margin-top: 28px; }
+.gl-locale-options-viewport[data-more="true"]::after { content: ""; position: absolute; inset: auto 0 0; height: 38px; background: linear-gradient(transparent, var(--surface)); pointer-events: none; }
+.gl-locale-options-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.gl-locale-options-scroll h3 { margin: 0 0 12px; color: var(--muted-text); font: var(--font-weight-semibold) 13px/1.4 var(--gl-font-label); letter-spacing: 1.5px; text-transform: uppercase; }
+.gl-locale-list { margin: 0; padding: 0; list-style: none; }
+.gl-locale-suggested { margin-bottom: 28px; }
+.gl-locale-suggested .gl-locale-list { display: grid; gap: 8px; }
+.gl-locale-option { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 55px; padding: 12px 20px; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; color: var(--text); font: var(--font-weight-regular) 19px/1.35 var(--font-family-base); text-align: left; cursor: pointer; }
+.gl-locale-suggested .gl-locale-option { min-height: 57px; border: 1px solid var(--border); border-radius: 14px; }
+.gl-locale-list li:last-child .gl-locale-option { border-bottom-color: transparent; }
+.gl-locale-suggested .gl-locale-list li:last-child .gl-locale-option { border-bottom-color: var(--border); }
+.gl-locale-option:hover { background: var(--surface-muted); }
+.gl-locale-option[aria-pressed="true"] { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, var(--surface)); border-radius: 14px; }
+.gl-locale-suggested .gl-locale-list li:last-child .gl-locale-option[aria-pressed="true"] { border-bottom-color: color-mix(in srgb, var(--accent) 45%, var(--surface)); }
+.gl-locale-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.gl-locale-english { color: var(--muted-text); font: var(--font-weight-medium) 16px/1.5 var(--gl-font-label); }
+.gl-locale-check { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; color: #fff; background: var(--accent); }
+.gl-locale-empty { padding: 22px 8px; color: var(--muted-text); font: var(--font-weight-regular) 15px/1.5 var(--gl-font-label); text-align: center; }
+.gl-locale-footer { flex-shrink: 0; padding-top: 18px; }
+.gl-locale-continue { width: 100%; min-height: 60px; padding: 12px 20px; border: 0; border-radius: 14px; background: var(--dark); color: #fff; font: var(--font-weight-bold) 20px/1.4 var(--font-family-base); cursor: pointer; }
+.gl-locale-continue:disabled { opacity: .5; cursor: default; }
+.gl-locale-option:focus-visible, .gl-locale-continue:focus-visible, .gl-locale-close:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+
+/* The same content is used for language changes inside the mobile profile sheet. */
+.gl-sheet.gl-locale-sheet { height: min(760px, 90dvh); padding-inline: 20px; }
+.gl-locale-sheet .gl-sheet-heading { margin-bottom: 0; }
+.gl-locale-sheet .gl-sheet-heading h2 { font-size: 25px; line-height: 1.2; letter-spacing: -.3px; }
+.gl-locale-sheet .gl-sheet-content { display: flex; flex: 1 1 0; min-height: 0; overflow: hidden; }
+.gl-locale-sheet .gl-sheet-footer { flex-shrink: 0; padding-top: 16px; border-top: 0; }
+
+@media (max-width: 914px) {
+    .gl-locale-backdrop { padding: calc(20px + var(--native-safe-top, env(safe-area-inset-top, 0px))) 16px calc(20px + var(--native-safe-bottom, env(safe-area-inset-bottom, 0px))); }
+    .gl-locale-layout { gap: 20px; }
+    .gl-locale-brand { font-size: 25px; }
+    .gl-locale-dialog { max-width: 540px; height: 820px; padding: 24px 20px; border-radius: 22px; }
+    .gl-locale-heading h2 { font-size: 28px; letter-spacing: -.3px; }
+    .gl-locale-description { margin: 12px 0 20px; font-size: 14px; }
+    .gl-locale-search { min-height: 48px; gap: 10px; padding-inline: 14px; border-radius: 12px; }
+    .gl-locale-search input { font-size: 17px; }
+    .gl-locale-options-viewport { margin-top: 22px; }
+    .gl-locale-options-scroll h3 { font-size: 11px; margin-bottom: 10px; }
+    .gl-locale-option { min-height: 52px; padding: 11px 14px; font-size: 18px; }
+    .gl-locale-suggested .gl-locale-option { min-height: 54px; }
+    .gl-locale-english { font-size: 14px; }
+    .gl-locale-check { width: 24px; height: 24px; }
+    .gl-locale-suggested { margin-bottom: 24px; }
+    .gl-locale-continue { min-height: 52px; border-radius: 13px; font-size: 18px; }
 }
 
-.gl-locale-sheet .gl-sheet-heading { margin-bottom: 8px; }
-.gl-locale-sheet .gl-sheet-heading h2 { font-size: var(--gl-type-title); letter-spacing: -.3px; }
-.gl-locale-sheet .gl-sheet-content { display: flex; flex: 1; flex-direction: column; overflow: hidden; }
-.gl-locale-description { flex-shrink: 0; margin: 0 0 16px; color: var(--gl-muted); font-size: var(--gl-type-support); line-height: 1.45; }
-.gl-locale-search { display: flex; flex-shrink: 0; align-items: center; gap: 9px; min-height: 44px; margin-bottom: 12px; padding: 0 12px; border-radius: 12px; background: var(--gl-surface-muted); color: var(--gl-muted); }
-.gl-locale-search input { width: 100%; min-width: 0; margin: 0; padding: 11px 0; border: 0; outline: none; background: transparent; color: var(--gl-text); font: 400 var(--gl-type-control)/1.35 var(--gl-font-ui); }
-.gl-locale-search input::placeholder { color: var(--gl-muted); opacity: 1; }
-.gl-locale-search:focus-within { box-shadow: inset 0 0 0 1.5px var(--gl-accent); }
-.gl-locale-list { flex: 1; min-height: 0; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; list-style: none; }
-.gl-locale-option { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--gl-line); border-radius: 0; background: transparent; color: var(--gl-text); font: 400 var(--gl-type-body)/1.5 var(--gl-font-ui); text-align: left; cursor: pointer; }
-.gl-locale-list li:last-child .gl-locale-option { border-bottom: 0; }
-.gl-locale-flag { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 28px; font-size: 23px; line-height: 1; }
-.gl-locale-name { flex: 1; overflow-wrap: anywhere; }
-.gl-locale-check { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 21px; height: 21px; border: 1.5px solid var(--gl-line); border-radius: 50%; color: #fff; box-sizing: border-box; }
-.gl-locale-option[aria-pressed="true"] { color: var(--gl-accent); font-weight: 600; }
-.gl-locale-option[aria-pressed="true"] .gl-locale-check { border-color: var(--gl-accent); background: var(--gl-accent); }
-.gl-locale-empty { padding: 22px 8px; color: var(--gl-muted); font-size: var(--gl-type-support); line-height: 1.5; text-align: center; }
-.gl-locale-sheet .gl-sheet-footer { padding-top: 14px; border-top: 1px solid var(--gl-line); }
-.gl-locale-sheet .gl-primary { min-height: 50px; border-radius: 15px; font-size: var(--gl-type-control); }
+@media (max-height: 600px) {
+    .gl-locale-backdrop { padding-top: calc(12px + var(--native-safe-top, env(safe-area-inset-top, 0px))); padding-bottom: calc(12px + var(--native-safe-bottom, env(safe-area-inset-bottom, 0px))); }
+    .gl-locale-layout { gap: 12px; }
+    .gl-locale-brand { font-size: 22px; }
+    .gl-locale-dialog { padding-block: 20px; }
+    .gl-locale-heading h2 { font-size: 25px; }
+    .gl-locale-description { margin: 8px 0 14px; }
+    .gl-locale-options-viewport { margin-top: 16px; }
+}
+
+@media (max-width: 914px) and (max-height: 450px) {
+    .gl-locale-dialog { padding-block: 16px; }
+    .gl-locale-description { margin: 6px 0 10px; font-size: 13px; }
+    .gl-locale-search { min-height: 44px; }
+    .gl-locale-search input { padding-block: 10px; }
+    .gl-locale-options-viewport { margin-top: 12px; }
+    .gl-locale-footer { padding-top: 12px; }
+    .gl-locale-continue { min-height: 48px; }
+}

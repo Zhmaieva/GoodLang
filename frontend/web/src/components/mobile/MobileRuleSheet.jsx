@@ -1,3 +1,4 @@
+import {withIonicSymbols} from "../ionicSymbols.js";
 import { useNavigate } from "react-router-dom";
 import * as rulePages from "../../services/rulePages.js";
 import { RULE_LABELS } from "../../utils/rules.js";
@@ -18,8 +19,8 @@ export default function MobileRuleSheet({ rule, statistics, onClose, returnToAns
     };
     return <MobileSheet title={page?.title || RULE_LABELS[rule] || rule} onClose={onClose}
         footer={<button className="gl-primary" onClick={returnToAnswer ? onClose : openFullExplanation}>{returnToAnswer ? t("До відповіді", "Back to answer") : t("Повне пояснення", "Full explanation")}</button>}>
-        {meaning?.html && <p className="gl-rule-meaning" dangerouslySetInnerHTML={{ __html: meaning.html }} />}
-        {examples?.items?.length > 0 && <div className="gl-rule-example">{examples.items.slice(0, 2).map((example, index) => <p key={index} dangerouslySetInnerHTML={{ __html: Array.isArray(example) ? example.join(" ") : example }} />)}</div>}
+        {meaning?.html && <p className="gl-rule-meaning" dangerouslySetInnerHTML={{ __html: withIonicSymbols(meaning.html) }} />}
+        {examples?.items?.length > 0 && <div className="gl-rule-example">{examples.items.slice(0, 2).map((example, index) => <p key={index} dangerouslySetInnerHTML={{ __html: withIonicSymbols(Array.isArray(example) ? example.join(" ") : example) }} />)}</div>}
         <GrammarCoverage mastery={statistics?.mastery} />
     </MobileSheet>;
 }

@@ -1,3 +1,4 @@
+import IonicText from "../IonicText.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
     getAllStatistics,
@@ -388,7 +389,7 @@ export default function AccuracyKpi({ header, mobile, theme }) {
                         return (
                             <React.Fragment key={`${prefix}-${i}`}>
                 <span style={{ display: "inline-flex", alignItems: "center", flex: "0 0 auto" }}>
-                  <it.Icon size={18} weight="bold" style={iconStyle} aria-hidden />
+                  <it.Icon size="inline" style={iconStyle} aria-hidden />
                 </span>
 
                                 {i !== ICON_LANE.length - 1 ? (
@@ -562,7 +563,7 @@ export default function AccuracyKpi({ header, mobile, theme }) {
                                         position: "relative",
                                     }}
                                 >
-                ⓘ
+                <IonicText>{"ⓘ"}</IonicText>
               </span>
                             </div>
 
@@ -606,7 +607,7 @@ export default function AccuracyKpi({ header, mobile, theme }) {
                         </div>
 
                         <span style={tipBubbleRuntime} aria-hidden>
-              <Brain size={24} weight="bold" color="#fff" aria-hidden />
+              <Brain size="navigation" color="#fff" aria-hidden />
             </span>
                     </div>
                 </div>
@@ -648,7 +649,7 @@ export default function AccuracyKpi({ header, mobile, theme }) {
         background: surface,
         border: `1px solid ${border}`,
         borderRadius: 18,
-        boxShadow: "0 16px 44px rgba(31, 36, 54, 0.06)",
+        boxShadow: "0 16px 44px rgba(28, 28, 26, 0.06)",
         boxSizing: "border-box",
         width: "100%",
         minWidth: 0,
@@ -666,7 +667,7 @@ export default function AccuracyKpi({ header, mobile, theme }) {
         width: "100%",
         height: 8,
         borderRadius: 999,
-        background: "#edf0f7",
+        background: "#f1f3ed",
         border: "none",
         position: "relative",
         overflow: "hidden",

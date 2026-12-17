@@ -103,7 +103,7 @@ export default function LandingPage3({theme}) {
         }
 
         .left {
-          background: #fe6037;
+          background: #ebf2e1;
           padding: 56px 48px;
           display: flex;
           align-items: center;
@@ -113,7 +113,7 @@ export default function LandingPage3({theme}) {
 
         .right {
           position: relative;
-          background: #fff4de;
+          background: #f7f7f5;
           display: flex;
           align-items: center;
           justify-content: center;
@@ -217,7 +217,7 @@ export default function LandingPage3({theme}) {
         /* ---------- FEATURES ---------- */
         .features {
           width: 100%;
-          background: #fff4de;
+          background: #f7f7f5;
           display: flex;
           justify-content: center;
           padding: 56px 16px;
@@ -254,7 +254,7 @@ export default function LandingPage3({theme}) {
 
         .featureText {
           margin: 0;
-          color: #3a2a1d;
+          color: #1c1c1a;
           font-weight: 300;
           font-size: 15px;
           line-height: 1.3;
@@ -264,7 +264,7 @@ export default function LandingPage3({theme}) {
         /* ---------- ORANGE BLOCK ---------- */
         .orangeBlock {
           width: 100%;
-          background: #fe6037;
+          background: #ebf2e1;
           display: flex;
           justify-content: center;
           padding: 64px 16px;
@@ -314,7 +314,7 @@ export default function LandingPage3({theme}) {
 
 /* ---------- CTA SECTION ---------- */
 .ctaSection {
-  background: #fff4de;
+  background: #f7f7f5;
   display: flex;
   justify-content: center;
   padding: 56px 16px;
@@ -386,7 +386,7 @@ export default function LandingPage3({theme}) {
 }
 
 .promoBtn {
-  background: #fe6037;
+  background: #ebf2e1;
   color: #000;
   border: 2px solid #000;
   border-radius: 14px;
@@ -428,8 +428,8 @@ export default function LandingPage3({theme}) {
 }
 
 .primaryBtn {
-  background: #fe6037;
-  color: #000;
+  background: var(--dark, #1c1c1a);
+  color: #fff;
   padding: 13px 26px;                 /* трохи більша як головна CTA */
   font-size: 16px;
 }
@@ -519,7 +519,7 @@ export default function LandingPage3({theme}) {
 /* ---------- FOOTER ---------- */
 .footer {
   width: 100%;
-  background: #fe6037;
+  background: #ebf2e1;
   display: flex;
   justify-content: center;
   padding: 14px 16px;        /* 👈 вузенький */

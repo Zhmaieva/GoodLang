@@ -1,14 +1,17 @@
+import IonicText from "../IonicText.jsx";
+import {FONT_WEIGHTS} from "../../../../../shared/fontFamily.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
     CaretRight,
-    CrownSimple,
+    CreditCard,
     EnvelopeSimple,
     GlobeHemisphereWest,
-    ShieldCheck,
+    LockKey,
     SignOut,
 } from "../IonicIcons.jsx";
 import { useNavigate } from "react-router-dom";
 import SiteHeader from "../SiteHeader.jsx";
+import AppShell from "../AppShell.jsx";
 import { Button } from "../Buttons.jsx";
 import ChooseLocaleModal from "../modals/ChooseLocaleModal.jsx";
 import ModalShell from "../modals/ModalShell.jsx";
@@ -16,7 +19,9 @@ import LimitModal from "../subscription/LimitModal.jsx";
 import AccountStatusModal from "../subscription/AccountStatusModal.jsx";
 import LoginModal from "../subscription/LoginModal.jsx";
 import FrontendLogsModal from "../modals/FrontendLogsModal.jsx";
-import MobileProfile from "../mobile/MobileProfile.jsx";
+import "../mobile/mobile-profile.css";
+import "./profile.css";
+import "./profile-dialogs.css";
 import MobileSheet from "../mobile/MobileSheet.jsx";
 import useMobileLayout from "../mobile/useMobileLayout.js";
 import { mobileCopy as t } from "../mobile/mobileCopy.js";
@@ -105,8 +110,11 @@ function ProfileDialog({ mobile, subtitle, children, ...props }) {
 
 export default function ProfilePage({ theme }) {
     const navigate = useNavigate();
+    useEffect(() => {
+        document.body.classList.add("goodlang-profile-dialogs");
+        return () => document.body.classList.remove("goodlang-profile-dialogs");
+    }, []);
     const [account, setAccount] = useState(() => readCachedAccountInfo());
-    const [hoveredRow, setHoveredRow] = useState(null);
     const [limitVisible, setLimitVisible] = useState(false);
     const [accountStatusVisible, setAccountStatusVisible] = useState(false);
     const [billingVisible, setBillingVisible] = useState(false);
@@ -144,7 +152,6 @@ export default function ProfilePage({ theme }) {
     const isSignedIn = Boolean(email);
     const languagePair = getLanguagePairLabel();
     const planLabel = getPlanLabel(account);
-    const isSubscribed = ["active", "paid", "attention"].includes(account?.status) || account?.isPaid;
     const billingStatus = account?.status === "active" || account?.isPaid
         ? "paid"
         : account?.status;
@@ -230,141 +237,13 @@ export default function ProfilePage({ theme }) {
     };
 
     const pageStyle = {
-        minHeight: "var(--app-viewport-height, 100vh)",
-        background: colors.bg,
-        color: colors.text,
-        fontFamily: "var(--font-family-base)",
-    };
-
-    const contentStyle = {
-        width: "100%",
-        maxWidth: 1040,
-        margin: "0 auto",
-        padding: isMobile
-            ? "28px 16px calc(52px + var(--mobile-nav-clearance, 0px))"
-            : "54px 24px 80px",
-        boxSizing: "border-box",
-    };
-
-    const cardStyle = {
-        background: colors.surface,
-        border: `1px solid ${colors.border}`,
-        borderRadius: 24,
-        boxShadow: "0 24px 70px rgba(31, 36, 54, 0.10)",
-        overflow: "hidden",
-    };
-
-    const heroStyle = {
-        display: "flex",
-        alignItems: "center",
-        gap: isMobile ? 20 : 32,
-        padding: isMobile ? "30px 24px" : "46px 56px",
-    };
-
-    const heroInfoStyle = {
-        display: "flex",
-        alignItems: "center",
-        gap: isMobile ? 20 : 32,
-        minWidth: 0,
-    };
-
-    const logoutButtonStyle = {
-        marginLeft: "auto",
-        appearance: "none",
-        border: `1px solid ${colors.border}`,
-        borderRadius: 14,
-        padding: isMobile ? "10px 12px" : "12px 16px",
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 8,
-        background: colors.surface,
-        color: "#26345f",
-        fontFamily: "var(--font-family-base)",
-        fontSize: isMobile ? 13 : 14,
-        fontWeight: 800,
-        lineHeight: 1,
-        cursor: "pointer",
-        whiteSpace: "nowrap",
-        boxShadow: "none",
-    };
-
-    const sectionStyle = {
-        borderTop: `1px solid ${colors.border}`,
-        padding: isMobile ? "24px 22px 12px" : "30px 38px 16px",
-    };
-
-    const sectionLabelStyle = {
-        margin: "0 0 14px",
-        color: "#465174",
-        fontSize: 12,
-        lineHeight: 1,
-        letterSpacing: "0.08em",
-        textTransform: "uppercase",
-        fontWeight: 800,
-    };
-
-    const rowStyle = (key, highlighted = false) => ({
-        width: "100%",
-        appearance: "none",
-        border: "none",
-        background: highlighted
-            ? "linear-gradient(90deg, rgba(116, 119, 184, 0.13), rgba(116, 119, 184, 0.07))"
-            : hoveredRow === key
-              ? "#fbfbff"
-              : "transparent",
-        borderRadius: highlighted ? 12 : 0,
-        padding: highlighted
-            ? isMobile
-                ? "18px 16px"
-                : "20px 18px"
-            : isMobile
-              ? "18px 0"
-              : "20px 0",
-        display: "grid",
-        gridTemplateColumns: isMobile ? "32px minmax(0, 1fr) 18px" : "34px minmax(0, 1fr) auto 18px",
-        gap: isMobile ? 14 : 18,
-        alignItems: "center",
-        textAlign: "left",
-        cursor: "pointer",
-        boxSizing: "border-box",
-        color: colors.text,
-        transition: "background-color 140ms ease",
-    });
-
-    const dividerStyle = {
-        borderBottom: `1px solid ${colors.border}`,
-    };
-
-    const iconStyle = {
-        color: colors.dark,
-        width: 25,
-        height: 25,
-    };
-
-    const titleStyle = {
-        margin: 0,
-        fontSize: isMobile ? 16 : 17,
-        lineHeight: 1.2,
-        fontWeight: 800,
-        color: colors.text,
-    };
-
-    const subtitleStyle = {
-        margin: "6px 0 0",
-        fontSize: isMobile ? 13 : 14,
-        lineHeight: 1.35,
-        fontWeight: 500,
-        color: "#465174",
-    };
-
-    const valueStyle = {
-        fontSize: isMobile ? 14 : 15,
-        lineHeight: 1.3,
-        fontWeight: 600,
-        color: "#26345f",
-        whiteSpace: "nowrap",
-        justifySelf: "end",
+        "--profile-bg": colors.bg,
+        "--profile-surface": colors.surface,
+        "--profile-border": colors.border,
+        "--profile-text": colors.text,
+        "--profile-muted": colors.muted,
+        "--profile-accent": colors.accent,
+        "--profile-accent-soft": colors.accentSoft,
     };
 
     const legalOptions = [
@@ -396,11 +275,6 @@ export default function ProfilePage({ theme }) {
         gap: 12,
     };
 
-    const legalButtonStyle = {
-        justifyContent: "center",
-        boxShadow: "none",
-    };
-
     const billingPrimaryButtonStyle = {
         justifyContent: "center",
         background: colors.dark,
@@ -413,18 +287,19 @@ export default function ProfilePage({ theme }) {
         margin: 0,
         color: colors.muted,
         fontSize: "0.86rem",
-        fontWeight: 400,
+        fontWeight: FONT_WEIGHTS.regular,
         lineHeight: 1.4,
         textAlign: "center",
     };
 
     const legalContentStyle = {
         padding: 0,
-        color: "#465174",
+        color: colors.muted,
         fontSize: "0.95rem",
         lineHeight: 1.55,
-        fontWeight: 400,
+        fontWeight: FONT_WEIGHTS.regular,
         maxHeight: isMobile ? undefined : "46vh",
+        fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
         overflowY: isMobile ? undefined : "auto",
     };
 
@@ -437,7 +312,7 @@ export default function ProfilePage({ theme }) {
         color: colors.text,
         fontSize: "1.05rem",
         lineHeight: 1.3,
-        fontWeight: 800,
+        fontWeight: FONT_WEIGHTS.bold,
     };
 
     const backButtonStyle = {
@@ -543,161 +418,60 @@ export default function ProfilePage({ theme }) {
             );
         }
 
-        return (
-            <div style={legalGridStyle}>
-                {legalOptions.map((option) => (
-                    <Button
-                        key={option.value}
-                        variant="primary"
-                        compact
-                        fullWidth
-                        theme={theme}
-                        shadowOffset={0}
-                        style={legalButtonStyle}
-                        onClick={() => {
-                            if (option.value === "contact") {
-                                window.location.href = "mailto:goodlang.app@gmail.com";
-                                return;
-                            }
-
-                            setLegalView(option.value);
-                        }}
-                    >
-                        {option.label}
-                    </Button>
-                ))}
-            </div>
-        );
+        return <div className="profile-legal-options">
+            {legalOptions.map((option) => <button type="button" className="profile-legal-option" key={option.value}
+                onClick={() => {
+                    if (option.value === "contact") window.location.href = "mailto:goodlang.app@gmail.com";
+                    else setLegalView(option.value);
+                }}><span>{option.label}</span><CaretRight size="inline" /></button>)}
+        </div>;
     };
 
-    const renderRow = ({
-        key,
-        icon,
-        title,
-        subtitle,
-        value,
-        highlighted = false,
-        divider = true,
-        onClick,
-    }) => (
-        <div style={highlighted || !divider ? null : dividerStyle}>
-            <button
-                type="button"
-                style={rowStyle(key, highlighted)}
-                onMouseEnter={() => setHoveredRow(key)}
-                onMouseLeave={() => setHoveredRow(null)}
-                onClick={onClick}
-            >
-                <span aria-hidden style={{ display: "inline-flex" }}>
-                    {icon}
-                </span>
-                <span style={{ minWidth: 0 }}>
-                    <p style={titleStyle}>{title}</p>
-                    {subtitle && <p style={subtitleStyle}>{subtitle}</p>}
-                </span>
-                {!isMobile && value && <span style={valueStyle}>{value}</span>}
-                <CaretRight
-                    size={18}
-                    weight="bold"
-                    color={highlighted ? colors.accent : "#26345f"}
-                    style={{ gridColumn: isMobile ? 3 : 4, justifySelf: "end" }}
-                    aria-hidden
-                />
-            </button>
-        </div>
+    const renderRow = ({key, icon, title, subtitle, value, action = false, onClick}) => (
+        <button type="button" className="profile-row" data-profile-row={key} onClick={onClick}>
+            <span className="profile-row-icon">{icon}</span>
+            <span className="profile-row-copy">
+                <span className="profile-row-title">{title}</span>
+                {subtitle && <span className="profile-row-description">{subtitle}</span>}
+            </span>
+            {value && <span className={`profile-row-value${action ? " is-action" : ""}`}>{value}</span>}
+            <CaretRight size="inline" className="profile-row-chevron" />
+        </button>
     );
 
     return (
-        <div style={pageStyle}>
+        <AppShell theme={theme} noPadding><div className="profile-layout" style={pageStyle}>
             <SiteHeader theme={theme} />
-            {isMobile ? <MobileProfile account={account} isSubscribed={isSubscribed}
-                onPlan={handlePlanOverview} onEmail={() => setEmailChangeVisible(true)} onLegal={openLegalMenu}
-                onLogout={handleLogout} onTitlePress={handleProfileTitlePress} /> : <main style={contentStyle}>
-                <section style={cardStyle} aria-label="User profile">
-                    <div style={heroStyle}>
-                        <div style={heroInfoStyle}>
-                            <div>
-                                <h1
-                                    onClick={handleProfileTitlePress}
-                                    style={{
-                                        margin: 0,
-                                        color: colors.text,
-                                        fontSize: isMobile ? 28 : 34,
-                                        lineHeight: 1.06,
-                                        fontWeight: 850,
-                                        userSelect: "none",
-                                        WebkitUserSelect: "none",
-                                        touchAction: "manipulation",
-                                    }}
-                                >
-                                    My profile
-                                </h1>
-                                <p
-                                    style={{
-                                        margin: "8px 0 0",
-                                        color: "#465174",
-                                        fontSize: isMobile ? 15 : 16,
-                                        fontWeight: 500,
-                                        overflowWrap: "anywhere",
-                                    }}
-                                >
-                                    {email || "Not signed in"}
-                                </p>
-                            </div>
+            <main className="profile-page">
+                <section className="profile-card" aria-label="User profile">
+                    <header className="profile-hero">
+                        <div className="profile-identity">
+                            <h1 onClick={handleProfileTitlePress}>My profile</h1>
+                            <p>{email || "Not signed in"}</p>
                         </div>
-                        {isSubscribed && (
-                            <button
-                                type="button"
-                                style={logoutButtonStyle}
-                                onClick={handleLogout}
-                                aria-label="Log out"
-                            >
-                                <SignOut size={isMobile ? 18 : 20} weight="bold" aria-hidden />
-                                {!isMobile && "Log out"}
-                            </button>
-                        )}
-                    </div>
-
-                    <section style={sectionStyle}>
-                        {renderRow({
-                            key: "language",
-                            icon: <GlobeHemisphereWest style={iconStyle} weight="regular" />,
-                            title: "Language",
-                            subtitle: "Choose your practice language pair",
-                            value: languagePair,
-                            onClick: () => setLanguageVisible(true),
-                        })}
-                        {renderRow({
-                            key: "plan",
-                            icon: <CrownSimple style={iconStyle} weight="regular" />,
-                            title: "Current plan",
-                            subtitle: "Manage subscription & billing",
-                            value: planLabel,
-                            onClick: handlePlanOverview,
-                        })}
-                        {renderRow({
-                            key: "email",
-                            icon: <EnvelopeSimple style={iconStyle} weight="regular" />,
-                            title: "Email",
-                            subtitle: isSignedIn
-                                ? "Change the email you use for sign-in"
-                                : "Sign in to sync your account",
-                            value: email || "Not signed in",
-                            onClick: () => setEmailChangeVisible(true),
-                        })}
-                        {renderRow({
-                            key: "legal",
-                            icon: <ShieldCheck style={iconStyle} weight="regular" />,
-                            title: "Legal",
-                            subtitle: "Privacy, terms, and user data deletion",
-                            divider: false,
-                            onClick: openLegalMenu,
-                        })}
+                        {isSignedIn && <button type="button" className="profile-logout" onClick={handleLogout}>
+                            <SignOut size="control" />Log out
+                        </button>}
+                    </header>
+                    <section className="profile-settings" aria-label="Account settings">
+                        {renderRow({key: "language", icon: <GlobeHemisphereWest size="navigation" />, title: "Language",
+                            subtitle: "Choose your practice language pair", value: <IonicText>{languagePair}</IonicText>,
+                            onClick: () => setLanguageVisible(true)})}
+                        {renderRow({key: "plan", icon: <CreditCard size="navigation" />, title: "Current plan",
+                            subtitle: "Manage subscription & billing", value: planLabel, onClick: handlePlanOverview})}
+                        {renderRow({key: "email", icon: <EnvelopeSimple size="navigation" />, title: "Email",
+                            subtitle: isSignedIn ? "Change the email you use for sign-in" : "Sign in to sync your account",
+                            value: email || "Sign in", action: !isSignedIn, onClick: () => setEmailChangeVisible(true)})}
+                        {renderRow({key: "legal", icon: <LockKey size="navigation" />, title: "Legal",
+                            subtitle: "Privacy, terms, and user data deletion", onClick: openLegalMenu})}
                     </section>
                 </section>
-            </main>}
+            </main>
             <ChooseLocaleModal
                 open={languageVisible}
+                title="Language"
+                description="Choose the language you'll translate from into English."
+                confirmLabel="Save changes"
                 theme={theme}
                 onClose={() => setLanguageVisible(false)}
             />
@@ -711,6 +485,7 @@ export default function ProfilePage({ theme }) {
                 onClose={() => setEmailChangeVisible(false)}
             />
             <LimitModal
+                title="Current plan"
                 accountInfo={account}
                 isLimitReached={false}
                 theme={theme}
@@ -719,6 +494,7 @@ export default function ProfilePage({ theme }) {
             />
             {account && (
                 <AccountStatusModal
+                    title="Current plan"
                     accountInfo={account}
                     theme={theme}
                     open={accountStatusVisible}
@@ -767,21 +543,13 @@ export default function ProfilePage({ theme }) {
                 titleStyle={{ fontSize: "1.75rem" }}
                 contentStyle={legalGridStyle}
             >
-                {isMobile && legalView === "menu" ? <div className="gl-profile-legal-options">
-                    {legalOptions.map((option) => <button type="button" key={option.value} onClick={() => {
-                        if (option.value === "contact") window.location.href = "mailto:goodlang.app@gmail.com";
-                        else setLegalView(option.value);
-                    }}><span>{option.value === "privacy" ? t("Політика конфіденційності", "Privacy policy")
-                        : option.value === "terms" ? t("Умови використання", "Terms of service")
-                            : option.value === "deletion" ? t("Видалення даних", "Delete my data") : t("Написати нам", "Contact us")}</span>
-                        <CaretRight size={17} aria-hidden="true" /></button>)}
-                </div> : renderLegalDocument()}
+                {renderLegalDocument()}
             </ProfileDialog>
             <FrontendLogsModal
                 open={frontendLogsVisible}
                 theme={theme}
                 onClose={() => setFrontendLogsVisible(false)}
             />
-        </div>
+        </div></AppShell>
     );
 }

@@ -15,7 +15,7 @@ export default function AnalyticsHeader({ onBack, onExport }) {
             </div>
             <nav className="actions">
                 <Button className="btn secondary" onClick={onBack}>
-                    <ArrowLeft size={18} weight="bold" aria-hidden />
+                    <ArrowLeft size="inline" aria-hidden />
                     Practice
                 </Button>
                 {/*<Button className="btn" onClick={onExport}>Роздрукувати результати</Button>*/}

@@ -1,7 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Antonio:wght@200&display=swap');
 
 :root{
-  --accent-dark:#2d7fca; --green:#4ba36e; --blue:#3a6ea5;
+  --accent-dark:#456032; --green:#597942; --blue:#597942;
   --text:#000; --muted:#000; --radius:5px; --font-family-base:initial; --font-family-header:"Antonio", "Arial Narrow", sans-serif;
 }
 *{box-sizing:border-box}
@@ -107,9 +107,9 @@ h1{font-size:30px;margin:0;font-weight:800;color:var(--accent-dark);letter-spaci
 nav.actions{display:flex;gap:10px;flex-wrap:wrap}
 .btn{background:var(--accent);color:#fff;font-weight:700;border:none;border-radius:5px;padding:10px 18px;font-size:14px;cursor:pointer;transition:background .2s ease,transform .1s ease;box-shadow:3px 3px 0 var(--accent-dark);font-family:var(--font-family-base)}
 .btn:hover{background:var(--accent-dark);transform:translateY(1px)}
-.btn.secondary{background:#fffdf8;color:var(--text);border:2px solid var(--accent)}
+.btn.secondary{background:#ffffff;color:var(--text);border:2px solid var(--accent)}
 .pill{appearance:none;background:var(--bg);color:var(--text);border:2px solid var(--accent);border-radius:5px;padding:8px 14px;font-weight:700;font-size:13px;cursor:pointer;box-shadow:2px 2px 0 var(--accent-dark);font-family:var(--font-family-base)}
-.pill.selected{background:var(--green);color:#fff;border-color:#2d6f48;box-shadow:2px 2px 0 #2d6f48}
+.pill.selected{background:var(--green);color:#fff;border-color:#456032;box-shadow:2px 2px 0 #456032}
 
 /* Cards / grid */
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:14px}
@@ -156,7 +156,7 @@ nav.actions{display:flex;gap:10px;flex-wrap:wrap}
 .queue-item .chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:4px 8px;border-radius:5px;border:none}
 .chip.risk{background:#fe2f31;color:#fff}
 .chip.learn{background:#fe6124;color:#fff}
-.chip.new{background:#fff;color:#3a2a1d;border-color:var(--accent)}
+.chip.new{background:#fff;color:#1c1c1a;border-color:var(--accent)}
 
 @media (max-width: 980px){
   .grid{grid-template-columns:repeat(2,1fr)}

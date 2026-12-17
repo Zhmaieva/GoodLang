@@ -1,3 +1,4 @@
+import IonicText from "../IonicText.jsx";
 import React, { useEffect, useState } from "react";
 import LoginModal from "./LoginModal.jsx";
 import {callAccountInfoApi, callAccountVerifyApi} from "../../services/api.js";
@@ -54,7 +55,7 @@ export default function AccountButton({ theme, mobile }) {
                 style={{ fontSize: 14 }}
                 onClick={handleClick}
             >
-                {account?.email && account?.status === 'free' && `⚠️ ${account?.email}`}
+                {account?.email && account?.status === 'free' && <IonicText>{`⚠️ ${account?.email}`}</IonicText>}
                 {account?.status !== 'free' && account?.email}
             </Button>}
 

@@ -4,6 +4,7 @@ import {createPersistentValueCache, cacheDigest} from "./persistentValueCache.js
 import {isVocabularyExcluded} from "../../shared/vocabularyWords.mjs";
 
 const normalized = (text) => String(text ?? "").normalize("NFKC").trim().replace(/\s+/g, " ");
+// Bump when translation, meaning-alias or lexical calibration semantics change.
 export const VOCABULARY_DICTIONARY_VERSION = 1;
 const headword = (text) => normalized(text).toLowerCase();
 const meaningKey = (text) => normalized(text);
@@ -19,13 +20,12 @@ const getTranslation = (entry, locale) => {
         .find(([key, text]) => key.split("-")[0] === language.split("-")[0] && translation(text))?.[1]);
 };
 
-export function createVocabularyDictionary({cache = createPersistentValueCache({namespace: `vocabulary_dictionary_v${VOCABULARY_DICTIONARY_VERSION}`}), seed = SEED} = {}) {
+export function createVocabularyDictionary({cache = createPersistentValueCache({namespace: `vocabulary_dictionary_v${VOCABULARY_DICTIONARY_VERSION}`, permanent: true, writeBehind: true}), seed = SEED} = {}) {
     const pending = new Map();
     const seedFor = (word) => seed.filter((entry) => entry.word === word).map((entry) => ({...entry,
         aliases: [...new Set([entry.meaning, ...(entry.aliases || [])])], translations: {...entry.translations},
         ...vocabularyLevelMetadata(Object.hasOwn(entry, "level") ? entry.level : undefined)}));
-    async function entries(word) {
-        const stored = await cache.get(wordKey(word));
+    function mergeEntries(word, stored) {
         const result = seedFor(word);
         for (const item of Array.isArray(stored?.senses) ? stored.senses : []) {
             if (typeof item?.meaning !== "string" || item.meaning.length > 160) continue;
@@ -34,6 +34,14 @@ export function createVocabularyDictionary({cache = createPersistentValueCache({
             else result.push(item);
         }
         return result;
+    }
+    async function entries(word) {
+        return mergeEntries(word, await cache.get(wordKey(word)));
+    }
+    function lookupCached(word, meaning) {
+        const normalizedWord = headword(word);
+        return mergeEntries(normalizedWord, cache.peek?.(wordKey(normalizedWord)))
+            .find(entry => entry.aliases?.some(alias => meaningKey(alias) === meaningKey(meaning))) || null;
     }
     async function lookup(word, meaning, locale) {
         return (await entries(headword(word))).find((entry) => entry.aliases?.some((alias) => meaningKey(alias) === meaningKey(meaning))) || null;
@@ -123,7 +131,7 @@ export function createVocabularyDictionary({cache = createPersistentValueCache({
         await Promise.all(waiting);
         return result;
     }
-    return {entries, lookup, observe, forWords, resolve, translation: getTranslation};
+    return {entries, lookup, lookupCached, observe, forWords, resolve, translation: getTranslation};
 }
 
 export const vocabularyDictionary = createVocabularyDictionary();

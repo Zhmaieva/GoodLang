@@ -33,6 +33,7 @@ export default function MarathonInfoModal({
         A2: { label: "Intermediate", percent: 66 },
         B1: { label: "Intermediate", percent: 66 },
         B2: { label: "Advanced", percent: 100 },
+        C1: { label: "Advanced", percent: 100 },
     };
 
     useEffect(() => {
@@ -221,10 +222,10 @@ export default function MarathonInfoModal({
                 shadowOffset={0}
                 onClick={handleStart}
                 style={{
-                    backgroundColor: theme.accent,
+                    backgroundColor: theme.dark,
                     color: "#fff",
                     borderColor: "transparent",
-                    boxShadow: "0 12px 28px rgba(116, 119, 184, 0.16)",
+                    boxShadow: "0 12px 28px rgba(89, 121, 66, 0.16)",
                 }}
             >
                 Start marathon
@@ -240,10 +241,10 @@ export default function MarathonInfoModal({
                     onClick={() => setLoginOpen(true)}
                     wrapperStyle={{ marginTop: 8 }}
                     style={{
-                        backgroundColor: theme.accent,
+                        backgroundColor: theme.dark,
                         color: "#fff",
                         borderColor: "transparent",
-                        boxShadow: "0 12px 28px rgba(116, 119, 184, 0.16)",
+                        boxShadow: "0 12px 28px rgba(89, 121, 66, 0.16)",
                     }}
                 >
                     Log in to another account

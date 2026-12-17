@@ -1,6 +1,7 @@
 import React, {useEffect, useMemo} from "react";
 import {Routes, Route, useNavigate} from "react-router-dom";
 import HomePage from "./components/pages/HomePage";
+import CampaignPracticePage from "./components/pages/CampaignPracticePage.jsx";
 import AnalyticsPage from "./components/pages/AnalyticsPage";
 import VocabularyPage from "./components/pages/VocabularyPage.jsx";
 import ProfilePage from "./components/pages/ProfilePage.jsx";
@@ -126,6 +127,7 @@ import GoodLangSchoolsLanding2 from "./components/pages/GoodLangSchoolsLanding2.
 import {RootRedirect} from "./components/routing/RootRedirect.jsx";
 import {
     APP_ACCENT_COLOR,
+    APP_ACCENT_DARK_COLOR,
     APP_ACCENT_SOFT_COLOR,
     APP_BACKGROUND_COLOR,
     APP_BORDER_COLOR,
@@ -144,11 +146,11 @@ export const legacyGlobalStyling = {
     border: APP_BORDER_COLOR,
     accent: APP_ACCENT_COLOR,
     accentSoft: APP_ACCENT_SOFT_COLOR,
-    accentDark: "#55589a",
+    accentDark: APP_ACCENT_DARK_COLOR,
     dark: APP_DARK_COLOR,
-    green: "#4ba36e",
-    greenDark: "#2d6f48",
-    blue: "#3a6ea5",
+    green: APP_ACCENT_COLOR,
+    greenDark: APP_ACCENT_DARK_COLOR,
+    blue: APP_ACCENT_COLOR,
     text: APP_TEXT_COLOR,
     muted: APP_MUTED_TEXT_COLOR,
     bad: "#e5484d",
@@ -189,6 +191,8 @@ export default function App() {
                 <Route path="/greetings" element={<HomePage theme={legacyGlobalStyling} />} />
                 <Route path="/hello" element={<HomePage theme={legacyGlobalStyling} />} />
                 <Route path="/marathon" element={<LandingPageMarathon theme={legacyGlobalStyling} />} />
+
+                <Route path="/try/:exerciseId" element={<CampaignPracticePage theme={legacyGlobalStyling} />} />
 
                 {/* Core pages */}
                 <Route path="/" element={<HomePage theme={legacyGlobalStyling} />} />

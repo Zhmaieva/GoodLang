@@ -1,9 +1,10 @@
+import {LEVEL_RULES} from "../utils/rules.js";
 import {getOverallAccuracy, inferUserLevel} from "./dataService"; // adjust path
 import {getLearningState, LEVEL_MAP_TO} from "./insightsService.js";
 import {logInfo} from "./logger.js";
 import {marathonService, readAccountInfoFromLS} from "./marathonService.js";
 
-const CEFR_ORDER = ["A1", "A2", "B1", "B2"];
+const CEFR_ORDER = Object.keys(LEVEL_RULES);
 
 const LS_LEVEL_KEY = "training_level"; // pick any key name you like
 

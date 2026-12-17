@@ -114,15 +114,15 @@ export default function PdfTypeModal({
         cursor: loading || locked ? "default" : "pointer",
         opacity: loading || locked ? 0.7 : 1,
         filter: "none",
-        boxShadow: isActive ? "0 12px 28px rgba(116, 119, 184, 0.16)" : "none",
+        boxShadow: isActive ? "0 12px 28px rgba(89, 121, 66, 0.16)" : "none",
         transition: "background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease",
     });
 
     const mainButtonStyle = {
-        backgroundColor: theme.accent,
+        backgroundColor: theme.dark,
         color: "#fff",
         borderColor: "transparent",
-        boxShadow: "0 12px 28px rgba(116, 119, 184, 0.16)",
+        boxShadow: "0 12px 28px rgba(89, 121, 66, 0.16)",
         width: "100%",
         flex: 1,
         boxSizing: "border-box",
@@ -248,7 +248,7 @@ export default function PdfTypeModal({
                                             }}
                                             aria-hidden
                                         >
-                                            <LockKey size={22} weight="bold" color={theme.muted} aria-hidden />
+                                            <LockKey size="control" color={theme.muted} aria-hidden />
                                         </div>
                                     )}
 
@@ -390,7 +390,7 @@ function LockedCta({ theme, onOpenLimit, unlockBtnStyle }) {
                     opacity: 0.55,
                 }}
             >
-                <Check size={16} weight="bold" aria-hidden style={{ marginRight: 6, verticalAlign: "-2px" }} />
+                <Check size="inline" aria-hidden style={{ marginRight: 6, verticalAlign: "-2px" }} />
                 All copies without watermarks
             </div>
 
@@ -406,7 +406,7 @@ function LockedCta({ theme, onOpenLimit, unlockBtnStyle }) {
                 }}
                 style={unlockBtnStyle}
             >
-                <LockKey size={16} weight="bold" aria-hidden />
+                <LockKey size="inline" aria-hidden />
                 Subscribe
             </Button>
         </div>

@@ -83,7 +83,7 @@ export default function MobileSheet({ open = true, title, children, footer, onCl
                 <div className="gl-sheet-handle" aria-hidden="true" />
                 <header className="gl-sheet-heading">
                     <h2 id={titleId}>{title}</h2>
-                    {dismissible && <button type="button" className="gl-icon-button" onClick={onClose} aria-label={t("Закрити", "Close")}><X size={22} /></button>}
+                    {dismissible && <button type="button" className="gl-icon-button" onClick={onClose} aria-label={t("Закрити", "Close")}><X size="control" /></button>}
                 </header>
                 <div className="gl-sheet-content" onFocusCapture={(event) => keepFieldVisible(event.currentTarget, event.target)}>{children}</div>
                 {footer && <footer className="gl-sheet-footer">{footer}</footer>}

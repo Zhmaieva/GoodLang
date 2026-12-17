@@ -11,7 +11,7 @@ import { SubscriptionBenefits } from "../mobile/MobileSubscriptionSheet.jsx";
 import useMobileLayout from "../mobile/useMobileLayout.js";
 import { mobileCopy as t } from "../mobile/mobileCopy.js";
 
-export default function AccountStatusModal({ accountInfo, theme, open, onClose, status }) {
+export default function AccountStatusModal({ accountInfo, theme, open, onClose, status, title }) {
     const [loginModalOpen, setLoginModalOpen] = useState(false);
     const [manageLoading, setManageLoading] = useState(false);
     const [account] = useState(accountInfo);
@@ -68,8 +68,8 @@ export default function AccountStatusModal({ accountInfo, theme, open, onClose, 
             : status === "free" ? t("Безкоштовний акаунт", "Free account")
                 : marathonService.isInMarathon() ? t("Марафон на 7 днів. Підписка діє до його завершення або виходу з марафону.", "7-day marathon. Your subscription ends when the marathon finishes or if you leave it.")
                     : t("Щомісячна підписка", "Monthly subscription");
-        return <MobileSheet open={open} title={status === "attention" ? t("Підписка завершується", "Subscription expiring")
-            : status === "free" ? t("Ваш план", "Your plan") : t("Підписка активна", "You're subscribed")}
+        return <MobileSheet open={open} title={title || (status === "attention" ? t("Підписка завершується", "Subscription expiring")
+            : status === "free" ? t("Ваш план", "Your plan") : t("Підписка активна", "You're subscribed"))}
             onClose={onClose} dismissible={!manageLoading} className="gl-subscription-sheet"
             footer={<button type="button" className="gl-primary" disabled={manageLoading} onClick={canManage ? onManage : onClose}>
                 {manageLoading ? t("Відкриваємо…", "Opening…") : canManage ? t("Керувати підпискою", "Manage subscription") : t("Готово", "Done")}
@@ -88,7 +88,7 @@ export default function AccountStatusModal({ accountInfo, theme, open, onClose, 
                 open={open}
                 id="acc-modal"
                 theme={theme}
-                title={titleMap[status]}
+                title={title || titleMap[status]}
                 subtitle={subtitle}
                 onClose={onClose}
                 hidden={loginModalOpen}
@@ -139,7 +139,7 @@ export default function AccountStatusModal({ accountInfo, theme, open, onClose, 
                                             flex: "0 0 auto",
                                         }}
                                     >
-                                        <Check size={18} weight="bold" />
+                                        <Check size="inline" />
                                     </span>
                                     {item}
                                 </li>

@@ -12,7 +12,7 @@ import {getGrammarMastery} from "../../../shared/grammarMastery.mjs";
 const directory = await mkdtemp(join(tmpdir(), "goodlang-grammar-coverage-"));
 after(() => rm(directory, {recursive: true, force: true}));
 const result = await build({entryPoints: [new URL("../src/components/GrammarCoverage.jsx", import.meta.url).pathname],
-    bundle: true, write: false, platform: "node", format: "cjs", jsx: "automatic",
+    bundle: true, write: false, platform: "node", format: "cjs", jsx: "automatic", loader: {".css": "empty", ".svg": "text"},
     plugins: [{name: "local-copy", setup(bundler) {
         bundler.onLoad({filter: /mobileCopy\.js$/}, () => ({contents: "export const mobileCopy = (uk) => uk;", loader: "js"}));
     }}]});
@@ -20,14 +20,18 @@ const bundle = join(directory, "coverage.cjs");
 await writeFile(bundle, result.outputFiles[0].text);
 const Coverage = createRequire(import.meta.url)(bundle).default;
 
-test("grammar coverage shows tested parts separately from accuracy with expandable per-part statuses", () => {
+test("grammar coverage shows tested parts separately from accuracy with expandable per-part status dots", () => {
     const mastery = getGrammarMastery({rule: "ARTICLES", history: [{id: "mixed", at: Date.now(), sentence: "Речення.",
         outcome: "incorrect", variants: [{id: "indefinite", outcome: "correct"}, {id: "definite", outcome: "incorrect"}]}]});
     const html = renderToStaticMarkup(createElement(Coverage, {mastery}));
     assert.match(html, /Перевірено: 2 із 3/);
-    assert.match(html, /Неозначений артикль: a \/ an — Засвоєно/);
-    assert.match(html, /Означений артикль: the — Потрібно повторити/);
-    assert.match(html, /Нульовий артикль — Ще не перевірено/);
+    assert.match(html, /<span>Неозначений артикль: a \/ an<\/span>/);
+    assert.match(html, /<span>Означений артикль: the<\/span>/);
+    assert.match(html, /<span>Нульовий артикль<\/span>/);
+    assert.match(html, /data-status="learned" role="img" aria-label="Засвоєно"/);
+    assert.match(html, /data-status="needs practice" role="img" aria-label="Потрібно повторити"/);
+    assert.match(html, /aria-label="Ще не перевірено"/);
+    assert.doesNotMatch(html.replace(/<[^>]*>/g, ""), /—|Засвоєно|Потрібно повторити|Ще не перевірено/);
     assert.doesNotMatch(html, /%/);
     const mobile = renderToStaticMarkup(createElement(Coverage, {mastery, compact: true}));
     assert.match(mobile, /Перевірено: 2 із 3/);

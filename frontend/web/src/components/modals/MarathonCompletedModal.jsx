@@ -1,3 +1,4 @@
+import IonicText from "../IonicText.jsx";
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "../Buttons.jsx";
@@ -27,7 +28,7 @@ export default function MarathonCompletedModal({
             open={open}
             id="marathon-completed-modal"
             theme={theme}
-            title="Marathon completed 🎉"
+            title={<IonicText>{"Marathon completed 🎉"}</IonicText>}
             subtitle="7 days — 7 rules — complete"
             onClose={onClose}
             maxWidth={480}
@@ -56,10 +57,10 @@ export default function MarathonCompletedModal({
                 shadowOffset={0}
                 onClick={goToAnalytics}
                 style={{
-                    backgroundColor: theme.accent,
+                    backgroundColor: theme.dark,
                     color: "#fff",
                     borderColor: "transparent",
-                    boxShadow: "0 12px 28px rgba(116, 119, 184, 0.16)",
+                    boxShadow: "0 12px 28px rgba(89, 121, 66, 0.16)",
                 }}
             >
                 View my progress

@@ -23,14 +23,14 @@ import {ACTION_TYPES} from "../../utils/constants.js";
  */
 export default function GoodLangLandingTeaStyleThemed({
                                                           theme = {
-                                                              bg: "#fff3df",
-                                                              accent: "#ff6138",
-                                                              accentDark: "#d74e2a",
-                                                              green: "#4ba36e",
-                                                              greenDark: "#2d6f48",
-                                                              blue: "#3a6ea5",
-                                                              text: "#3a2a1d",
-                                                              muted: "#a47856",
+                                                              bg: "#f7f7f5",
+                                                              accent: "#597942",
+                                                              accentDark: "#456032",
+                                                              green: "#597942",
+                                                              greenDark: "#456032",
+                                                              blue: "#597942",
+                                                              text: "#1c1c1a",
+                                                              muted: "#767676",
                                                               radius: 20,
                                                           },
                                                           brand = "GoodLang",
@@ -137,8 +137,8 @@ export default function GoodLangLandingTeaStyleThemed({
 
     const styles = useMemo(() => {
         const border = `3px solid ${theme.accent}`;
-        const cardBg = "#fffdf8";
-        const softBg = "#fffaf3";
+        const cardBg = "#ffffff";
+        const softBg = "#f7f7f5";
 
         const shadow = `4px 4px 0 ${theme.accentDark}`;
         const shadowSmall = `3px 3px 0 ${theme.accentDark}`;
@@ -262,7 +262,7 @@ export default function GoodLangLandingTeaStyleThemed({
 
             primaryBtn: (pressed) => ({
                 ...btnBase,
-                background: theme.accent,
+                background: theme.dark ?? "#1c1c1a",
                 color: "#fff",
                 padding: "12px 18px",
                 boxShadow: `3px 3px 0 ${theme.accentDark}`,

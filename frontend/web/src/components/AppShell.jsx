@@ -76,7 +76,7 @@ export default function AppShell({ children, theme, noPadding = false }) {
                 }
 
                 ::selection {
-                    background: rgba(116, 119, 184, 0.18);
+                    background: rgba(89, 121, 66, 0.18);
                 }
             `}</style>
 

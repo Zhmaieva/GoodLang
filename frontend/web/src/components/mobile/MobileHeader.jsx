@@ -23,7 +23,7 @@ export default function MobileHeader({ theme, account, hideNavigation }) {
     ];
     const title = isProfile ? t("Акаунт", "Account") : tabs.find((tab) => tab.active)?.label || "GoodLang";
     const name = account?.name || account?.email || "";
-    const initial = name ? [...name][0].toLocaleUpperCase() : <UserCircle size={28} weight="regular" />;
+    const initial = name ? [...name][0].toLocaleUpperCase() : <UserCircle size="avatar" />;
     const localeName = localizationService.BASE_LOCALES.find((locale) => locale.locale === localizationService.getLocale())?.name;
     const returnTo = typeof state?.returnTo === "string" && state.returnTo.startsWith("/")
         && !state.returnTo.startsWith("//") && !state.returnTo.startsWith("/profile")
@@ -31,7 +31,7 @@ export default function MobileHeader({ theme, account, hideNavigation }) {
     return <>
         <header className={`gl-mobile-header${isProfile ? " gl-profile-header" : ""}`}>
             {isProfile && <button type="button" className="gl-profile-back" onClick={() => navigate(returnTo)}
-                aria-label={t("Назад", "Back")}><CaretLeft size={24} /></button>}
+                aria-label={t("Назад", "Back")}><CaretLeft size="navigation" /></button>}
             <h1 className="gl-mobile-page-title">{title}</h1>
             <button type="button" className="gl-mobile-logo" onClick={() => navigate("/trainer")} aria-label="Go to GoodLang practice">GoodLang</button>
             <button type="button" className="gl-avatar" onClick={() => setSettingsOpen(true)} aria-label={t("Профіль і налаштування", "Profile and settings")}>{initial}</button>
@@ -41,7 +41,7 @@ export default function MobileHeader({ theme, account, hideNavigation }) {
             {tabs.map((tab) => {
                 const NavIcon = tab.icon;
                 return <button type="button" key={tab.path} onClick={() => navigate(tab.path)} aria-current={tab.active ? "page" : undefined}>
-                    <NavIcon size={24} weight={tab.path === "/trainer" ? "regular" : "bold"} aria-hidden="true" /><span>{tab.label}</span>
+                    <NavIcon size="navigation" aria-hidden="true" /><span>{tab.label}</span>
                 </button>;
             })}
         </nav>}

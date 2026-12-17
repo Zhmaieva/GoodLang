@@ -1,8 +1,9 @@
 import TaskCard from "./TaskCard.jsx";
+import {createInitialTranslationTask} from "../../../../../shared/initialTranslationTask.mjs";
 import ResultCard from "./ResultCard.jsx";
 import TranslationPracticeResult from "./TranslationPracticeResult.jsx";
 import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
-import {addAnswer, getAllStatistics, getOverallAccuracy, getSeed, saveSeed} from "../../services/dataService.js";
+import {addAnswer, getAllAnswersCount, getAllStatistics, getOverallAccuracy, getSeed, saveSeed} from "../../services/dataService.js";
 import {
     callAccountInfoApi,
     callAccountVerifyApi,
@@ -48,6 +49,7 @@ import {
     recordTranslationHelp,
     recordTranslationOutcome,
     recordTranslationShown,
+    readTranslationPractice,
 } from "../../services/translationPractice.js";
 import SkeletalAnimation from "../animation/SkeletalAnimation.jsx";
 import {
@@ -112,7 +114,7 @@ export default function Trainer({
     }, []);
 
     const LEVEL_TO_DIFFICULTY = useMemo(
-        () => ({ beginner: ["A1"], intermediate: ["A2", "B1"], advanced: ["B2"] }),
+        () => ({ beginner: ["A1"], intermediate: ["A2", "B1"], advanced: ["B2", "C1"] }),
         []
     );
 
@@ -132,7 +134,7 @@ export default function Trainer({
             const directorMap = {
                 beginner: ["A1"],
                 intermediate: ["A2", "B1"],
-                advanced: ["B2"],
+                advanced: ["B2", "C1"],
             };
 
             const directorPool = directorMap[directorLevel] || [];
@@ -476,12 +478,12 @@ export default function Trainer({
         if (taskType !== "gap") return taskText;
 
         const gap = gapSelected || gapSelected === ""
-            ? `<span style="color:#fe6137;font-weight:800;">${gapSelected}</span>`
+            ? `<span style="color:#1c1c1a;font-weight:800;">${gapSelected}</span>`
             : `<span style="
             display:inline-block;
             min-width:80px;
             border-bottom:2px solid ${theme.text};
-            border-color:#fe6137;
+            border-color:#1c1c1a;
             transform: translateY(2px);
          "></span>`;
 
@@ -1096,6 +1098,22 @@ export default function Trainer({
             setControlsDisabled(false);
             return;
         }
+        // The very first calibration task is available before authentication or network work.
+        // Existing sessions and rule-specific practice keep their normal target selection.
+        if (freeTraining && nextLevel === "managed" && !nextRule && !marathonService.isInMarathon()
+            && getAllAnswersCount() === 0 && readTranslationPractice().position === 0) {
+            const {seed, skip} = getSeed();
+            const id = window.crypto?.randomUUID?.() || `initial-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+            const initialTask = createInitialTranslationTask({locale: localizationService.getLocale(), id, skip: skip + 1});
+            if (initialTask) {
+                setDifficulty("A2");
+                cacheCurrentTask(initialTask, cacheKey);
+                saveSeed({seed, skip: initialTask.skip});
+                applyTask(initialTask);
+                setControlsDisabled(false);
+                return;
+            }
+        }
         initCalibration().then();
     }, [nextLevel, nextRule]);
 
@@ -1147,7 +1165,7 @@ export default function Trainer({
             )}</p>
             <button type="button" onClick={() => reloadApp()} style={{
                 marginTop: 16, padding: "12px 20px", border: 0, borderRadius: 12,
-                background: theme.accent, color: "#fff", cursor: "pointer", font: "inherit",
+                background: theme.dark, color: "#fff", cursor: "pointer", font: "inherit",
             }}>{mobileText("Перевірити знову", "Check again")}</button>
         </div>
     ) : isError ? isMobileAnimation ? (
@@ -1175,7 +1193,7 @@ export default function Trainer({
             </div>
             <button type="button" onClick={() => reloadApp()} style={{
                 marginTop: 16, padding: "12px 20px", border: 0, borderRadius: 12,
-                background: theme.accent, color: "#fff", cursor: "pointer", font: "inherit",
+                background: theme.dark, color: "#fff", cursor: "pointer", font: "inherit",
             }}>{mobileText("Спробувати ще раз", "Try again")}</button>
         </div>
     ) : (
@@ -1242,7 +1260,7 @@ export default function Trainer({
                     isMobile={isMobileAnimation}
                     assessment={assessment} exercise={exercise} source={textToTranslate} answer={answer}
                     onContinue={advanceTranslation}
-                    onRetry={!assessment.revealed && (isMobileAnimation || assessment.meaning === "uncertain") ? () => {
+                    onRetry={!assessment.revealed ? () => {
                         setLoadError("");
                         setAssessment(null);
                         retryCurrentTask();

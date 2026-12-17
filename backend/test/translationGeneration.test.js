@@ -1,3 +1,4 @@
+import {backgroundTasks} from "../core/backgroundTasks.js";
 import assert from "node:assert/strict";
 import test, {after, beforeEach, afterEach} from "node:test";
 import {mkdtemp, readFile, rm} from "node:fs/promises";
@@ -22,6 +23,7 @@ process.env.AI_CACHE_DIR = logDirectory;
 process.env.AI_CACHE_MONGO = "false";
 process.env.OPENAI_API_KEY = "unit-test-key";
 after(async () => {
+    await backgroundTasks.drain();
     globalThis.fetch = originalFetch;
     if (originalApiKey === undefined) delete process.env.OPENAI_API_KEY;
     else process.env.OPENAI_API_KEY = originalApiKey;
@@ -49,7 +51,18 @@ globalThis.fetch = async (_url, options) => {
         }]}],
     }), {headers: {"content-type": "application/json"}});
 };
-const {generateTranslationSample, evaluateAndCoach, quickEvaluateAnswer} = await import("../core/core.js");
+const {generateTranslationSample: generateTranslationSampleCore, evaluateAndCoach, quickEvaluateAnswer, OPENAI_EVALUATION_MODEL} = await import("../core/core.js");
+
+const {createTranslationQualityCache} = await import("../core/translationQualityCache.js");
+const {createPersistentValueCache} = await import("../core/persistentValueCache.js");
+let qualityCache;
+const freshQualityCache = () => {
+    const rows = new Map();
+    return createTranslationQualityCache({cache: createPersistentValueCache({namespace: "quality-unit", permanent: true,
+        repository: {read: async (key) => rows.has(key) ? [rows.get(key)] : [], save: async (row) => rows.set(row.key, row)}})});
+};
+beforeEach(() => {qualityCache = freshQualityCache();});
+const generateTranslationSample = (options) => generateTranslationSampleCore({...options, qualityCache});
 
 function lastPrompt(offset = -1) {
     return requests.at(offset).input.map((item) => item.content[0].text).join("\n");
@@ -324,6 +337,7 @@ test("generation repairs an incoherent sleep target to oversleep before validati
 test("a generation cannot claim ordinary sleep was tested by an oversleep example or a substring of overslept", async () => {
     const input = {practice: {focus: "word", target: {word: "sleep", meaning: "rest with your eyes closed"}, recentSentences: []}};
     for (const use of [{word: "oversleep", fragment: "overslept"}, {word: "sleep", fragment: "slept"}]) {
+        qualityCache = freshQualityCache();
         replies.push({text: "Я проспал.", en: ["I overslept."]}, {verdict: "ok", targetUses: [use]});
         await assert.rejects(generateTranslationSample(input), {code: "AI_PRACTICE_PAIR"});
     }
@@ -734,6 +748,7 @@ test("quality check sees the exact learner context and every English example", a
     assert.deepEqual(rejected.en, pair.en);
     assert.equal(rejected.reason, "Thicker and longer convey different properties.");
     assert.equal(rejected.focus, "word");
+    qualityCache = freshQualityCache();
     replies.push(pair, {});
     await assert.rejects(generateTranslationSample(input), { code: "AI_PRACTICE_PAIR" });
 });
@@ -877,10 +892,12 @@ test("practice route carries the generated targets through checking", async () =
             target: {word: "sleep", meaning: "oversleep; sleep longer than intended", level: "A2"}}});
         assert.equal(repaired.exercise.target.word, "oversleep");
         assert.equal(repaired.exercise.targetUses[0].word, "oversleep");
-        replies.push({meaning: "correct", word: "untested", wordEvidence: {kind: "alternative", fragment: "overslept"}});
+        assert.match(repaired.exercise.receiptKey, /^[a-f0-9]{64}$/);
+        const beforeRepairedCheck = requests.length;
         const repairedCheck = await reply({rules: [], practice: repaired.exercise,
             textToTranslate: repaired.textToTranslate, translation: "I overslept"});
         assert.equal(repairedCheck.assessment.word, "correct");
+        assert.equal(requests.length, beforeRepairedCheck, "the issued receipt verifies repaired targets without another AI check");
 
         const rules = [];
         const target = { word: "turn on", meaning: "make a light or device start working", level: "A2" };
@@ -921,4 +938,41 @@ test("practice route carries the generated targets through checking", async () =
         if (previousStripeKey === undefined) delete process.env.STRIPE_SECRET_KEY;
         else process.env.STRIPE_SECRET_KEY = previousStripeKey;
     }
+});
+
+test("reclassified C1 constructions generate with their existing targets and parts", async () => {
+    for (const [rule, variantId, text, en] of [
+        ["CLEFT_SENTENCES", "what", "Мені потрібна саме перерва.", "What I need is a break."],
+        ["THIRD_CONDITIONAL_VARIATIONS", "might", "Якби він спробував, то, можливо, досяг би успіху.", "If he had tried, he might have succeeded."],
+    ]) {
+        replies.push({text, en: [en]}, {verdict: "ok"});
+        const sample = await generateTranslationSample({level: "C1", targetRules: [rule], practice: {
+            focus: "grammar", rule, variantId, recentSentences: [],
+        }});
+        assert.deepEqual(sample.rules, [rule]);
+        assert.equal(sample.variantId, variantId);
+        assert.match(lastPrompt(-2), /LEVEL: C1/);
+    }
+});
+
+
+test("interactive assessment keeps the evaluation model and uses low reasoning in one request", async () => {
+    const {evaluateTranslationPractice} = await import("../core/core.js");
+    const {createAssessmentTiming} = await import("../core/assessmentTiming.js");
+    let report;
+    const timing = createAssessmentTiming({report: value => {report = value;}});
+    replies.push({meaning: "correct", grammar: "incorrect", word: "untested", grammarEvidence: {kind: "attempt_error", fragment: "goed"},
+        grammarChecks: [{rule: "PAST_SIMPLE", variantId: "irregular", outcome: "incorrect", fragment: "goed", correction: "went"}], feedback: "Use went.", correctAnswer: "I went home."});
+    const result = await evaluateTranslationPractice({exercise: {focus: "grammar", rule: "PAST_SIMPLE", variantId: "irregular"},
+        source: "Я пішов додому.", userEnglish: "I goed home.", timing}, {verifySample: async () => null});
+    timing.finish({});
+    assert.equal(result.grammar, "incorrect");
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].model, OPENAI_EVALUATION_MODEL);
+    assert.equal(requests[0].reasoning.effort, "low");
+    assert.equal(report.path, "ai");
+    assert.equal(report.effort, "low");
+    assert.ok(report.ms.ai >= 0);
+    assert.ok(report.ms.dictionary >= 0);
+    assert.doesNotMatch(JSON.stringify(report), /goed|додому|feedback/);
 });

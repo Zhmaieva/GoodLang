@@ -201,7 +201,7 @@ export default function DownloadLimitModal({ ruleToDownload, subscribeIntent = f
                     alignItems: "center",
                     justifyContent: "center",
                     zIndex: 9999,
-                    background: "rgba(248, 249, 252, 0.66)",
+                    background: "rgba(247, 247, 245, 0.66)",
                     paddingBottom: "env(safe-area-inset-bottom)",
                     paddingTop: "env(safe-area-inset-top)",
                     backdropFilter: "blur(8px)",
@@ -215,7 +215,7 @@ export default function DownloadLimitModal({ ruleToDownload, subscribeIntent = f
                         width: "90%",
                         maxWidth: 460,
                         textAlign: "center",
-                        boxShadow: "0 24px 80px rgba(31, 36, 54, 0.14)",
+                        boxShadow: "0 24px 80px rgba(28, 28, 26, 0.14)",
                         display: !isPaying ? "block" : "none",
                     }} onClick={e => {
                         e.stopPropagation()
@@ -243,7 +243,7 @@ export default function DownloadLimitModal({ ruleToDownload, subscribeIntent = f
                                 WebkitUserSelect: "none",
                                 WebkitTouchCallout: "none",
                             }}>
-                                <X size={28} weight="regular" aria-hidden />
+                                <X size="control" aria-hidden />
                             </p>
                         </div>
 
@@ -292,7 +292,7 @@ export default function DownloadLimitModal({ ruleToDownload, subscribeIntent = f
                         >
                             <FilePdf
                                 size={160}
-                                weight="duotone"
+
                                 color={theme.accent}
                                 aria-label="Preview of grammar rules"
                                 style={{ maxWidth: "100%" }}
@@ -333,10 +333,10 @@ export default function DownloadLimitModal({ ruleToDownload, subscribeIntent = f
                                     fontSize: "clamp(0.9rem, 3.5vw, 1rem)",
                                     lineHeight: 1,
                                     borderRadius: 14,
-                                    background: loading ? theme.accentDark : theme.accent,
+                                    background: theme.dark,
                                     color: "#fff",
                                     border: "1px solid transparent",
-                                    boxShadow: "0 12px 28px rgba(116, 119, 184, 0.16)",
+                                    boxShadow: "0 12px 28px rgba(89, 121, 66, 0.16)",
                                     fontFamily: 'var(--font-family-base)',
                                     whiteSpace: "nowrap",
                                     opacity: (loading) ? 0.7 : 1,
@@ -364,7 +364,7 @@ export default function DownloadLimitModal({ ruleToDownload, subscribeIntent = f
                             background: theme.surface,
                             borderRadius: theme.radius * 1.2,
                             border: `1px solid ${theme.border}`,
-                            boxShadow: "0 24px 80px rgba(31, 36, 54, 0.14)",
+                            boxShadow: "0 24px 80px rgba(28, 28, 26, 0.14)",
 
                             maxHeight: "75%",      // 👈 prevents “super long” look
                             overflow: "auto",

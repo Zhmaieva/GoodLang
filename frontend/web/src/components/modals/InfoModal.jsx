@@ -39,10 +39,10 @@ export default function InfoModal({
                 shadowOffset={0}
                 onClick={onClose}
                 style={{
-                    backgroundColor: theme.accent,
+                    backgroundColor: theme.dark,
                     color: "#fff",
                     borderColor: "transparent",
-                    boxShadow: "0 12px 28px rgba(116, 119, 184, 0.16)",
+                    boxShadow: "0 12px 28px rgba(89, 121, 66, 0.16)",
                 }}
             >
                 {buttonText}

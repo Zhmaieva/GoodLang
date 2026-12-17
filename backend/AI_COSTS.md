@@ -2,8 +2,10 @@
 
 | Operation | Model calls |
 | --- | --- |
+| First managed calibration task from the bundled initial catalogue | 0 |
 | Suitable generated exercise already in the shared sentence bank | 0 |
-| New exercise | 1 generation + 1 quality review |
+| New exercise with a previously unseen pair | 1 generation + 1 quality review |
+| Generated pair already has a matching quality verdict | 1 generation, 0 quality-review calls |
 | Answer matches a server-approved example | 0 checking calls |
 | Previously evaluated answer to the same trusted exercise content and target | 0 checking calls |
 | New non-matching answer | 1 combined evaluation |
@@ -13,6 +15,12 @@
 
 The table counts application-level requests; provider SDK transport retries are outside these cache counters.
 There is no paid prewarming on deployment. The banks fill during ordinary use.
+The first calibration task is available from a reviewed, bundled catalogue in all supported source languages;
+it renders before session creation or network work. The exact server-owned examples can be confirmed locally.
+Regular history, grammar-part progress and quota checking still apply; subsequent exercises use the ordinary
+adaptive queue. See [SENTENCE_CACHE.md](SENTENCE_CACHE.md) for proof binding and versioning.
+Runtime model-budget SQL queries are deferred until an actual sentence-generation miss. A local sentence
+bank hit is served without waiting for MongoDB connectivity.
 
 ## Shared dictionary
 
@@ -29,9 +37,26 @@ Only validated model results or the server seed enter the shared dictionary. Cli
 levels and local record IDs cannot populate another user's dictionary data. Existing lexical metadata is not
 regenerated or rewritten on every use. The vocabulary metadata UI keeps its original practice history.
 
+## Reusing quality decisions
+
+`translation_quality_v1` caches explicit `ok` and `reject` quality decisions for the exact source, all English
+examples, context, locale, target meaning/rule part, reviewer model and cache versions. Accepted evidence is
+expanded and normalized before storage, so numeric dictionary references cannot refer to a different word
+when dictionary order changes. Missing/invalid verdicts, unverified target-use annotations and transport
+errors remain retryable. Duplicate in-flight reviews share one call within a backend process.
+A cached rejection still rejects the pair; it never becomes a training exercise. Generating that pair again
+still costs one generation request, but the quality review is reused.
+
 ## Local confirmation and shared assessments
 
-The generated exercise includes a content-bank key and its actual generation level. These are references,
+Each delivered exercise now also carries `receiptKey`, a content-addressed reference to a server-stored,
+quality-approved receipt in `exercise_receipts_v1`. Receipts bind the exact source, context, locale, target
+and part/meaning, generation level, sentence-cache version and original server examples/evidence. They
+omit user IDs, exercise IDs, personal record IDs, learner answers and feedback. Browser examples are not
+trusted. This includes corrected dictionary targets that cannot join the shared generation pool. Receipt
+lookup remains possible after the hot sentence pool has evicted the pair or the backend has restarted.
+
+The generated exercise also includes a content-bank key and its actual generation level. These are references,
 not secrets: the server independently verifies the bank key, source, target rule/part or word sense, native
 locale, level and context. It uses its own stored examples, not the browser's copy.
 
@@ -68,20 +93,62 @@ do not call them.
 ## Persistence and invalidation
 
 The dictionary and assessment banks use MongoDB collections `good_lang_vocabulary_dictionary_v1` and
-`good_lang_practice_assessments_v1`, with bounded in-memory/file fallback. Dictionary entries expire after
-one year (10,000 headword keys); assessments after 14 days (3,000 keys). Local snapshots live under
+`good_lang_practice_assessments_v1`, with bounded in-memory/file fallback. Dictionary translations and
+lexical metadata have no time-based expiry (10,000 headword keys), as do completed assessments and
+feedback (3,000 keys). The assessment bank stores both correct answers and confirmed errors. Existing
+compatible records remain reusable after their former annual dictionary or 14-day assessment expiry.
+The receipt and quality banks also have no time-based expiry and use an append-only archive for local
+persistence. Bounded hot pools do not prune their durable records. On first access, each permanent bank
+removes its former `expiresAt_1` TTL index and unsets legacy
+`expiresAt` fields. New records have no expiry field. Other cache collections retain their configured
+expiry policies.
+Local snapshots live under
 `backend/.cache`, which is ignored by Git. MongoDB storage is shared across backend instances; in-flight
 locks and word-update serialization are per process. As with the sentence bank, simultaneous cold misses
 on separate processes may still result in an extra generation/metadata call.
 
 - `AI_CACHE_DIR`: a writable snapshot directory; use a persistent volume in deployment.
-- `AI_CACHE_MONGO=false`: disable MongoDB for dictionary/assessment banks. File and memory fallback remain.
+- `AI_CACHE_MONGO=false`: disable MongoDB for dictionary, assessment, receipt and quality banks. File and memory fallback remain.
 - If unset, the MongoDB flag inherits `SENTENCE_CACHE_MONGO`.
 
 Bump `VOCABULARY_DICTIONARY_VERSION` when dictionary semantics/lexical calibration change, and
-`ASSESSMENT_CACHE_VERSION` when evaluation rules or response schema change. Sentence generation/quality
-changes use `SENTENCE_CACHE_VERSION` (now 2). The API key is loaded lazily when a model request is actually
+`ASSESSMENT_CACHE_VERSION` when evaluation prompts, rules or response schema change. Change
+`TRANSLATION_QUALITY_VERSION` when reviewer rules/evidence change and `EXERCISE_RECEIPT_VERSION` when
+receipt binding/schema changes. Sentence generation/quality changes use `SENTENCE_CACHE_VERSION` (now 2). The API key is loaded lazily when a model request is actually
 needed; reading existing dictionary data and confirming approved examples does not require an AI call.
 
 All automated checks use stubbed model responses, temporary files and fake database boundaries. No test
 spends the application's API balance.
+
+## Feedback latency and background persistence
+
+Translation assessments return feedback as soon as the assessment is ready. The response reuses lexical metadata already present in the assessment, the warm server dictionary or the bundled seed; it does not wait for dictionary writes or storage lookups after assessment. Dictionary observations, assessment/dictionary cache persistence and marathon progress updates run as tracked background tasks. Hot cache values are immediately reusable, while durable writes retain their order and permanent lifetime. Local learner progress stays available immediately to select the next exercise.
+
+Quota consumption and usage accounting still complete before an accepted response. Background cache writes retry transient failures; marathon updates are not blindly retried because advancing the next task is not idempotent. Failures are logged. SIGINT/SIGTERM stop new HTTP work, wait for in-flight requests and drain queued saves before closing the PDF browser, with a 60-second shutdown deadline. A forced process kill is not a durable job queue.
+
+
+### Interactive assessment latency
+
+Ordinary practice and campaign evaluation keep `OPENAI_EVALUATION_MODEL` (default
+`gpt-5.5`) and now explicitly use low reasoning effort instead of medium.
+`OPENAI_EVALUATION_REASONING_EFFORT=medium` (or `high`) can opt back into more
+reasoning after a backend restart. Invalid values fall back to `low`. Generation
+and independent sentence quality review are unchanged. Assessment prompts,
+validation, quota handling and permanent cache identity are unchanged; previously
+saved valid assessments remain reusable regardless of reasoning effort.
+
+Each answer response includes `Server-Timing`, and the backend prints one
+`[practice timing]` JSON line with millisecond durations for `quota_check`,
+`assessment`, `sample_cache`, `dictionary`, `ai`, `quota_consume`, `usage` and
+`total` where applicable. `assessment` includes its nested cache/dictionary/AI
+work; do not sum overlapping stages. `path` distinguishes `approved_example`,
+`cached_assessment` and `ai`. Model, effort, output token count and reasoning token
+count are included when available. Source sentences, learner answers and account
+identifiers are not logged. Errors still record elapsed stages.
+
+These measurements begin inside the controller, after authentication. They do
+not cover browser/network/authentication delays. If the browser takes much longer
+than `total`, inspect those separately. SDK retry time, if any, is included in
+`ai`. Lower effort is a latency tradeoff, not a measured latency guarantee or a
+claim that quality is identical; local tests use fake AI responses and make no
+paid API calls.

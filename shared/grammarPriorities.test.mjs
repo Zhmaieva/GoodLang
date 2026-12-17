@@ -79,7 +79,7 @@ test("automatic recommendations prioritize practical weak rules across all level
     assert.equal(new Set(plan).size, 7);
     assert.ok(plan.every((rule) => grammarPriorityGroup(rule) === "common"));
     const specialist = recommendPracticalGrammarRules({levelRules: LEVEL_RULES, max: 1, random: () => 0.99});
-    assert.ok(LEVEL_RULES.B2.includes(specialist[0]));
+    assert.ok([...LEVEL_RULES.B2, ...LEVEL_RULES.C1].includes(specialist[0]));
     assert.equal(grammarPriorityGroup(specialist[0]), "specialist");
 });
 

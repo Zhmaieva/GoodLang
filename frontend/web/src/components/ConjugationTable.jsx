@@ -1,3 +1,4 @@
+import IonicText from "./IonicText.jsx";
 import React, { useState, useEffect } from "react";
 import {
     APP_ACCENT_COLOR,
@@ -85,7 +86,7 @@ export default function ConjugationTable({
                     <tr>
                         {headers.map((h, i) => (
                             <th key={i} style={theadTh}>
-                                {h}
+                                <IonicText>{h}</IonicText>
                             </th>
                         ))}
                     </tr>
@@ -102,7 +103,7 @@ export default function ConjugationTable({
                                     borderBottom: i === rows.length - 1 ? "none" : thtdBase.borderBottom,
                                 }}
                             >
-                                {cell}
+                                <IonicText>{cell}</IonicText>
                             </td>
                         ))}
                     </tr>

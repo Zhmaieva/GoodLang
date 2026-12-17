@@ -283,9 +283,7 @@ export const LEVEL_RULES = Object.freeze({
         GrammarRule.ENOUGH_TOO_MUCH_MANY,
     ],
     B2: [
-        GrammarRule.CLEFT_SENTENCES,
         GrammarRule.MIXED_CONDITIONALS,
-        GrammarRule.THIRD_CONDITIONAL_VARIATIONS,
         GrammarRule.ADV_PASSIVES_REPORTING_VERBS,
         GrammarRule.PARTICIPLE_CLAUSES,
         GrammarRule.REDUCED_RELATIVE_CLAUSES,
@@ -298,5 +296,9 @@ export const LEVEL_RULES = Object.freeze({
         GrammarRule.INDIRECT_SPEECH_QUESTION_FORMS,
         GrammarRule.PREP_DIRECTION,
         GrammarRule.CORRELATIVE_CONJUNCTIONS
+    ],
+    C1: [
+        GrammarRule.CLEFT_SENTENCES,
+        GrammarRule.THIRD_CONDITIONAL_VARIATIONS,
     ],
 });

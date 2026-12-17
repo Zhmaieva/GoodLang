@@ -1,3 +1,4 @@
+import IonicText from "./IonicText.jsx";
 import { useNavigate } from "react-router-dom";
 import Trainer from "./training/Trainer.jsx";
 import React, { useEffect, useState } from "react";
@@ -15,6 +16,7 @@ export default function WeakFocus({ rows, pct, statusOf, fmtDate, theme, onTrain
         A2: 2,
         B1: 3,
         B2: 4,
+        C1: 5,
     };
 
     const [rule, setRule] = useState(null);
@@ -126,7 +128,7 @@ export default function WeakFocus({ rows, pct, statusOf, fmtDate, theme, onTrain
                 <div className="weak-list">
                     <div className="focus-card" style={cardStyle}>
                         <div className="focus-head" style={headStyle}>
-                            <strong style={titleStyle}>No rules in the “red zone” 🎉</strong>
+                            <strong style={titleStyle}>No rules in the “red zone” <IonicText>{"🎉"}</IonicText></strong>
                         </div>
                         <div className="focus-meta" style={metaStyle}>
                             Keep practicing — the system will highlight a rule that needs attention as soon as one appears.

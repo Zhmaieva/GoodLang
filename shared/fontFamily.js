@@ -1,3 +1,6 @@
+// Shared emphasis levels for web and the embedded mobile interface.
+export const FONT_WEIGHTS = Object.freeze({regular: 400, medium: 500, semibold: 600, bold: 700});
+
 export const FONT_FAMILY_NAME = "Source Serif 4";
 export const FONT_FALLBACK_FAMILIES = ["Georgia", "serif"];
 export const FONT_CSS_VARIABLE = "--font-family-base";
@@ -17,6 +20,9 @@ export function installGlobalFont(documentRef = globalThis.document) {
     if (!documentRef?.documentElement) return;
 
     documentRef.documentElement.style.setProperty(FONT_CSS_VARIABLE, FONT_FAMILY);
+    for (const [role, weight] of Object.entries(FONT_WEIGHTS)) {
+        documentRef.documentElement.style.setProperty(`--font-weight-${role}`, String(weight));
+    }
 
     if (!documentRef.querySelector('link[data-goodlang-font="preconnect-fonts"]')) {
         const fontsPreconnect = documentRef.createElement("link");

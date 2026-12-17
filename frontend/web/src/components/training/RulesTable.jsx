@@ -35,10 +35,11 @@ export default function RulesTable({
         A2: { label: "Intermediate" },
         B1: { label: "Intermediate" },
         B2: { label: "Advanced" },
+        C1: { label: "Advanced" },
     };
 
     // Hidden sort order (lower -> higher)
-    const LEVEL_ORDER = { A1: 1, A2: 2, B1: 3, B2: 4 };
+    const LEVEL_ORDER = { A1: 1, A2: 2, B1: 3, B2: 4, C1: 5 };
 
     const [isMobile, setIsMobile] = useState(false);
 
@@ -185,8 +186,8 @@ export default function RulesTable({
 
         return (
             <span style={{ display: "inline-flex", flexDirection: "column", lineHeight: 0.9, marginLeft: 6 }}>
-        <CaretUp size={12} weight="fill" style={{ opacity: upOpacity }} />
-        <CaretDown size={12} weight="fill" style={{ opacity: downOpacity }} />
+        <CaretUp size="micro" style={{ opacity: upOpacity }} />
+        <CaretDown size="micro" style={{ opacity: downOpacity }} />
       </span>
         );
     };
@@ -220,7 +221,7 @@ export default function RulesTable({
     const row = (isHover) => ({
         cursor: "pointer",
         userSelect: "none",
-        background: isHover ? "#faf9ff" : surface,
+        background: isHover ? "#f7f9f4" : surface,
         transition: "background-color 120ms ease",
     });
 
@@ -230,7 +231,6 @@ export default function RulesTable({
         return downloading ? (
             <SpinnerGap
                 size={size}
-                weight="bold"
                 aria-label="Loading"
                 style={{
                     display: "block",
@@ -239,7 +239,7 @@ export default function RulesTable({
                 }}
             />
         ) : (
-            <Printer size={size} weight="bold" aria-label="Print" style={{ display: "block" }} />
+            <Printer size={size} aria-label="Print" style={{ display: "block" }} />
         );
     };
 
@@ -326,7 +326,7 @@ export default function RulesTable({
             background: surface,
             border: `1px solid ${border}`,
             borderRadius: 18,
-            boxShadow: "0 16px 44px rgba(31, 36, 54, 0.06)",
+            boxShadow: "0 16px 44px rgba(28, 28, 26, 0.06)",
             overflow: "hidden",
             fontFamily: 'var(--font-family-base)',
             color: text,

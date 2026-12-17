@@ -2,12 +2,12 @@ import {getVocabularyMastery, mergeVocabularyHistory} from "../../../../shared/v
 import {isVocabularyArticle, isVocabularyExcluded} from "../../../../shared/vocabularyWords.mjs";
 import {correctVocabularyRecord, findVocabularyRecord, mergeVocabularyRecords, vocabularyRecordKey} from "../../../../shared/vocabularyRecords.mjs";
 import {getVocabularyLevelMetadata, hasVocabularyLevelAssessment, vocabularyLevelMetadata} from "../../../../shared/vocabularyLevels.mjs";
+import {matchesCatalogueLevel} from "../utils/catalogueLevels.js";
 import {containsVocabularyWord} from "../../../../shared/vocabularyUsage.mjs";
 
 const STORAGE_KEY = "goodlang_vocabulary_local";
 const STORAGE_VERSION_KEY = "goodlang_vocabulary_local_version";
 const STORAGE_VERSION = "8";
-const ONE_MONTH_MS = 30 * 24 * 60 * 60 * 1000;
 const LOCAL_STOP_WORDS = new Set([
     "a",
     "an",
@@ -213,69 +213,40 @@ export function buildLocalVocabularySummary(words = []) {
     const safeWords = Array.isArray(words) ? words.filter((word) => !isVocabularyExcluded(word)) : [];
     const count = (status) => safeWords.filter((word) => (word.displayStatus || word.status) === status).length;
     const records = Object.values(readMap()).filter((record) => !isVocabularyExcluded(record));
-    const cutoff = Date.now() - ONE_MONTH_MS;
     const bands = [
-        { value: "Advanced", label: "B2+", levels: new Set(["B2", "C1", "C2"]) },
-        { value: "Intermediate", label: "A2–B1", levels: new Set(["A2", "B1"]) },
-        { value: "Beginner", label: "A1", levels: new Set(["A1"]) },
+        {value: "Advanced", label: "C1–C2", filter: "advanced"},
+        {value: "Intermediate", label: "B1–B2", filter: "intermediate"},
+        {value: "Beginner", label: "A1–A2", filter: "beginner"},
     ];
-
     const scoredBands = bands.map((band) => {
-        let weightedAttempts = 0;
-        let weightedCorrect = 0;
+        const evidence = new Map();
         for (const record of records) {
-            const recordLevel = String(record?.level ?? "").toUpperCase();
-            if (!band.levels.has(recordLevel)) continue;
-            const history = (Array.isArray(record.usageHistory) ? record.usageHistory : [])
-                .filter((attempt) => typeof attempt.correct === "boolean");
-            if (history.length) {
-                const trackedCorrect = history.filter((attempt) => attempt?.correct === true).length;
-                const untrackedAttempts = Math.max(0, (Number(record?.attempts) || 0) - history.length);
-                const untrackedCorrect = Math.max(0, Math.min(
-                    untrackedAttempts,
-                    (Number(record?.correctCount) || 0) - trackedCorrect,
-                ));
-                if (untrackedAttempts > 0) {
-                    const baselineTime = new Date(record?.createdAt || record?.updatedAt).getTime();
-                    const baselineWeight = Number.isFinite(baselineTime) && baselineTime < cutoff ? 0.5 : 1;
-                    weightedAttempts += untrackedAttempts * baselineWeight;
-                    weightedCorrect += untrackedCorrect * baselineWeight;
-                }
-                for (const attempt of history) {
-                    const occurredAt = new Date(attempt?.occurredAt).getTime();
-                    const weight = Number.isFinite(occurredAt) && occurredAt < cutoff ? 0.5 : 1;
-                    weightedAttempts += weight;
-                    if (attempt?.correct === true) weightedCorrect += weight;
-                }
-            } else {
-                const attempts = Math.max(0, Number(record?.attempts) || 0);
-                const correct = Math.max(0, Math.min(attempts, Number(record?.correctCount) || 0));
-                const recordTime = new Date(record?.updatedAt || record?.createdAt).getTime();
-                const weight = Number.isFinite(recordTime) && recordTime < cutoff ? 0.5 : 1;
-                weightedAttempts += attempts * weight;
-                weightedCorrect += correct * weight;
-            }
+            if (!hasVocabularyLevelAssessment(record) || !matchesCatalogueLevel(record.level, band.filter)) continue;
+            const word = normalizeWord(record.word);
+            if (!word) continue;
+            // Count each headword once, using its latest decisive check. Hints do not affect this score.
+            const latest = mergeVocabularyHistory(record.usageHistory)
+                .findLast((attempt) => ["correct", "incorrect"].includes(attempt.outcome));
+            const attempts = Math.max(0, Number(record.attempts) || 0);
+            if (!latest && !attempts) continue;
+            const correct = latest ? latest.outcome === "correct"
+                : Number(record.correctStreak) > 0 || Number(record.correctCount) === attempts;
+            const at = Date.parse(latest?.occurredAt || record.lastPracticeAt || record.updatedAt || record.createdAt) || 0;
+            const previous = evidence.get(word);
+            if (!previous || at > previous.at || (at === previous.at && !correct)) evidence.set(word, {correct, at});
         }
-        const accuracy = weightedAttempts > 0 ? weightedCorrect / weightedAttempts : null;
-        return { ...band, accuracy };
+        const testedWords = evidence.size;
+        const correctWords = [...evidence.values()].filter((item) => item.correct).length;
+        return {...band, testedWords, correctWords, accuracy: testedWords ? correctWords / testedWords : 0};
     });
-    const earnedLevel = scoredBands.find((band) => band.accuracy !== null && band.accuracy >= 0.75);
-    const beginnerBand = scoredBands.find((band) => band.value === "Beginner");
+    const earnedLevel = scoredBands.find((band) => band.testedWords >= 10 && band.accuracy >= 0.5);
     const vocabularyLevel = earnedLevel
         ? {
             value: earnedLevel.value,
-            note: `${earnedLevel.label} · ${Math.round(earnedLevel.accuracy * 100)}% weighted accuracy`,
+            note: `${earnedLevel.label} · ${earnedLevel.correctWords} of ${earnedLevel.testedWords} words correct`,
             progress: Math.round(earnedLevel.accuracy * 100),
         }
-        : {
-            value: "Beginner",
-            note: beginnerBand?.accuracy != null
-                ? `A1 · ${Math.round(beginnerBand.accuracy * 100)}% weighted accuracy`
-                : "Not enough data yet",
-            progress: beginnerBand?.accuracy != null
-                ? Math.round(beginnerBand.accuracy * 100)
-                : 0,
-        };
+        : {value: "Still assessing", note: "At least 10 different words in a level group are needed", progress: 0};
 
     return {
         vocabularyLevel,

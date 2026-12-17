@@ -1,3 +1,6 @@
+import {OPENAI_EVALUATION_MODEL, OPENAI_EVALUATION_REASONING_EFFORT} from "./assessmentSettings.js";
+import {measureAssessmentStage} from "./assessmentTiming.js";
+import {backgroundTasks} from "./backgroundTasks.js";
 // console.js (Node 18+, console app)
 import "../config/env.js";
 import {getOpenAIClient} from "./openaiClient.js";
@@ -10,15 +13,16 @@ import {selectPracticalGrammar} from "../../shared/grammarPriorities.mjs";
 import {findVocabularyRecord, legacyVocabularyTargetCorrection} from "../../shared/vocabularyRecords.mjs";
 import {VOCABULARY_USAGE_GUIDANCE, isCompatibleVocabularyUse, sameVocabularyUsageFamily, vocabularyUsageFamily, vocabularyDictionaryCandidates} from "../../shared/vocabularyUsage.mjs";
 import {getGrammarVariant, getGrammarVariants, grammarVariantEvidenceFits} from "../../shared/grammarVariants.mjs";
-import {vocabularyDictionary, dictionaryLocale} from "./vocabularyDictionary.js";
-import {getVerifiedTranslationSample} from "./generatedSentenceCache.js";
+import {vocabularyDictionary, dictionaryLocale, VOCABULARY_DICTIONARY_VERSION} from "./vocabularyDictionary.js";
+import {translationQualityCache} from "./translationQualityCache.js";
+import {SENTENCE_CACHE_VERSION, getVerifiedTranslationSample} from "./generatedSentenceCache.js";
 import {localExampleAssessment, practiceAssessmentCache} from "./practiceAssessmentCache.js";
 import {hasVocabularyLevelAssessment} from "../../shared/vocabularyLevels.mjs";
 import {normalizeApprovedExampleEvidence, expandDictionarySense} from "./approvedExampleEvidence.js";
 
 export const OPENAI_RUNTIME_MODEL = process.env.OPENAI_RUNTIME_MODEL || "gpt-5.4-mini";
 export const OPENAI_QUICK_CHECK_MODEL = process.env.OPENAI_QUICK_CHECK_MODEL || "gpt-5.4-nano";
-export const OPENAI_EVALUATION_MODEL = process.env.OPENAI_EVALUATION_MODEL || "gpt-5.5";
+export {OPENAI_EVALUATION_MODEL} from "./assessmentSettings.js";
 
 const languagesMap = {
     "Ukrainian": "ua",
@@ -367,7 +371,20 @@ function containsVocabularyFragment(text, fragment) {
     return false;
 }
 
-async function checkTranslationSample({ locale, text, context, en, focus, rule, variant, target, requestedTarget }) {
+async function checkTranslationSample(input, cache = translationQualityCache) {
+    const outcome = await cache.review({...input, model: OPENAI_RUNTIME_MODEL,
+        cacheVersion: SENTENCE_CACHE_VERSION, dictionaryVersion: VOCABULARY_DICTIONARY_VERSION},
+        () => checkTranslationSampleWithAI(input));
+    if (outcome.verdict === "ok") {
+        if (outcome.evidence.exampleEvidence) await vocabularyDictionary.observe(outcome.evidence.exampleEvidence.flatMap((item) => item.usedWords), input.locale);
+        return outcome.evidence;
+    }
+    await recordTranslationRejection({locale: input.locale, text: input.text, context: input.context, en: input.en, focus: input.focus,
+        ...(input.focus === "word" ? {target: input.target} : {rule: input.rule}), verdict: outcome.verdict, reason: outcome.reason});
+    return false;
+}
+
+async function checkTranslationSampleWithAI({ locale, text, context, en, focus, rule, variant, target, requestedTarget }) {
     const dictionary = (await vocabularyDictionary.forWords(vocabularyDictionaryCandidates(en.join(" ")))).filter((entry) => entry.meaning);
     const response = await getOpenAIClient().responses.create(buildJsonResponseRequest({
         model: OPENAI_RUNTIME_MODEL,
@@ -427,17 +444,11 @@ ${formatRulesForPrompt(ALL_PROJECT_RULES, ALL_PROJECT_RULES, true)}`,
     if (verdict === "ok" && verifiedTarget) {
         const evidence = normalizeApprovedExampleEvidence(Array.isArray(exampleEvidence) ? exampleEvidence.map((item) => ({...item,
             usedWords: (Array.isArray(item?.usedWords) ? item.usedWords : []).map((word) => expandDictionarySense(word, dictionary, locale))})) : undefined, en);
-        if (evidence) await vocabularyDictionary.observe(evidence.flatMap((item) => item.usedWords), locale);
-        return {targetUses: focus === "word" ? targetUses : undefined, ...(evidence && {exampleEvidence: evidence})};
+        return {verdict: "ok", evidence: {targetUses: focus === "word" ? targetUses : undefined, ...(evidence && {exampleEvidence: evidence})}};
     }
-    await recordTranslationRejection({
-        locale, text, context, en, focus,
-        ...(focus === "word" ? { target } : { rule }),
-        verdict: verdict === "reject" ? "reject" : "invalid",
+    return {verdict: verdict === "reject" ? "reject" : "invalid",
         reason: verdict === "ok" && !verifiedTarget ? "The examples do not provide verified uses of the target headword."
-            : typeof reason === "string" && reason.trim() ? reason.trim() : "Quality check returned no reason.",
-    });
-    return false;
+            : typeof reason === "string" && reason.trim() ? reason.trim() : "Quality check returned no reason."};
 }
 
 export async function generateTranslationSample({
@@ -448,6 +459,7 @@ export async function generateTranslationSample({
     avoidSentence = "",
     vocabularyWord = null,
     practice = null,
+    qualityCache = translationQualityCache,
 }) {
     const focus = practice?.focus === "word" ? "word" : "grammar";
     const primaryRule = focus === "grammar" ? normalizeRuleList(targetRules)[0] : null;
@@ -563,7 +575,7 @@ ${practice ? `RECENT_SENTENCES: ${JSON.stringify(practice.recentSentences)}` : "
 
     const context = practice ? String(parsed.context ?? "").trim().slice(0, 160) : "";
     const verifiedUses = await checkTranslationSample({ locale: sourceLocale, text, context, en, focus, rule: primaryRule, variant,
-        target: resolvedTarget, ...(correctedTarget && {requestedTarget}) });
+        target: resolvedTarget, ...(correctedTarget && {requestedTarget}) }, qualityCache);
     if (!verifiedUses) {
         throw Object.assign(new Error("The exercise did not pass the translation quality check."), { code: "AI_PRACTICE_PAIR" });
     }
@@ -585,54 +597,70 @@ function repairLegacyPracticeTarget(target, locale) {
         ...vocabularyLevelMetadata(undefined)};
 }
 
-export async function evaluateTranslationPractice({exercise, userEnglish, source, locale = "uk-UA"}) {
+export async function evaluateTranslationPractice({exercise, userEnglish, source, locale = "uk-UA", timing}, {
+    dictionary = vocabularyDictionary, verifySample = getVerifiedTranslationSample,
+    assessmentCache = practiceAssessmentCache, assess = evaluateTranslationPracticeWithAI, background = backgroundTasks,
+} = {}) {
     locale = dictionaryLocale(locale);
-    const verified = await getVerifiedTranslationSample({exercise, source, locale});
-    const semanticExercise = {...exercise, knownVocabulary: [], ...(verified && {examples: verified.en, targetUses: verified.targetUses})};
-    const input = {exercise: semanticExercise, userEnglish, source, locale, model: OPENAI_EVALUATION_MODEL};
+    const verified = await measureAssessmentStage(timing, "sample_cache", () => verifySample({exercise, source, locale}));
+    const semanticExercise = {...exercise, knownVocabulary: [], ...(verified && {examples: verified.en, targetUses: verified.targetUses}),
+        ...(verified?.cacheKey && {sampleKey: verified.cacheKey})};
+    const input = {exercise: semanticExercise, userEnglish, source, locale, model: OPENAI_EVALUATION_MODEL, timing};
+    let computed = false;
+    const compute = () => {
+        computed = true;
+        timing?.details({path: "ai", model: OPENAI_EVALUATION_MODEL, effort: OPENAI_EVALUATION_REASONING_EFFORT});
+        return assess(input);
+    };
     let result = verified && localExampleAssessment(exercise, userEnglish, verified);
-    if (!result) result = verified
-        ? await practiceAssessmentCache.evaluate(input, () => evaluateTranslationPracticeWithAI(input))
-        : await evaluateTranslationPracticeWithAI(input);
-    result = await enrichPracticeDictionary(result, exercise, locale);
+    if (result) timing?.details({path: "approved_example"});
+    else {
+        result = verified ? await assessmentCache.evaluate(input, compute) : await compute();
+        if (!computed) timing?.details({path: "cached_assessment"});
+    }
+    result = enrichPracticeDictionary(result, exercise, locale, dictionary, background);
     const knownWords = (exercise.knownVocabulary || []).map((item) => ({...item, senseId: item.recordId, definition: item.meaning}));
-    return {...result, usedWords: await Promise.all((result.usedWords || []).map(async (item) => {
-        const dictionaryEntry = await vocabularyDictionary.lookup(item.word, item.meaning, locale);
+    return {...result, usedWords: (result.usedWords || []).map((item) => {
+        const dictionaryEntry = dictionary.lookupCached(item.word, item.meaning);
         const known = findVocabularyRecord(knownWords, {word: item.word, definition: item.meaning})
             || knownWords.find((entry) => entry.word === item.word && dictionaryEntry?.aliases?.includes(entry.meaning));
         return {...item, ...(known && {recordId: known.recordId})};
-    }))};
+    })};
 }
 
-async function enrichPracticeDictionary(assessment, exercise, locale) {
+function enrichPracticeDictionary(assessment, exercise, locale, dictionary, background) {
     const target = assessment.target || exercise.target;
     const targetMetadata = exercise.focus === "word" && target ? {word: target.word, meaning: target.meaning,
         translation: assessment.wordTranslation,
         ...vocabularyLevelMetadata(Object.hasOwn(assessment, "wordLevel") ? assessment.wordLevel : undefined)} : null;
-    if (assessment.meaning !== "uncertain") await vocabularyDictionary.observe([
-        ...(assessment.usedWords || []), ...(assessment.otherWords || []), ...(targetMetadata ? [targetMetadata] : []),
-    ], locale);
-    const enrich = async (item) => {
-        const known = await vocabularyDictionary.lookup(item.word, item.meaning, locale);
-        return {...item, ...(vocabularyDictionary.translation(known, locale) && {translation: vocabularyDictionary.translation(known, locale)}),
+    if (assessment.meaning !== "uncertain") {
+        const observations = structuredClone([...(assessment.usedWords || []), ...(assessment.otherWords || []),
+            ...(targetMetadata ? [targetMetadata] : [])]);
+        background.run("Save assessment vocabulary", () => dictionary.observe(observations, locale));
+    }
+    // AI/cached assessment already contains the feedback and lexical metadata.
+    // Reuse warm server metadata without making the response wait for storage.
+    const enrich = item => {
+        const known = dictionary.lookupCached(item.word, item.meaning);
+        return {...item, ...(dictionary.translation(known, locale) && {translation: dictionary.translation(known, locale)}),
             ...(hasVocabularyLevelAssessment(known) && vocabularyLevelMetadata(known.level))};
     };
-    const enrichedTarget = targetMetadata && await enrich(targetMetadata);
-    return {...assessment, usedWords: await Promise.all((assessment.usedWords || []).map(enrich)),
-        otherWords: await Promise.all((assessment.otherWords || []).map(enrich)),
+    const enrichedTarget = targetMetadata && enrich(targetMetadata);
+    return {...assessment, usedWords: (assessment.usedWords || []).map(enrich),
+        otherWords: (assessment.otherWords || []).map(enrich),
         ...(enrichedTarget?.translation && {wordTranslation: enrichedTarget.translation}),
         ...(hasVocabularyLevelAssessment(enrichedTarget) && {wordLevel: enrichedTarget.level})};
 }
 
-async function evaluateTranslationPracticeWithAI({ exercise, userEnglish, source, locale = "uk-UA" }) {
+async function evaluateTranslationPracticeWithAI({ exercise, userEnglish, source, locale = "uk-UA", timing }) {
     const repairedTarget = exercise.focus === "word" ? repairLegacyPracticeTarget(exercise.target, locale) : null;
     if (repairedTarget) exercise = {...exercise, target: repairedTarget};
     const focus = exercise.focus === "word" ? "word" : "grammar";
     const activeKey = focus === "word" ? "word" : "grammar";
     const variant = focus === "grammar" ? getGrammarVariant(exercise.rule, exercise.variantId) : null;
-    const dictionary = (await vocabularyDictionary.forWords([
+    const dictionary = (await measureAssessmentStage(timing, "dictionary", () => vocabularyDictionary.forWords([
         ...(focus === "word" ? [exercise.target.word] : []), ...vocabularyDictionaryCandidates(userEnglish),
-    ])).filter((entry) => entry.meaning);
+    ]))).filter((entry) => entry.meaning);
     const input = {
         focus,
         source,
@@ -647,9 +675,9 @@ async function evaluateTranslationPracticeWithAI({ exercise, userEnglish, source
             translationKnown: Boolean(vocabularyDictionary.translation(entry, locale)), levelKnown: hasVocabularyLevelAssessment(entry)})),
         locale,
     };
-    const resp = await getOpenAIClient().responses.create(buildJsonResponseRequest({
+    const resp = await measureAssessmentStage(timing, "ai", () => getOpenAIClient().responses.create(buildJsonResponseRequest({
         model: OPENAI_EVALUATION_MODEL,
-        reasoningEffort: "medium",
+        reasoningEffort: OPENAI_EVALUATION_REASONING_EFFORT,
         input: [{
             role: "system",
             content: [{
@@ -771,7 +799,8 @@ otherWords as [{word, meaning, translation, level, kind, fragment, sourceFragmen
             role: "user",
             content: [{ type: "input_text", text: JSON.stringify(input) }],
         }],
-    }));
+    })));
+    timing?.details({reasoningTokens: resp.usage?.output_tokens_details?.reasoning_tokens, outputTokens: resp.usage?.output_tokens});
     const parsed = parseJsonObject(resp.output_text);
     for (const field of ["usedWords", "otherWords"]) if (Array.isArray(parsed[field])) {
         parsed[field] = parsed[field].map((item) => expandDictionarySense(item, dictionary, locale));

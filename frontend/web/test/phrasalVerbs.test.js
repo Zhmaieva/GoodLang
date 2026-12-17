@@ -101,7 +101,7 @@ test("phrasal exercises request a phrasal verb without revealing the target expr
     assert.deepEqual(instruction, ["Використай фразове дієслово.", "Use a phrasal verb."]);
     assert.doesNotMatch(instruction.join(" "), /call off/);
     assert.deepEqual(vocabularyExerciseInstruction({focus: "word", target: {word: "book"}}),
-        ["Практика словникового запасу.", "Vocabulary practice."]);
+        ["", ""]);
     assert.equal(hasUnusedTargetPhrasalVerb({focus: "grammar", target: phrasal.target},
         {meaning: "correct", word: "untested"}), false);
 });

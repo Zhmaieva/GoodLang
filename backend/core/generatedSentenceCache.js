@@ -1,3 +1,4 @@
+import {getVerifiedInitialTranslationSample, INITIAL_TRANSLATION_VERSION} from "../../shared/initialTranslationTask.mjs";
 import {createHash} from "node:crypto";
 import {GrammarRule} from "./rules.js";
 import {getGrammarVariant} from "../../shared/grammarVariants.mjs";
@@ -5,12 +6,12 @@ import {isVocabularyExcluded} from "../../shared/vocabularyWords.mjs";
 import {legacyVocabularyTargetCorrection} from "../../shared/vocabularyRecords.mjs";
 import {isCompatibleVocabularyUse} from "../../shared/vocabularyUsage.mjs";
 import {createTranslationSamplesRepository} from "../database/repositories/translationSamplesRepository.js";
+import {exerciseReceiptCache} from "./exerciseReceiptCache.js";
 import {normalizeApprovedExampleEvidence} from "./approvedExampleEvidence.js";
 
 // Bump when generation instructions, quality checks or the target schema change.
 export const SENTENCE_CACHE_VERSION = 2;
 const RULES = new Set(Object.values(GrammarRule));
-const TTL = 90 * 86400000;
 const POOL_SIZE = 12;
 const MAX_KEYS = 2000;
 const hash = (value) => createHash("sha256").update(value).digest("hex");
@@ -71,14 +72,14 @@ function shareableSample(sample, target) {
 }
 
 export function createGeneratedSentenceCache({repository = createTranslationSamplesRepository(), now = Date.now,
-    random = Math.random, ttl = TTL, poolSize = POOL_SIZE, maxKeys = MAX_KEYS} = {}) {
+    random = Math.random, poolSize = POOL_SIZE, maxKeys = MAX_KEYS, receipts = exerciseReceiptCache} = {}) {
     const pools = new Map();
     const pending = new Map();
 
     function remember(key, records, target) {
         const byId = new Map();
         for (const entry of [...(pools.get(key) || []), ...records]) {
-            if (entry?.key !== key || !Number.isFinite(entry.createdAt) || !(entry.expiresAt > now())) continue;
+            if (entry?.key !== key || !Number.isFinite(entry.createdAt)) continue;
             const sample = shareableSample(entry.sample, target);
             if (sample) byId.set(normalize(sample.text), {...entry, sample});
         }
@@ -89,6 +90,20 @@ export function createGeneratedSentenceCache({repository = createTranslationSamp
         return pool;
     }
 
+    async function archived(target, accepts) {
+        try {
+            const entries = repository.iterate ? repository.iterate(target.key) : await repository.read(target.key);
+            for await (const entry of entries) {
+                if (entry?.key !== target.key || !Number.isFinite(entry.createdAt)) continue;
+                const sample = shareableSample(entry.sample, target);
+                if (!sample || !accepts(sample)) continue;
+                remember(target.key, [{...entry, sample}], target);
+                return structuredClone(sample);
+            }
+        } catch { /* Optional storage outages fall back to normal generation/evaluation. */ }
+        return null;
+    }
+
     async function get(options, generate) {
         const target = identity(options);
         if (!target) return generate();
@@ -96,7 +111,7 @@ export function createGeneratedSentenceCache({repository = createTranslationSamp
         const excluded = new Set([options.avoidSentence, ...(options.practice?.recentSentences || []),
             ...(options.practice?.seenSentences || [])].map(normalize).filter(Boolean));
         const choose = () => {
-            const eligible = (pools.get(key) || []).filter((entry) => entry.expiresAt > now() && !excluded.has(normalize(entry.sample.text)));
+            const eligible = (pools.get(key) || []).filter((entry) => !excluded.has(normalize(entry.sample.text)));
             return eligible.length ? structuredClone(eligible[Math.floor(random() * eligible.length)].sample) : null;
         };
         for (;;) {
@@ -108,10 +123,7 @@ export function createGeneratedSentenceCache({repository = createTranslationSamp
                 continue;
             }
             const promise = (async () => {
-                let saved = [];
-                try {saved = await repository.read(key);} catch { /* Cache outages must not prevent practice. */ }
-                remember(key, saved, target);
-                const stored = choose();
+                const stored = await archived(target, (sample) => !excluded.has(normalize(sample.text)));
                 if (stored) return stored;
                 // This callback returns only after generation AND the existing AI quality check.
                 const sample = await generate();
@@ -121,7 +133,7 @@ export function createGeneratedSentenceCache({repository = createTranslationSamp
                 const safe = shareableSample(sample, target);
                 if (safe) {
                     const createdAt = now();
-                    const entry = {id: hash(`${key}:${normalize(safe.text)}`), key, createdAt, expiresAt: createdAt + ttl, sample: safe};
+                    const entry = {id: hash(`${key}:${normalize(safe.text)}`), key, createdAt, sample: safe};
                     remember(key, [entry], target);
                     try {await repository.save(entry);} catch { /* The in-memory pool remains available. */ }
                 }
@@ -133,17 +145,22 @@ export function createGeneratedSentenceCache({repository = createTranslationSamp
     }
 
     async function verified({exercise, source, locale}) {
+        const initial = getVerifiedInitialTranslationSample({exercise, source, locale});
+        if (initial) return {...initial, cacheKey: hash(JSON.stringify([
+            "initial-translation", INITIAL_TRANSLATION_VERSION, locale, initial.text, initial.variantId,
+        ]))};
+        if (exercise?.receiptKey) {
+            const proof = await receipts.verified({exercise, source, locale, cacheVersion: SENTENCE_CACHE_VERSION});
+            if (proof) return proof;
+        }
         if (!exercise?.sampleKey || !exercise.generationLevel) return null;
         const target = identity({targetRules: exercise.focus === "word" ? [] : [exercise.rule],
             targetLocale: locale, level: exercise.generationLevel, practice: exercise});
         if (!target || target.key !== exercise.sampleKey) return null;
-        let entries = pools.get(target.key) || [];
-        if (!entries.some((entry) => entry.sample.text.trim() === String(source).trim())) {
-            try {entries = remember(target.key, await repository.read(target.key), target);} catch {return null;}
-        }
-        const entry = entries.find((entry) => entry.expiresAt > now() && entry.sample.text.trim() === String(source).trim()
-            && (entry.sample.context || "") === (exercise.context || ""));
-        return entry ? structuredClone(entry.sample) : null;
+        const matches = (sample) => sample.text.trim() === String(source).trim()
+            && (sample.context || "") === (exercise.context || "");
+        const entry = (pools.get(target.key) || []).find((entry) => matches(entry.sample));
+        return entry ? structuredClone(entry.sample) : archived(target, matches);
     }
     return {get, verified};
 }
@@ -151,3 +168,5 @@ export function createGeneratedSentenceCache({repository = createTranslationSamp
 const sharedCache = createGeneratedSentenceCache();
 export const getCachedTranslationSample = (options, generate) => sharedCache.get(options, generate);
 export const getVerifiedTranslationSample = (input) => sharedCache.verified(input);
+
+export const recordTranslationReceipt = (input) => exerciseReceiptCache.record({...input, cacheVersion: SENTENCE_CACHE_VERSION});

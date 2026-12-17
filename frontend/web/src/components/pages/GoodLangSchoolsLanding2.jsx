@@ -1,3 +1,4 @@
+import IonicText from "../IonicText.jsx";
 import React, { useMemo, useRef, useState } from "react";
 import {callSendInquiry} from "../../services/api.js";
 import { Button } from "../Buttons.jsx";
@@ -7,16 +8,16 @@ import { Button } from "../Buttons.jsx";
 const handSrc = `${import.meta.env.BASE_URL}handPict.PNG`;
 
 const TOKENS = {
-    bg0: "#fff3df",
-    bg1: "#fff0d6",
-    bg2: "#ffedd0",
-    bg3: "#fff6e8",
-    accent: "#ff6138",
-    accentDark: "#d74e2a",
-    green: "#4ba36e",
-    blue: "#3a6ea5",
-    text: "#3a2a1d",
-    muted: "#a47856",
+    bg0: "#f7f7f5",
+    bg1: "#ebf2e1",
+    bg2: "#ebf2e1",
+    bg3: "#f1f3ed",
+    accent: "#597942",
+    accentDark: "#456032",
+    green: "#597942",
+    blue: "#597942",
+    text: "#1c1c1a",
+    muted: "#767676",
     border: "#000000",
     radius: 22,
     shadow: "0 0px 0 rgba(0,0,0,0.08)",
@@ -598,7 +599,7 @@ export default function GoodLangSchoolsLanding2() {
                                         <div className="gl-faqQ">{item.q}</div>
 
                                         <div className={clsx("gl-faqArrow", open && "open")} aria-hidden="true">
-                                            ▾
+                                            <IonicText>{"▾"}</IonicText>
                                         </div>
                                     </div>
 
@@ -674,7 +675,7 @@ html, body, #root, .gl-page {
     width: 100%;
     top: 0;
     z-index: 50;
-    background: rgba(255,243,223,0.75);
+    background: rgba(247, 247, 245,0.75);
     backdrop-filter: blur(10px);
     border-bottom: 2px solid rgba(0,0,0,0.08);
   }
@@ -786,7 +787,7 @@ html, body, #root, .gl-page {
     gap: 18px;
     align-items: center;
     font-weight: 800;
-    color: rgba(58,42,29,0.85);
+    color: rgba(28, 28, 26,0.85);
   }
   .gl-navLinks a{ opacity: 0.9; }
   .gl-navLinks a:hover{ opacity: 1; }
@@ -811,8 +812,8 @@ html, body, #root, .gl-page {
   }
   .gl-btn:hover{ transform: translateY(-1px); }
   .gl-btn:active{ transform: translateY(1px); }
-  .gl-btnPrimary{ background: var(--accent); }
-  .gl-btnPrimary:hover{ background: #ff734f; }
+  .gl-btnPrimary{ background: var(--dark, #1c1c1a); color: #fff; }
+  .gl-btnPrimary:hover{ background: var(--dark-hover, #32352e); }
   .gl-btnGhost:hover{ background: rgba(0,0,0,0.05); }
   .gl-btnGhost{ background: rgba(255,255,255,0.65); }
 
@@ -856,7 +857,7 @@ html, body, #root, .gl-page {
     border: 2px solid rgba(0,0,0,0.15);
     background: rgba(255,255,255,0.55);
     font-weight: 900;
-    color: rgba(58,42,29,0.9);
+    color: rgba(28, 28, 26,0.9);
     margin-bottom: 12px;
   }
   .gl-h2{
@@ -887,7 +888,7 @@ html, body, #root, .gl-page {
     font-size: 18px;
     line-height: 1.55;
     margin: 14px 0 0;
-    color: rgba(58,42,29,0.9);
+    color: rgba(28, 28, 26,0.9);
     font-weight: 750;
     text-align: left;
   }
@@ -911,7 +912,7 @@ html, body, #root, .gl-page {
     box-shadow: var(--shadowSoft);
   }
   .gl-microTitle{ font-weight: 950; }
-  .gl-microText{ color: rgba(58,42,29,0.78); font-weight: 800; font-size: 13px; margin-top: 4px; }
+  .gl-microText{ color: rgba(28, 28, 26,0.78); font-weight: 800; font-size: 13px; margin-top: 4px; }
 
   .gl-heroRight{
     position: relative;
@@ -967,7 +968,7 @@ html, body, #root, .gl-page {
     margin-bottom: 12px;
   }
   .gl-cardTitle{ font-weight: 900; }
-  .gl-cardNote{ color: rgba(58,42,29,0.75); font-weight: 850; font-size: 13px; }
+  .gl-cardNote{ color: rgba(28, 28, 26,0.75); font-weight: 850; font-size: 13px; }
 
   .gl-kpiGrid{
     display:grid;
@@ -977,12 +978,12 @@ html, body, #root, .gl-page {
   .gl-kpi{
     border-radius: 18px;
     border: 2px solid rgba(0,0,0,0.12);
-    background: rgba(255,243,223,0.7);
+    background: rgba(247, 247, 245,0.7);
     padding: 12px;
   }
-  .gl-kpiLabel{ color: rgba(58,42,29,0.75); font-weight: 900; font-size: 12px; }
+  .gl-kpiLabel{ color: rgba(28, 28, 26,0.75); font-weight: 900; font-size: 12px; }
   .gl-kpiValue{ font-weight: 1100; font-size: 26px; letter-spacing: -0.03em; margin-top: 6px; }
-  .gl-kpiHint{ color: rgba(58,42,29,0.75); font-weight: 850; font-size: 12px; margin-top: 2px; }
+  .gl-kpiHint{ color: rgba(28, 28, 26,0.75); font-weight: 850; font-size: 12px; margin-top: 2px; }
 
   .gl-heroCardFooter{
     margin-top: 12px;
@@ -992,7 +993,7 @@ html, body, #root, .gl-page {
     gap: 12px;
     flex-wrap: wrap;
   }
-  .gl-footNote{ color: rgba(58,42,29,0.72); font-weight: 850; font-size: 13px; }
+  .gl-footNote{ color: rgba(28, 28, 26,0.72); font-weight: 850; font-size: 13px; }
 
   /* Layout helpers */
   .gl-twoCol{
@@ -1021,7 +1022,7 @@ html, body, #root, .gl-page {
   }
   
   .gl-copy{ }
-  .gl-p{ font-size: 17px; line-height: 1.6; font-weight: 780; color: rgba(58,42,29,0.92); margin: 0 0 12px; }
+  .gl-p{ font-size: 17px; line-height: 1.6; font-weight: 780; color: rgba(28, 28, 26,0.92); margin: 0 0 12px; }
 
   .gl-bullets{
     display:grid;
@@ -1038,7 +1039,7 @@ html, body, #root, .gl-page {
     height: 160px;
   }
   .gl-bulletTitle{ font-weight: 900; margin-bottom: 4px; font-size: 1.5rem; }
-  .gl-bulletText{ color: rgba(58,42,29,0.76); font-size: clamp(1rem, 1vw, 1.2rem); }
+  .gl-bulletText{ color: rgba(28, 28, 26,0.76); font-size: clamp(1rem, 1vw, 1.2rem); }
 
   .gl-contrast{
     margin-top: 14px;
@@ -1059,9 +1060,9 @@ html, body, #root, .gl-page {
     padding: 12px;
   }
   .gl-contrastBox.bad{ background: rgba(255,255,255,0.55); }
-  .gl-contrastBox.good{ background: rgba(255,97,56,0.14); }
+  .gl-contrastBox.good{ background: rgba(89, 121, 66,0.14); }
   .gl-contrastHead{ font-weight: 900; margin-bottom: 6px; }
-  .gl-contrastText{ color: rgba(58,42,29,0.78); font-weight: 850; font-size: 13px; }
+  .gl-contrastText{ color: rgba(28, 28, 26,0.78); font-weight: 850; font-size: 13px; }
 
   .gl-sideCard{
     background: rgba(255,255,255,0.7);
@@ -1072,12 +1073,12 @@ html, body, #root, .gl-page {
   }
   .gl-sideCardHeader{ margin-bottom: 10px; }
   .gl-sideTitle{ font-weight: 1100; }
-  .gl-sideSub{ color: rgba(58,42,29,0.72); font-weight: 850; font-size: 13px; margin-top: 4px; }
+  .gl-sideSub{ color: rgba(28, 28, 26,0.72); font-weight: 850; font-size: 13px; margin-top: 4px; }
   .gl-decisionList{ display:grid; gap: 10px; margin-top: 12px; }
   .gl-decisionItem{
     border-radius: 16px;
     border: 2px solid rgba(0,0,0,0.12);
-    background: rgba(255,243,223,0.7);
+    background: rgba(247, 247, 245,0.7);
     padding: 12px 12px;
     font-weight: 950;
   }
@@ -1091,7 +1092,7 @@ html, body, #root, .gl-page {
   }
   .gl-miniCallout{
     font-weight: 950;
-    color: rgba(58,42,29,0.85);
+    color: rgba(28, 28, 26,0.85);
   }
 
   /* Solution grid */
@@ -1110,7 +1111,7 @@ html, body, #root, .gl-page {
     box-shadow: var(--shadowSoft);
   }
   .gl-solutionTitle{ font-weight: 900; margin-bottom: 6px; font-size: 1.5rem; }
-  .gl-solutionText{ color: rgba(58,42,29,0.78); font-size: 1.1rem; line-height: 1.55; }
+  .gl-solutionText{ color: rgba(28, 28, 26,0.78); font-size: 1.1rem; line-height: 1.55; }
 
   .gl-wideCallout{
     margin-top: 14px;
@@ -1126,7 +1127,7 @@ html, body, #root, .gl-page {
     flex-wrap: wrap;
   }
   .gl-wideTitle{ font-weight: 1100; }
-  .gl-wideText{ color: rgba(58,42,29,0.75); font-weight: 900; margin-top: 3px; }
+  .gl-wideText{ color: rgba(28, 28, 26,0.75); font-weight: 900; margin-top: 3px; }
 
   /* Cards with image */
   .gl-cardGrid{
@@ -1146,7 +1147,7 @@ html, body, #root, .gl-page {
     flex-direction: column;
   }
   .gl-painMedia{
-    background: rgba(255,97,56,0.12);
+    background: rgba(89, 121, 66,0.12);
     border-bottom: 2px solid rgba(0,0,0,0.12);
     height: 160px;
     display:flex;
@@ -1162,7 +1163,7 @@ html, body, #root, .gl-page {
   }
   .gl-painBody{ padding: 24px; display:flex; flex-direction: column; gap: 10px; }
   .gl-painTitle{ font-weight: 900; }
-  .gl-painText{ color: rgba(58,42,29,0.78); font-size: 1.1rem; line-height: 1.55; }
+  .gl-painText{ color: rgba(28, 28, 26,0.78); font-size: 1.1rem; line-height: 1.55; }
 
   /* FAQ details */
   .gl-faq{ display:grid; gap: 10px; margin-top: 12px; }
@@ -1185,17 +1186,17 @@ html, body, #root, .gl-page {
   .gl-details summary::-webkit-details-marker{ display:none; }
   .gl-detailsHint{
     font-weight: 900;
-    color: rgba(58,42,29,0.68);
+    color: rgba(28, 28, 26,0.68);
     font-size: 12px;
     border: 2px solid rgba(0,0,0,0.10);
     border-radius: 999px;
     padding: 4px 10px;
-    background: rgba(255,243,223,0.8);
+    background: rgba(247, 247, 245,0.8);
     white-space: nowrap;
   }
   .gl-detailsBody{
     padding: 8px 6px 10px;
-    color: rgba(58,42,29,0.78);
+    color: rgba(28, 28, 26,0.78);
     font-weight: 850;
     line-height: 1.6;
   }
@@ -1211,13 +1212,13 @@ html, body, #root, .gl-page {
   }
   .gl-pricingHeader{ margin-bottom: 12px; }
   .gl-pricingTitle{ font-weight: 1100; font-size: 18px; }
-  .gl-pricingSub{ color: rgba(58,42,29,0.72); font-weight: 850; margin-top: 4px; }
+  .gl-pricingSub{ color: rgba(28, 28, 26,0.72); font-weight: 850; margin-top: 4px; }
 
   .gl-planTable{
     border-radius: 18px;
     overflow:hidden;
     border: 2px solid rgba(0,0,0,0.12);
-    background: rgba(255,243,223,0.55);
+    background: rgba(247, 247, 245,0.55);
   }
   .gl-planHead{
     display:grid;
@@ -1235,10 +1236,10 @@ html, body, #root, .gl-page {
     align-items: flex-start;
   }
   .gl-planHeadCell.featured{
-    background: rgba(255,97,56,0.16);
+    background: rgba(89, 121, 66,0.16);
   }
   .gl-planName{ font-weight: 1100; }
-  .gl-planPrice{ color: rgba(58,42,29,0.78); font-weight: 950; }
+  .gl-planPrice{ color: rgba(28, 28, 26,0.78); font-weight: 950; }
 
   .gl-planRow{
     display:grid;
@@ -1251,12 +1252,12 @@ html, body, #root, .gl-page {
     padding: 12px;
     border-left: 2px solid rgba(0,0,0,0.08);
     font-weight: 900;
-    color: rgba(58,42,29,0.86);
+    color: rgba(28, 28, 26,0.86);
   }
   .gl-planLabel{
     border-left: none;
     font-weight: 1100;
-    color: rgba(58,42,29,0.92);
+    color: rgba(28, 28, 26,0.92);
   }
 
   .gl-pricingFoot{
@@ -1268,7 +1269,7 @@ html, body, #root, .gl-page {
     flex-wrap: wrap;
   }
   .gl-pricingNote{
-    color: rgba(58,42,29,0.78);
+    color: rgba(28, 28, 26,0.78);
     font-weight: 850;
     //max-width: 720px;
     line-height: 1.5;
@@ -1291,7 +1292,7 @@ html, body, #root, .gl-page {
     padding: 18px;
   }
   .gl-waitTitle{ font-weight: 1150; font-size: 20px; }
-  .gl-waitText{ margin-top: 8px; color: rgba(58,42,29,0.78); font-weight: 850; line-height: 1.55; }
+  .gl-waitText{ margin-top: 8px; color: rgba(28, 28, 26,0.78); font-weight: 850; line-height: 1.55; }
 
   .gl-form{ margin-top: 14px; }
   .gl-label{ display:block; font-weight: 900; margin-bottom: 8px; }
@@ -1310,16 +1311,16 @@ html, body, #root, .gl-page {
     font-weight: 900;
     font-size: 1rem;
     font-family: var(--font-family-mono);
-    background: rgba(255,243,223,0.85);
+    background: rgba(247, 247, 245,0.85);
     text-align: left;
     outline: none;
   }
   .gl-input:focus{
-    background: rgba(255,243,223,1);
+    background: rgba(247, 247, 245,1);
   }
   .gl-formHint{
     margin-top: 10px;
-    color: rgba(58,42,29,0.70);
+    color: rgba(28, 28, 26,0.70);
     font-weight: 850;
     font-size: 13px;
   }
@@ -1388,7 +1389,7 @@ html, body, #root, .gl-page {
   height: 34px;
   border-radius: 999px;
   border: 2px solid rgba(0,0,0,0.12);
-  background: rgba(255,243,223,0.8);
+  background: rgba(247, 247, 245,0.8);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1404,7 +1405,7 @@ html, body, #root, .gl-page {
   margin-top: 10px;
   border-top: 2px solid rgba(0,0,0,0.08);
   padding-top: 10px;
-  color: rgba(58,42,29,0.78);
+  color: rgba(28, 28, 26,0.78);
   line-height: 1.6;
   font-size: 1.02rem;
 }
@@ -1457,8 +1458,8 @@ html, body, #root, .gl-page {
     flex-wrap: wrap;
   }
   .gl-footerBrand{ display:flex; align-items:center; gap: 10px; }
-  .gl-footerText{ color: rgba(58,42,29,0.75); font-weight: 900; }
-  .gl-footerLinks{ display:flex; gap: 16px; font-weight: 900; color: rgba(58,42,29,0.78); }
+  .gl-footerText{ color: rgba(28, 28, 26,0.75); font-weight: 900; }
+  .gl-footerLinks{ display:flex; gap: 16px; font-weight: 900; color: rgba(28, 28, 26,0.78); }
 
   /* Alignments */
   .gl-section.left .gl-inner{ text-align: left; }

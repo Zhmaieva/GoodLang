@@ -210,8 +210,8 @@ export default function TaskModeSwitch({
                 >
                     {!expanded && (
                         locked
-                            ? <LockKey size={18} weight="bold" style={iconStyle(true)} aria-hidden />
-                            : <GearSix size={18} weight="bold" style={iconStyle(false)} aria-hidden />
+                            ? <LockKey size="inline" style={iconStyle(true)} aria-hidden />
+                            : <GearSix size="inline" style={iconStyle(false)} aria-hidden />
                     )}
 
                     {getLabel(label)}

@@ -1,10 +1,11 @@
+import IonicText from "./IonicText.jsx";
 import React from "react";
 
 export default function Examples({ items, theme, fontSize }) {
-    const border = theme?.border ?? "#e6e8f0";
+    const border = theme?.border ?? "#e1e2dc";
     const surface = theme?.surface ?? "#fff";
-    const text = theme?.text ?? "#1f2436";
-    const muted = theme?.muted ?? "#70758a";
+    const text = theme?.text ?? "#1c1c1a";
+    const muted = theme?.muted ?? "#767676";
 
     const block = {
         background: surface,
@@ -33,8 +34,8 @@ export default function Examples({ items, theme, fontSize }) {
         <div>
             {items.map(([enText, uaText], idx) => (
                 <div key={idx} style={block}>
-                    <div style={en}>{enText}</div>
-                    <div style={ua}>{uaText}</div>
+                    <div style={en}><IonicText>{enText}</IonicText></div>
+                    <div style={ua}><IonicText>{uaText}</IonicText></div>
                 </div>
             ))}
         </div>

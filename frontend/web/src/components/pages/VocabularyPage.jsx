@@ -1,10 +1,11 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {Link} from "react-router-dom";
 import {MagnifyingGlass, Stack} from "../IonicIcons.jsx";
 import AppShell from "../AppShell.jsx";
 import SiteHeader from "../SiteHeader.jsx";
 import FooterBar from "../FooterBar.jsx";
 import GrammarFilters from "../GrammarFilters.jsx";
+import CatalogueOverview from "../CatalogueOverview.jsx";
+import CatalogueEmptyState from "../CatalogueEmptyState.jsx";
 import GrammarSort from "../GrammarSort.jsx";
 import Pagination from "../Pagination.jsx";
 import useMobileLayout from "../mobile/useMobileLayout.js";
@@ -12,7 +13,6 @@ import {callVocabularyApi, callVocabularyTranslationsApi} from "../../services/a
 import {refreshVocabularyMetadata} from "../../services/vocabularyMetadata.js";
 import {localizationService} from "../../localization/localizationService.js";
 import {off, on} from "../../services/events.js";
-import {getOverallAccuracy} from "../../services/dataService.js";
 import {buildLocalVocabularySummary, getLocalVocabularyWords, mergeVocabularyWords} from "../../services/vocabularyService.js";
 import {formatVocabularyWord, getVocabularyTranslation} from "../../../../../shared/vocabularyWords.mjs";
 import {CATALOGUE_LEVEL_FILTERS, matchesCatalogueLevel} from "../../utils/catalogueLevels.js";
@@ -47,7 +47,6 @@ export default function VocabularyPage({theme}) {
     const [query, setQuery] = useState("");
     const [sortKey, setSortKey] = useState("level");
     const [page, setPage] = useState(1);
-    const [sentencesLeft, setSentencesLeft] = useState(() => Math.max(0, Number(getOverallAccuracy()?.attemptsLeft) || 0));
     const requestedTranslations = useRef(new Set());
     const requestVersion = useRef(0);
     const listRef = useRef(null);
@@ -89,18 +88,14 @@ export default function VocabularyPage({theme}) {
 
     useEffect(() => {
         let cancelRefresh;
-        const refreshEvaluation = () => setSentencesLeft(Math.max(0, Number(getOverallAccuracy()?.attemptsLeft) || 0));
         const refreshWords = () => {
-            refreshEvaluation();
             cancelRefresh?.();
             cancelRefresh = loadVocabulary({silent: true});
         };
         on("vocabularyUpdated", refreshWords);
-        on("weeklyProgressUpdate", refreshEvaluation);
         return () => {
             cancelRefresh?.();
             off("vocabularyUpdated", refreshWords);
-            off("weeklyProgressUpdate", refreshEvaluation);
         };
     }, [loadVocabulary]);
 
@@ -126,18 +121,14 @@ export default function VocabularyPage({theme}) {
         setPage(next);
         requestAnimationFrame(() => listRef.current?.scrollIntoView({behavior: "smooth", block: "start"}));
     };
-    const evaluationPending = sentencesLeft > 0;
 
     return <AppShell theme={theme} noPadding>
         <div className="grammar-layout grammar-catalogue vocabulary-layout">
             <SiteHeader theme={theme} />
             <main className="grammar-page vocabulary-page">
                 <h1 className="grammar-sr-only">Vocabulary</h1>
-                <p className="grammar-overview" aria-label="Your vocabulary progress">
-                    {!evaluationPending && words.length > 0 && <span className="grammar-level-label">Your level:</span>}
-                    <strong>{evaluationPending || !words.length ? "Vocabulary" : summary?.vocabularyLevel?.value || "Vocabulary"}</strong>
-                    {evaluationPending && <><span aria-hidden="true">·</span><span>{sentencesLeft} {sentencesLeft === 1 ? "sentence" : "sentences"} left for evaluation</span></>}
-                </p>
+                <CatalogueOverview name="Vocabulary" level={summary.vocabularyLevel.value}
+                    levelLabel="Vocabulary level:" ariaLabel="Your vocabulary progress" />
                 <GrammarFilters levels={CATALOGUE_LEVEL_FILTERS}
                     filterLevel={filterLevel} onLevelChange={(value) => {setFilterLevel(value); setPage(1);}}
                     query={query} onQueryChange={(value) => {setQuery(value); setPage(1);}}
@@ -148,18 +139,14 @@ export default function VocabularyPage({theme}) {
                     <p className="grammar-sr-only" role="status">{loading ? "Loading vocabulary…" : `${filteredWords.length} words found`}</p>
                     <div className="grammar-card vocabulary-card" ref={listRef}>
                         {loading ? <div className="grammar-empty" role="status">Loading vocabulary…</div>
-                            : loadError ? <div className="grammar-empty" role="alert">
-                                <h2>Could not load vocabulary</h2><p>{loadError}</p>
-                                <button className="grammar-open-rule" type="button" onClick={() => loadVocabulary()}>Try again</button>
-                            </div> : !words.length ? <div className="grammar-empty">
-                                <Stack size={32} aria-hidden="true" /><h2>Your vocabulary starts here</h2>
-                                <p>Words you use correctly or need to practise will appear here.</p>
-                                <Link className="grammar-practise-rule vocabulary-empty-action" to="/trainer">Start practising</Link>
-                            </div> : !visibleWords.length ? <div className="grammar-empty">
-                                <MagnifyingGlass size={30} aria-hidden="true" /><h2>No words found</h2>
-                                <p>Try another search or adjust your filters.</p>
-                                <button className="grammar-open-rule" type="button" onClick={resetFilters}>Clear filters</button>
-                            </div> : <ul className="vocabulary-list">
+                            : loadError ? <CatalogueEmptyState role="alert" title="Could not load vocabulary" description={loadError}
+                                actionLabel="Try again" onAction={() => loadVocabulary()} />
+                                : !words.length ? <CatalogueEmptyState icon={Stack} title="Your vocabulary starts here"
+                                    description="Words you use correctly or need to practise will appear here."
+                                    actionLabel="Start practising" to="/trainer" />
+                                    : !visibleWords.length ? <CatalogueEmptyState icon={MagnifyingGlass} title="No words found"
+                                        description="Try another search or adjust your filters."
+                                        actionLabel="Clear filters" onAction={resetFilters} /> : <ul className="vocabulary-list">
                                 {visibleWords.map((word) => {
                                     const status = STATUS_META[displayStatus(word)];
                                     const translation = getVocabularyTranslation(word, locale);
