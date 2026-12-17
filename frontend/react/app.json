@@ -28,7 +28,7 @@
       "favicon": "./assets/icon.png"
     },
     "androidStatusBar": {
-      "backgroundColor": "#f8f9fc",
+      "backgroundColor": "#f7f7f5",
       "barStyle": "dark-content"
     },
     "androidNavigationBar": {

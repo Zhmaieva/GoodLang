@@ -24,10 +24,10 @@ import {createNativeApiBridge, isLocalApiBaseUrl} from "./src/nativeApiBridge.mj
 import {embeddedViewportHeights} from "./src/nativeViewport.mjs";
 
 // Keep native loading/error surfaces aligned with frontend/web/src/theme.js.
-const APP_BACKGROUND_COLOR = "#f8f9fc";
-const APP_TEXT_COLOR = "#20243a";
-const APP_MUTED_TEXT_COLOR = "#7d8499";
-const APP_DARK_COLOR = "#171b2f";
+const APP_BACKGROUND_COLOR = "#f7f7f5";
+const APP_TEXT_COLOR = "#1c1c1a";
+const APP_MUTED_TEXT_COLOR = "#767676";
+const APP_DARK_COLOR = "#1c1c1a";
 const LOCAL_API_BASE = __DEV__ && isLocalApiBaseUrl(bundledApiBaseUrl) ? bundledApiBaseUrl : null;
 
 function GoodLangApp() {
