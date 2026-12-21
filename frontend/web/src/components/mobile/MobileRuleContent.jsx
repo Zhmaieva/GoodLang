@@ -1,6 +1,6 @@
 import {withIonicSymbols} from "../ionicSymbols.js";
-import {Link} from "react-router-dom";
-import {ArrowRight, CaretLeft, Lightbulb} from "../IonicIcons.jsx";
+import {Lightbulb} from "../IonicIcons.jsx";
+import RulePageHeader from "../pages/RulePageHeader.jsx";
 import Trainer from "../training/Trainer.jsx";
 import "./mobile-full-rule.css";
 
@@ -70,14 +70,8 @@ function RuleSection({section, formatMistake}) {
 
 export default function MobileRuleContent({data, theme, formatMistake}) {
     const hasPractice = data.sections.some((section) => section.type === "trainer");
-    return <main className="gl-full-rule-page" aria-labelledby="gl-full-rule-title">
-        <header className="gl-full-rule-hero">
-            <div className="gl-full-rule-links">
-                <Link to="/analytics" className="gl-full-rule-back"><CaretLeft size="inline" aria-hidden="true" />Grammar</Link>
-                {hasPractice && <Link to={`/rule/${encodeURIComponent(data.id)}#practice`} className="gl-full-rule-jump">Practise<ArrowRight size="inline" aria-hidden="true" /></Link>}
-            </div>
-            <h1 id="gl-full-rule-title">{data.title}</h1>
-        </header>
+    return <main className="gl-full-rule-page" aria-labelledby="gl-rule-page-title">
+        <RulePageHeader data={data} />
         <article className="gl-full-rule-article" aria-label="Full explanation">
             {data.sections.filter((section) => CONTENT_TYPES.has(section.type)).map((section, index) => <section
                 className={`gl-full-rule-section gl-full-rule-section-${section.type}`} key={`${data.id}-${section.type}-${index}`}>

@@ -1,0 +1,16 @@
+.gl-rule-page-header { margin: 0 0 26px; color: var(--text); }
+.gl-rule-page-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; color: var(--muted-text); text-decoration: none; font: var(--font-weight-medium) 14px/1.4 var(--gl-font-label); }
+.gl-rule-page-back:hover { color: var(--text); }
+.gl-rule-page-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.gl-rule-page-header h1 { margin: 12px 0 10px; color: var(--text); font: var(--font-weight-bold) 38px/1.2 var(--font-family-base); letter-spacing: -.5px; overflow-wrap: anywhere; }
+.gl-rule-page-metadata { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; color: var(--muted-text); font: var(--font-weight-medium) 14px/1.5 var(--gl-font-label); }
+.gl-rule-page-metadata .grammar-status { display: inline-flex; align-items: center; gap: 8px; color: inherit; font: inherit; }
+.gl-rule-page-metadata .grammar-status > i { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: #c9ccc4; }
+.gl-rule-page-metadata .grammar-status[data-status="progress"] > i { background: #d98b35; }
+.gl-rule-page-metadata .grammar-status[data-status="weak"] > i { background: #bb412e; }
+.gl-rule-page-metadata .grammar-status[data-status="mastered"] > i { background: var(--status-learned, #597942); }
+@media (max-width: 914px) {
+    .gl-rule-page-header { margin-bottom: 24px; }
+    .gl-rule-page-header h1 { margin: 10px 0 9px; font-size: 28px; line-height: 1.22; }
+    .gl-rule-page-metadata { font-size: 13px; }
+}

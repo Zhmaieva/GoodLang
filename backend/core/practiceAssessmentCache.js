@@ -1,26 +1,28 @@
+import {matchApprovedAnswer} from "./approvedAnswerMatch.js";
+export {normalizeExampleAnswer} from "./approvedAnswerMatch.js";
 import {createPersistentValueCache, cacheDigest} from "./persistentValueCache.js";
 import {getGrammarVariant} from "../../shared/grammarVariants.mjs";
 // Bump when assessment prompts, diagnostics or the stored result schema change.
 export const ASSESSMENT_CACHE_VERSION = 1;
 
-// Do not remove articles, commas, question marks, negation, or change internal capitalization.
-export const normalizeExampleAnswer = (text) => String(text ?? "").normalize("NFC").trim()
-    .replace(/[’‘]/g, "'").replace(/\s+/g, " ").replace(/(?<!\.)\.$/, "");
-
 export function localExampleAssessment(exercise, answer, verifiedSample) {
-    const index = verifiedSample?.en.findIndex((example) => normalizeExampleAnswer(example) === normalizeExampleAnswer(answer));
-    if (index == null || index < 0) return null;
+    const match = matchApprovedAnswer(answer, verifiedSample);
+    if (!match) return null;
     const grammar = exercise.focus === "grammar";
     if (grammar && !getGrammarVariant(exercise.rule, exercise.variantId)) return null;
-    const evidence = verifiedSample.exampleEvidence?.[index];
-    const checks = [...(evidence?.grammarChecks || [])];
+    const evidence = verifiedSample.exampleEvidence?.[match.index];
+    const align = items => (items || []).flatMap(item => {
+        const fragment = match.quote(item.fragment);
+        return fragment ? [{...structuredClone(item), fragment}] : [];
+    });
+    const checks = align(evidence?.grammarChecks);
     if (grammar && !checks.some((check) => check.rule === exercise.rule && check.variantId === exercise.variantId)) {
         checks.push({rule: exercise.rule, variantId: exercise.variantId, outcome: "correct", fragment: answer.trim()});
     }
     const usedGrammar = [...new Set(checks.map(({rule}) => rule))].filter((rule) => !grammar || rule !== exercise.rule)
         .map((rule) => ({rule, outcome: "correct", fragment: checks.find((check) => check.rule === rule).fragment}));
     return {meaning: "correct", grammar: grammar ? "correct" : "untested", word: grammar ? "untested" : "correct",
-        grammarChecks: checks, otherGrammar: [], usedGrammar, otherWords: [], usedWords: structuredClone(evidence?.usedWords || []),
+        grammarChecks: checks, otherGrammar: [], usedGrammar, otherWords: [], usedWords: align(evidence?.usedWords),
         feedback: "", correctAnswer: "", naturalAnswer: ""};
 }
 

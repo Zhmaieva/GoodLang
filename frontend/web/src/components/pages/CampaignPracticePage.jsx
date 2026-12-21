@@ -69,6 +69,7 @@ function CampaignExercise({task, theme}) {
         setAssessment(null); setError("");
         requestAnimationFrame(() => textareaRef.current?.focus({preventScroll: true}));
     };
+    const accepted = !assessment?.revealed && assessment?.meaning === "correct" && assessment?.grammar !== "incorrect";
     const status = assessment?.revealed ? "Example translation" : assessment?.meaning === "uncertain"
         ? "Needs another check" : assessment?.meaning === "incorrect" || assessment?.grammar === "incorrect"
             ? "A few things to fix" : "Translation accepted";
@@ -83,7 +84,7 @@ function CampaignExercise({task, theme}) {
                             <h1 className="gl-campaign-status">{status}</h1>
                             <MobileAnswerFeedback source={task.source} answer={answer} revealed={assessment.revealed}
                                 correctAnswer={assessment.correctAnswer} naturalAnswer={assessment.naturalAnswer}
-                                feedback={assessment.feedback} onContinue={continuePractice} onRetry={retry} />
+                                feedback={accepted ? "" : assessment.feedback} onContinue={continuePractice} onRetry={retry} />
                         </div> : <TaskCard theme={theme} taskText={task.source} exerciseFocus="campaign" hint={task.hint}
                             answer={answer} setAnswer={setAnswer} textareaRef={textareaRef} isInputDisabled={checking}
                             onKeyDown={(event) => {if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {event.preventDefault(); void check();}}}

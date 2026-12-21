@@ -36,7 +36,7 @@ import {
     prefetchTrainingTask,
     setCachedTrainingTask
 } from "../../services/trainingTaskCache.js";
-import {getResumableTrainingTask} from "../../services/trainingTaskResume.js";
+import {getResumableTrainingFeedback, getResumableTrainingTask} from "../../services/trainingTaskResume.js";
 import {createTrainingTaskPrefetch} from "../../services/trainingTaskPrefetch.js";
 import PHRASAL_VERBS from "../../../../../shared/phrasalVerbs.json" with {type: "json"};
 import {
@@ -399,6 +399,7 @@ export default function Trainer({
             allowed: data.allowed,
             waitTimeSeconds: data.waitTimeSeconds,
             ...(typeof data.draftAnswer === "string" && {draftAnswer: data.draftAnswer}),
+            ...(data.feedbackState && {feedbackState: data.feedbackState}),
         };
     }
 
@@ -420,7 +421,10 @@ export default function Trainer({
         const serverTaskType = Number(data.taskType ?? 0);
         if (serverTaskType === 1) applyGapTask(data);
         else applyTranslationTask(data);
-        if (assistanceRef.current === "revealed") displayTranslationExample(data.exercise);
+        if (data.feedbackState) {
+            setAssessment(data.feedbackState.mode === "next" ? data.feedbackState.assessment : null);
+            setMode(data.feedbackState.mode);
+        } else if (assistanceRef.current === "revealed") displayTranslationExample(data.exercise);
         Promise.resolve().then(() => {
             if (mountedRef.current) prefetchUpcomingTask(data);
         }).catch((error) => console.error("Next exercise preparation failed", error));
@@ -438,6 +442,16 @@ export default function Trainer({
     function clearCurrentTaskCache() {
         clearCachedTrainingTask(currentTaskCacheKeyRef.current);
         currentTaskCacheKeyRef.current = null;
+    }
+
+    function rememberFeedback(result, viewMode = "next", task = exercise, draft = answer) {
+        const key = currentTaskCacheKeyRef.current || buildTaskCacheKey();
+        const current = getCachedTrainingTask(key);
+        if (!current || current.exercise?.id !== task?.id) return;
+        setCachedTrainingTask(key, {...current,
+            exercise: result.target ? {...current.exercise, target: result.target} : current.exercise,
+            draftAnswer: draft, feedbackState: {mode: viewMode, assessment: result}});
+        currentTaskCacheKeyRef.current = key;
     }
 
     function updateAnswer(value) {
@@ -678,7 +692,7 @@ export default function Trainer({
             });
             const isUsableTask = async (task) => {
                 const gap = Number(task?.taskType ?? 0) === 1;
-                if (!task || task.allowed === false || (!gapsAvailable && gap)) return false;
+                if (!task || task.feedbackState || task.allowed === false || (!gapsAvailable && gap)) return false;
                 const settings = await getPracticeSettings({nextLevel, nextRule, selectedDifficulty, taskType: gap ? 1 : 0});
                 const target = task.exercise ?? (gap ? {focus: "grammar", rule: task.rules?.[0]} : null);
                 return canUseTranslationExercise(target, undefined, {...settings, resume: true});
@@ -890,8 +904,9 @@ export default function Trainer({
                 }
                 if (recorded.word || recorded.vocabulary || result.otherWords?.length) emit("vocabularyUpdated");
                 if (freeTraining) emit("marathonProgressUpdateHardRefresh");
-                if (result.meaning !== "uncertain") clearCurrentTaskCache();
-                setAssessment({...result, queuedPhrasalVerb: recorded.queuedPhrasalVerb === true});
+                const feedbackResult = {...result, queuedPhrasalVerb: recorded.queuedPhrasalVerb === true};
+                rememberFeedback(feedbackResult, "next", exercise, userAns);
+                setAssessment(feedbackResult);
                 setIsDetailedFeedbackLoading(false);
                 setMode("next");
                 saveSeed({ seed, skip: data.skip ?? skip + 1 });
@@ -1004,7 +1019,9 @@ export default function Trainer({
     }
 
     function displayTranslationExample(task) {
-        setAssessment({ revealed: true, correctAnswer: task.examples[0] });
+        const result = {revealed: true, correctAnswer: task.examples[0]};
+        rememberFeedback(result, "next", task);
+        setAssessment(result);
         setMode("next");
     }
 
@@ -1027,6 +1044,7 @@ export default function Trainer({
     }
 
     function retryCurrentTask() {
+        if (assessment) rememberFeedback(assessment, "check");
         evaluationRunRef.current += 1;
         setMode("check");
         setCorrectAnswer("");
@@ -1087,7 +1105,7 @@ export default function Trainer({
 
         loadedLevelRef.current = nextLevel;
         const cacheKey = buildTaskCacheKey();
-        const resumedTask = getResumableTrainingTask(cacheKey);
+        const resumedTask = getResumableTrainingFeedback(cacheKey) || getResumableTrainingTask(cacheKey);
 
         invalidateBothTasks();
         setLevel(nextLevel);

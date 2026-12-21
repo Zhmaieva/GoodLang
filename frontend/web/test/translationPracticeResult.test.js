@@ -45,15 +45,13 @@ test("feedback separates the correctly used target part from an error in another
     assert.match(html, /from the shop/);
 });
 
-test("a valid synonym preserves accepted meaning while showing the unused phrasal target and its practice status", () => {
+test("a valid synonym is accepted without extra commentary about its unused phrasal target", () => {
     const html = render({meaning: "correct", word: "untested", queuedPhrasalVerb: true},
         {focus: "word", target: {word: "call off", meaning: "cancel a planned event"}});
     assert.match(html, /<h2>Translation accepted<\/h2>/);
     assert.match(html, /<dt>Meaning<\/dt><dd>Correct<\/dd>/);
     assert.match(html, /<dt>call off<\/dt><dd>Not used<\/dd>/);
-    assert.match(html, /was added to Vocabulary/);
-    assert.match(html, /data-ionicon="arrow-forward-outline"/);
-    assert.match(html, /Needs practice/);
+    assert.doesNotMatch(html, /was added to Vocabulary|Needs practice|gl-answer-result-notes/);
     const ordinary = render({meaning: "correct", word: "untested"},
         {focus: "word", target: {word: "book", meaning: "reserve a place"}});
     assert.match(ordinary, /<dt>book<\/dt><dd>Not tested<\/dd>/);
@@ -136,4 +134,30 @@ test("highlighting preserves escaped answers and word boundaries", () => {
     assert.match(html, /Today <mark[^>]*>to<\/mark>/);
     assert.doesNotMatch(html, /<img|>To<\/mark>/);
     assert.match(html, /&lt;img src=x&gt;/);
+});
+
+
+test("accepted translations hide old cached praise and its divider on desktop and mobile", () => {
+    for (const isMobile of [false, true]) {
+        const html = renderToStaticMarkup(createElement(Result, {
+            assessment: {meaning: "correct", grammar: "untested", word: "correct",
+                feedback: "Добре: They правильно передає вони."},
+            exercise: {focus: "word", target: {word: "they", meaning: "the people mentioned"}},
+            source: "Вони вже пішли.", answer: "They've already left", isMobile, onRetry: () => {}, onContinue: () => {},
+        }));
+        assert.match(html, /Translation accepted/);
+        assert.match(html, /They&#x27;ve already left/);
+        assert.match(html, /Try again/);
+        assert.match(html, /Continue/);
+        assert.doesNotMatch(html, /Добре|правильно передає|gl-answer-result-notes|gl-answer-result-explanation/);
+    }
+});
+
+test("accepted meaning still shows feedback for actual errors and for uncertain assessments", () => {
+    const incorrect = render({meaning: "correct", grammar: "correct", otherGrammar: [articleError], feedback: "Use the definite article."});
+    assert.match(incorrect, /Use the definite article/);
+    assert.match(incorrect, /gl-answer-result-notes/);
+    const uncertain = render({meaning: "uncertain", grammar: "untested", feedback: "Please clarify this translation."});
+    assert.match(uncertain, /Please clarify this translation/);
+    assert.match(uncertain, /Needs another check/);
 });

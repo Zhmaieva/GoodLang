@@ -152,3 +152,24 @@ than `total`, inspect those separately. SDK retry time, if any, is included in
 `ai`. Lower effort is a latency tradeoff, not a measured latency guarantee or a
 claim that quality is identical; local tests use fake AI responses and make no
 paid API calls.
+
+
+### Approved have contractions
+
+The local example shortcut recognizes `I've`, `you've`, `we've` and `they've`
+against their full `have` forms only when the server-verified example includes
+independently approved Present Perfect or Present Perfect Continuous evidence
+and a supported participle predicate follows the contraction. For example,
+`They've already left` matches the approved `They have already left.` without
+an AI request or assessment-cache lookup. This is intentionally conservative;
+unsupported predicates, auxiliary ellipsis, ambiguous `'s`/`'d`, other tenses,
+and unverified client examples keep the normal assessment path.
+
+Grammar and vocabulary evidence is projected onto actual characters in the
+learner's answer, including contractions, spacing and apostrophe style. No
+source words are invented and unalignable evidence is omitted. Meaning, grammar
+parts and vocabulary still receive the same approved credit. Persistent
+assessment-cache keys and versions are unchanged; sentence, feedback and
+vocabulary caches retain their permanent lifetime. This shortcut removes an AI
+round trip for approved equivalents; it does not promise a fixed latency for
+answers that still need model judgment.

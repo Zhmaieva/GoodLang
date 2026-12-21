@@ -33,8 +33,11 @@ export default function TranslationPracticeResult({ assessment, exercise, source
     const targetIncorrect = exercise.focus === "word" ? word === "incorrect" : grammar === "incorrect";
     const vocabularyErrors = (Array.isArray(assessment.otherWords) ? assessment.otherWords : [])
         .some((item) => ["spelling", "word_fit", "omission"].includes(item?.kind));
+    const hasErrors = meaning === "incorrect" || targetIncorrect || grammarErrors.length > 0
+        || checks.some(({outcome}) => outcome === "incorrect") || vocabularyErrors;
+    const accepted = !revealed && meaning === "correct" && !hasErrors;
     const title = revealed ? t("Приклад перекладу", "Example translation")
-        : meaning === "incorrect" || targetIncorrect || grammarErrors.length || checks.some(({outcome}) => outcome === "incorrect") || vocabularyErrors ? t("Є що виправити", "A few things to fix")
+        : hasErrors ? t("Є що виправити", "A few things to fix")
             : meaning === "correct" ? t("Переклад зараховано", "Translation accepted")
                 : t("Потрібна ще одна перевірка", "Needs another check");
     const outcomes = [
@@ -65,7 +68,8 @@ export default function TranslationPracticeResult({ assessment, exercise, source
         if (exercise.focus === "word" && word === "incorrect")
             addNote("vocabulary", assessment.wordEvidence?.fragment, exercise.target?.word, "");
     }
-    let explanation = feedback;
+    // Old cached assessments can contain praise; accepted results show no commentary.
+    let explanation = accepted ? "" : feedback;
     const normalizedFeedback = String(feedback || "").replace(/\s+/g, " ").trim().toLowerCase();
     if (notes.some(note => `${note.fragment} → ${note.correction}`.toLowerCase() === normalizedFeedback)) explanation = "";
     if (notes.length === 1 && explanation && !notes[0].explanation) {
@@ -82,6 +86,6 @@ export default function TranslationPracticeResult({ assessment, exercise, source
         correctAnswer={correctAnswer} naturalAnswer={naturalAnswer} revealed={revealed}
         notes={notes} feedback={explanation} onContinue={onContinue} onRetry={onRetry}
         className={isMobile ? "" : "translation-practice-result"} summary={summary} statusLabel={title}
-        notice={!revealed && targetNotUsed && assessment.queuedPhrasalVerb
+        notice={!accepted && !revealed && targetNotUsed && assessment.queuedPhrasalVerb
             ? <>The phrasal verb <strong lang="en">{exercise.target.word}</strong> was added to Vocabulary <IonicText>{"→"}</IonicText> Needs practice.</> : null} />;
 }

@@ -12,6 +12,7 @@ import { mobileCopy as t } from "./mobileCopy.js";
 export default function MobileHeader({ theme, account, hideNavigation }) {
     const { pathname, search, hash, state } = useLocation();
     const isProfile = pathname.startsWith("/profile");
+    const isRulePage = pathname.startsWith("/rule/");
     const navigate = useNavigate();
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [localeOpen, setLocaleOpen] = useState(false);
@@ -29,14 +30,14 @@ export default function MobileHeader({ theme, account, hideNavigation }) {
         && !state.returnTo.startsWith("//") && !state.returnTo.startsWith("/profile")
         ? state.returnTo : "/trainer";
     return <>
-        <header className={`gl-mobile-header${isProfile ? " gl-profile-header" : ""}`}>
+        {!isRulePage && <><header className={`gl-mobile-header${isProfile ? " gl-profile-header" : ""}`}>
             {isProfile && <button type="button" className="gl-profile-back" onClick={() => navigate(returnTo)}
                 aria-label={t("Назад", "Back")}><CaretLeft size="navigation" /></button>}
             <h1 className="gl-mobile-page-title">{title}</h1>
             <button type="button" className="gl-mobile-logo" onClick={() => navigate("/trainer")} aria-label="Go to GoodLang practice">GoodLang</button>
             <button type="button" className="gl-avatar" onClick={() => setSettingsOpen(true)} aria-label={t("Профіль і налаштування", "Profile and settings")}>{initial}</button>
         </header>
-        <div className="gl-mobile-header-spacer" aria-hidden="true" />
+        <div className="gl-mobile-header-spacer" aria-hidden="true" /></>}
         {!hideNavigation && <nav className="gl-mobile-nav" aria-label={t("Основна навігація", "Main navigation")}>
             {tabs.map((tab) => {
                 const NavIcon = tab.icon;

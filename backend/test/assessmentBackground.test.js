@@ -59,3 +59,35 @@ test("uncertain assessments preserve retry behaviour and do not save scored prog
         recordUsage:()=>assert.fail("uncertain is not consumed"),saveProgress:()=>assert.fail("uncertain is not progress")});
     assert.equal(res.body.assessment.meaning,"uncertain");assert.equal(checks,1);assert.equal(jobs.size,0);
 });
+
+test("the reported contracted answer bypasses AI and assessment-cache lookup, keeping grammar credit", async () => {
+    const jobs=createBackgroundTasks();
+    const {createAssessmentTiming}=await import("../core/assessmentTiming.js");
+    let report;
+    const timing=createAssessmentTiming({report:value=>{report=value;}});
+    const proof={en:["They have already left."],exampleEvidence:[{grammarChecks:[
+        {rule:"PRESENT_PERFECT",variantId:"affirmative",outcome:"correct",fragment:"have already left"},
+        {rule:"ALREADY_YET_JUST",variantId:"already",outcome:"correct",fragment:"already"},
+    ],usedWords:[{word:"they",meaning:"third-person plural subject pronoun",fragment:"They",level:"A1"},
+        {word:"leave",meaning:"go away from a place",fragment:"left"}]}]};
+    const task={id:"reported-they",focus:"word",target:{word:"they",meaning:"third-person plural subject pronoun"}};
+    const dictionary={lookupCached:()=>null,translation:()=>"",observe:async()=>{}};
+    const result=await evaluateTranslationPractice({exercise:task,source:"Вони вже пішли.",userEnglish:"They've already left",timing},
+        {dictionary,background:jobs,verifySample:async()=>proof,
+            assessmentCache:{evaluate:()=>assert.fail("approved example does not need assessment storage")},
+            assess:()=>assert.fail("approved contraction must not call AI")});
+    timing.finish({});await jobs.drain();
+    assert.equal(result.meaning,"correct");assert.equal(result.word,"correct");
+    assert.deepEqual(result.usedGrammar.map(item=>item.rule),["PRESENT_PERFECT","ALREADY_YET_JUST"]);
+    assert.equal(result.grammarChecks[0].fragment,"They've already left");
+    assert.equal(report.path,"approved_example");assert.equal(report.ms.ai,undefined);
+});
+
+test("client-supplied contracted examples cannot authorize a local correct result", async () => {
+    const jobs=createBackgroundTasks();let calls=0;
+    const result=await evaluateTranslationPractice({exercise:{...exercise,examples:["They've already left."]},
+        source:"Вони вже пішли.",userEnglish:"They've already left."},{background:jobs,verifySample:async()=>null,
+        dictionary:{lookupCached:()=>null,translation:()=>"",observe:async()=>{}},
+        assess:async()=>{calls++;return{...assessment,meaning:"uncertain"};}});
+    await jobs.drain();assert.equal(calls,1);assert.equal(result.meaning,"uncertain");
+});

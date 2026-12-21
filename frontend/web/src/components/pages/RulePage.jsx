@@ -29,6 +29,7 @@ import {
     LEARNED_STATUS_COLOR,
 } from "../../theme.js";
 import SiteHeader from "../SiteHeader.jsx";
+import RulePageHeader from "./RulePageHeader.jsx";
 import MobileRuleContent from "../mobile/MobileRuleContent.jsx";
 import useMobileLayout from "../mobile/useMobileLayout.js";
 
@@ -496,7 +497,8 @@ export default function RulePage({ data, theme }) {
             <div style={pageLayoutStyle}>
                 <SiteHeader theme={theme} />
                 {isMobile ? <MobileRuleContent data={data} theme={theme} formatMistake={formatMistakeBullet} /> : <div style={pageShellStyle}>
-                    <main style={container}>
+                    <main style={container} aria-labelledby="gl-rule-page-title">
+                        <RulePageHeader data={data} />
                 <div style={sectionsCanvas}>
                     <section style={ruleContentStyle}>
                         {data.sections

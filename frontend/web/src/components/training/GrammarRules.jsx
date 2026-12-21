@@ -16,7 +16,7 @@ const status = (row) => row.status === "learned" ? {id: "mastered", label: "Mast
         : row.status === "in progress" || row.attemptsNumber || row.history?.length || row.tested
             ? {id: "progress", label: "In progress"} : {id: "new", label: "Not tested"};
 
-function RuleStatus({row, dotOnly = false}) {
+export function RuleStatus({row, dotOnly = false}) {
     const state = status(row);
     return <span className={`grammar-status${dotOnly ? " is-dot-only" : ""}`} data-status={state.id}><i aria-hidden="true" /><span className={`grammar-status-label${dotOnly ? " grammar-sr-only" : ""}`}>{state.label}</span></span>;
 }

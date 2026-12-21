@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {beforeEach, test} from "node:test";
 import {buildTrainingTaskCacheKey, clearCachedTrainingTask, setCachedTrainingTask} from "../src/services/trainingTaskCache.js";
-import {getResumableTrainingTask} from "../src/services/trainingTaskResume.js";
+import {getResumableTrainingFeedback, getResumableTrainingTask} from "../src/services/trainingTaskResume.js";
 import {recordTranslationShown, recordTranslationOutcome} from "../src/services/translationPractice.js";
 
 beforeEach(() => {
@@ -27,7 +27,7 @@ test("unshown prefetched exercises use normal queue validation", () => {
     setCachedTrainingTask(key(), task());
     assert.equal(getResumableTrainingTask(key()), null);
 });
-test("completed exercises are never restored", () => {
+test("completed exercises cannot resume as unanswered tasks", () => {
     const data = display();
     recordTranslationOutcome(data.exercise, {meaning: "correct", grammar: "correct",
         grammarChecks: [{rule: "ARTICLES", variantId: "indefinite", outcome: "correct"}]});
@@ -51,4 +51,43 @@ test("phrasal verb exercises restore their draft without needing a grammar rule"
     const data = display({...task(), rules: [], exercise: {id: "resume-word", focus: "word",
         target: {id: "call-off", word: "call off", meaning: "cancel an event"}}});
     assert.deepEqual(getResumableTrainingTask(key()), data);
+});
+
+
+const feedback = {meaning: "correct", grammar: "correct", word: "untested", feedback: "", grammarChecks: [], usedWords: []};
+test("checked feedback and answer restore synchronously without scoring or queue advancement", () => {
+    const data = display();
+    recordTranslationOutcome(data.exercise, feedback);
+    const checked = {...data, draftAnswer: "This is a book.", feedbackState: {mode: "next", assessment: feedback}};
+    setCachedTrainingTask(key(), checked);
+    const before = localStorage.getItem("goodlang_translation_practice_v1");
+    assert.deepEqual(getResumableTrainingFeedback(key()), checked);
+    assert.equal(getResumableTrainingTask(key()), null, "completed feedback is not an unanswered exercise");
+    assert.equal(localStorage.getItem("goodlang_translation_practice_v1"), before);
+});
+test("uncertain feedback, a revealed example and an explicit retry retain their view and draft", () => {
+    for (const [mode, assessment] of [["next", {...feedback, meaning: "uncertain"}],
+        ["next", {revealed: true, correctAnswer: "This is a book."}], ["check", feedback]]) {
+        const data = display({...task(), feedbackState: {mode, assessment}});
+        assert.deepEqual(getResumableTrainingFeedback(key()), data);
+        assert.equal(getResumableTrainingTask(key()), null);
+    }
+});
+test("Continue invalidation and locale or rule changes cannot resurrect old feedback", () => {
+    display({...task(), feedbackState: {mode: "next", assessment: feedback}});
+    assert.equal(getResumableTrainingFeedback(key("fr-FR")), null);
+    assert.equal(getResumableTrainingFeedback(buildTrainingTaskCacheKey({scope: "rule", ruleId: "ARTICLES", locale: "uk-UA"})), null);
+    clearCachedTrainingTask(key());
+    assert.equal(getResumableTrainingFeedback(key()), null);
+});
+test("malformed or unshown feedback cannot bypass normal exercise validation", () => {
+    const valid = {...task(), feedbackState: {mode: "next", assessment: feedback}};
+    setCachedTrainingTask(key(), valid);
+    assert.equal(getResumableTrainingFeedback(key()), null);
+    for (const data of [{...valid, feedbackState: {mode: "other", assessment: feedback}},
+        {...valid, feedbackState: {mode: "next", assessment: {}}}, {...valid, allowed: false},
+        {...valid, exercise: {...valid.exercise, variantId: "removed"}}]) {
+        display(data);
+        assert.equal(getResumableTrainingFeedback(key()), null);
+    }
 });
