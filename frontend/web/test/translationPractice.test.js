@@ -177,42 +177,42 @@ test("a queued word's earlier source sentences are avoided even after they leave
     assert.ok(selected.recentSentences.includes("Я проспал."));
 });
 
-test("rejected vocabulary senses defer without blocking grammar or advancing learner results", async () => {
-    mergeVocabularyWords([
-        {word: "on the go", meaning: "intended: on the way / по дороге", mistakeCount: 1},
-        {word: "stay long", meaning: "stay late or remain longer than expected", mistakeCount: 1},
-        {word: "exit", meaning: "entrance; place where people go in", mistakeCount: 1},
-    ]);
+test("a server-selected fallback replaces the requested target without changing vocabulary records", async () => {
+    mergeVocabularyWords([{word: "exit", meaning: "entrance; place where people go in", mistakeCount: 1}]);
     recordTranslationShown({id: "last-grammar", focus: "grammar", rule: "PAST_SIMPLE", sentence: "Перше."}, now);
     const before = getLocalVocabularyWords();
-    const settings = {rulePool: ["PAST_SIMPLE", "WAS_WERE"], knownWords: before, now, random: () => 0};
-    const calls = [];
-    const result = await requestTranslationExercise(settings, async (practice) => {
-        calls.push(practice);
-        if (practice.focus === "word") throw Object.assign(new Error("Quality check rejected this sense."), {code: "AI_PRACTICE_PAIR"});
-        return {allowed: true, exercise: practice, textToTranslate: "Поезд опоздал."};
+    const returned = {id: "fallback", serverSelected: true, focus: "grammar", rule: "WAS_WERE", variantId: "was", level: "A1"};
+    let calls = 0;
+    const result = await requestTranslationExercise({rulePool: ["PAST_SIMPLE"], knownWords: before, now}, async (requested) => {
+        calls++;
+        assert.equal(requested.focus, "word");
+        return {allowed: true, exercise: returned};
     });
-    assert.deepEqual(calls.map((item) => item.focus), ["word", "word", "grammar"]);
-    assert.equal(result.exercise.focus, "grammar");
+    assert.equal(calls, 1);
+    assert.equal(result.exercise, returned);
     assert.deepEqual(getLocalVocabularyWords(), before);
-    assert.equal(readTranslationPractice().position, 1);
-    assert.deepEqual(readTranslationPractice().grammar, {});
-    const saved = readTranslationPractice().generationDeferrals;
-    assert.equal(Object.keys(saved).length, 2);
-    assert.equal(saved[calls[0].target.id], now + 15 * 60 * 1000);
+    assert.equal(canUseTranslationExercise(returned, undefined, {fixedRule: "PAST_SIMPLE", rulePool: ["PAST_SIMPLE"], now}), true);
+    recordTranslationShown({...returned, sentence: "Вона була вдома."}, now);
+    recordTranslationOutcome({...returned, sentence: "Вона була вдома."}, {meaning: "correct", grammar: "correct"}, {now});
+    assert.equal(readTranslationPractice().grammar.WAS_WERE.history.at(-1).id, "fallback");
+    assert.equal(readTranslationPractice().grammar.PAST_SIMPLE?.history?.length || 0, 0);
+    assert.equal(canUseTranslationExercise(returned, undefined, {now}), false);
 });
 
-test("a single rejected vocabulary target falls back to grammar until its retry delay expires", async () => {
-    mergeVocabularyWords([{word: "on the go", meaning: "intended: on the way", mistakeCount: 1}]);
-    recordTranslationShown({id: "previous", focus: "grammar", rule: "PAST_SIMPLE", sentence: "Перше."}, now);
-    const settings = {rulePool: ["PAST_SIMPLE"], now, random: () => 0};
-    const result = await requestTranslationExercise(settings, async (practice) => {
-        if (practice.focus === "word") throw Object.assign(new Error("Unnatural example."), {code: "AI_PRACTICE_PAIR"});
-        return practice;
+test("returning another word never repairs the originally requested vocabulary target", async () => {
+    mergeVocabularyWords([{word: "book", meaning: "reserve a place", mistakeCount: 1}]);
+    recordTranslationShown({id: "prior", focus: "grammar", rule: "PAST_SIMPLE", sentence: "Перше."}, now);
+    const before = getLocalVocabularyWords();
+    const exercise = {id: "another-word", serverSelected: true, focus: "word", target: {
+        id: "buy:obtain by paying", word: "buy", meaning: "obtain by paying",
+    }};
+    const result = await requestTranslationExercise({rulePool: ["PAST_SIMPLE"], now}, async (requested) => {
+        assert.equal(requested.target.word, "book");
+        return {exercise};
     });
-    assert.equal(result.focus, "grammar");
-    assert.equal(chooseTranslationTargets({...settings, now: now + 1}).focus, "grammar");
-    assert.equal(chooseTranslationTargets({...settings, now: now + 15 * 60 * 1000}).focus, "word");
+    assert.equal(result.exercise, exercise);
+    assert.equal(canUseTranslationExercise(exercise, undefined, {now}), true);
+    assert.deepEqual(getLocalVocabularyWords(), before);
 });
 
 test("provider or network failures are not treated as invalid words or hidden behind fallback tasks", async () => {
@@ -228,16 +228,13 @@ test("provider or network failures are not treated as invalid words or hidden be
     assert.deepEqual(readTranslationPractice().generationDeferrals, {});
 });
 
-test("grammar quality retries stay within the chosen pool and an empty queue retains its own status", async () => {
-    const calls = [];
-    const result = await requestTranslationExercise({rulePool: ["PAST_SIMPLE", "WAS_WERE"], now, random: () => 0}, async (practice) => {
-        calls.push(practice.rule);
-        if (calls.length === 1) throw Object.assign(new Error("Repeated sentence."), {code: "AI_PRACTICE_PAIR"});
-        return practice;
-    });
-    assert.deepEqual(calls, ["PAST_SIMPLE", "PAST_SIMPLE"]);
-    assert.equal(result.rule, "PAST_SIMPLE");
-    assert.equal(result.variantId, "irregular");
+test("the client makes one request and leaves generation retries to the server", async () => {
+    let calls = 0;
+    await assert.rejects(requestTranslationExercise({rulePool: ["PAST_SIMPLE"], now}, async () => {
+        calls++;
+        throw Object.assign(new Error("Unexpected legacy rejection."), {code: "AI_PRACTICE_PAIR"});
+    }), {code: "AI_PRACTICE_PAIR"});
+    assert.equal(calls, 1);
     await assert.rejects(requestTranslationExercise({rulePool: [], now}, () => assert.fail("No request expected")),
         {code: "PRACTICE_QUEUE_EMPTY"});
 });

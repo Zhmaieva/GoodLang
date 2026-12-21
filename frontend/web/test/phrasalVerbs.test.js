@@ -202,18 +202,16 @@ test("priority tiers and recent expressions spread introductions across the cata
     assert.equal(chooseTranslationTargets({...options, excluded}).target.word, "turn off");
 });
 
-test("failed catalogue generation defers the expression and still gives grammar a retry", async () => {
+test("a server grammar fallback replaces a catalogue request without client retries or deferrals", async () => {
     shownGrammar();
     const calls = [];
     const result = await requestTranslationExercise(settings(), async (practice) => {
         calls.push(practice);
-        if (practice.focus === "word") throw Object.assign(new Error("Rejected example"), {code: "AI_PRACTICE_PAIR"});
-        return {allowed: true, exercise: practice};
+        return {allowed: true, exercise: {id: "fallback", serverSelected: true, focus: "grammar", rule: "PAST_SIMPLE", variantId: "regular"}};
     });
-    assert.deepEqual(calls.map(({focus}) => focus), ["word", "word", "grammar"]);
-    assert.notEqual(calls[0].target.word, calls[1].target.word);
+    assert.deepEqual(calls.map(({focus}) => focus), ["word"]);
     assert.equal(result.exercise.focus, "grammar");
-    assert.equal(readTranslationPractice().generationDeferrals[calls[0].target.id], now + 15 * 60 * 1000);
+    assert.deepEqual(readTranslationPractice().generationDeferrals, {});
     assert.deepEqual(getLocalVocabularyWords(), []);
 });
 

@@ -39,7 +39,7 @@ export function buildTrainingTaskCacheKey({
                                               locale = "",
                                           }) {
     const parts = [
-        "trainer-task-v20",
+        "trainer-task-v21",
         `scope:${scope || "level"}`,
         `level:${level || ""}`,
         `rule:${ruleId || ""}`,

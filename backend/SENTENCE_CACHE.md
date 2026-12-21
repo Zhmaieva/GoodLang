@@ -53,8 +53,11 @@ New local sentence records append to `backend/.cache/translation-sentences-v1.js
 The former bounded JSON snapshot remains readable and is left intact. Archive reads stream records with
 bounded hot pools; all previously stored examples remain searchable after restart. A truncated final write
 is isolated from later appends. MongoDB cursors also scan beyond the most recent twelve entries.
-Generic dictionary/assessment snapshot policies are unchanged. MongoDB outages use a one-minute retry
-delay; file and memory fallback remain active.
+Generic dictionary/assessment snapshot policies are unchanged. Local and configured MongoDB hosts use
+a one-second connection, server-selection and socket timeout (override with `MONGO_TIMEOUT_MS`). All
+repositories share an in-flight connection attempt and a one-minute cooldown after connection failure,
+so sequential sentence, receipt, dictionary and assessment lookups do not each wait for a new connection.
+File and memory fallback remain active.
 
 Every delivered exercise also has a separately stored receipt. The evaluator checks the server receipt's
 binding before using its approved examples or an assessment-cache result. Legacy exercises without a

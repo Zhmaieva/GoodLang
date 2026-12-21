@@ -11,7 +11,6 @@ import {hasUnusedTargetPhrasalVerb} from "./phrasalVerbPractice.js";
 import {getGrammarVariants, getGrammarVariant, normalizeGrammarVariants} from "../../../../shared/grammarVariants.mjs";
 
 const STORAGE_KEY = "goodlang_translation_practice_v1";
-const GENERATION_RETRY_DELAY = 15 * 60 * 1000;
 const GRAMMAR_RULES = new Set(Object.values(GrammarRule));
 const wordId = (word, meaning) => `${word}:${meaning}`;
 
@@ -120,6 +119,15 @@ export function canUseTranslationExercise(exercise, state = readTranslationPract
     if (!["grammar", "word"].includes(exercise?.focus)) return false;
     if (exercise.focus === "word" && (typeof exercise.target?.word !== "string" || !exercise.target.word.trim()
         || typeof exercise.target.meaning !== "string" || !exercise.target.meaning.trim())) return false;
+    if (exercise.serverSelected) {
+        const record = exercise.focus === "word" ? findVocabularyRecord(knownWords, {
+            word: exercise.target.word, senseId: exercise.target.id, definition: exercise.target.meaning,
+        }) : null;
+        const history = exercise.focus === "grammar" ? state.grammar[exercise.rule]?.history || []
+            : [...(record?.usageHistory || []), ...(state.vocabulary[exercise.target.id]?.history || [])];
+        return !history.some((attempt) => attempt.id === exercise.id
+            && ["correct", "incorrect", "untested", "seen"].includes(attempt.outcome));
+    }
     if (exercise.focus === "word" && (isVocabularyExcluded(exercise.target) || legacyVocabularyTargetCorrection(exercise.target))) return false;
     const shown = state.recent.find(({id}) => id === exercise.id);
     if (resume && shown) {
@@ -306,45 +314,11 @@ export function chooseTranslationTargets({
 }
 
 export async function requestTranslationExercise(settings, generate, {now = settings.now ?? Date.now()} = {}) {
-    const excluded = [...(settings.excluded ?? [])];
-    let lastError;
-    let wordFailed = false;
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-        // A bad dictionary sense must not exhaust all attempts before grammar gets a turn.
-        const fallback = attempt === 2 && wordFailed
-            ? chooseTranslationTargets({...settings, excluded, now, knownWords: [], phrasalVerbs: []}) : null;
-        const practice = fallback || chooseTranslationTargets({...settings, excluded, now});
-        if (!practice) throw lastError ?? Object.assign(new Error("No exercise targets are available."), {
-            code: "PRACTICE_QUEUE_EMPTY",
-        });
-        try {
-            const result = await generate(practice);
-            const target = result?.exercise?.target;
-            if (practice.focus === "word" && result?.exercise?.focus === "word" && typeof target?.word === "string"
-                && target.word !== practice.target.word) {
-                const corrected = correctLocalVocabularyTarget(practice.target, target, {locale: settings.locale, now});
-                if (!corrected) throw Object.assign(new Error("The corrected vocabulary target could not be reconciled."), {code: "AI_PRACTICE_PAIR"});
-                settings = {...settings, knownWords: getLocalVocabularyWords(settings.locale)};
-                if (!dueVocabularyRecords([corrected], now).length) {
-                    excluded.push(practice);
-                    wordFailed = true;
-                    continue;
-                }
-            }
-            return result;
-        } catch (error) {
-            if (error.code !== "AI_PRACTICE_PAIR") throw error;
-            lastError = error;
-            excluded.push(practice);
-            if (practice.focus === "word") {
-                wordFailed = true;
-                const state = readTranslationPractice();
-                state.generationDeferrals = Object.fromEntries(Object.entries(state.generationDeferrals ?? {})
-                    .filter(([, until]) => until > now).slice(-63));
-                state.generationDeferrals[practice.target.id] = now + GENERATION_RETRY_DELAY;
-                savePractice(state);
-            }
-        }
-    }
-    throw lastError;
+    const practice = chooseTranslationTargets({...settings, now});
+    if (!practice) throw Object.assign(new Error("No exercise targets are available."), {code: "PRACTICE_QUEUE_EMPTY"});
+    // Retry/fallback selection belongs to the server. Never relabel its returned exercise.
+    const result = await generate(practice);
+    const correction = result?.exercise?.targetCorrection;
+    if (correction) correctLocalVocabularyTarget(correction.from, correction.to, {locale: settings.locale, now});
+    return result;
 }
