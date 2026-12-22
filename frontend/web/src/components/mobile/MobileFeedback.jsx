@@ -7,7 +7,7 @@ export default function MobileFeedback({ isCorrect, sourceSentence, answer, user
     const [ruleOpen, setRuleOpen] = useState(false);
     return <>
         <MobileAnswerFeedback source={sourceSentence} answer={userAnswer}
-            correctAnswer={!isCorrect ? answer : ""} naturalAnswer={naturalAnswer}
+            correctAnswer={!isCorrect ? answer : ""} naturalAnswer={naturalAnswer} accepted={isCorrect && !vocabularyFeedback}
             feedback={!isCorrect || vocabularyFeedback ? explanation : null}
             notice={vocabularyFeedback} pending={pending} disabled={disabled}
             onContinue={onContinue} onRetry={onRetry}>

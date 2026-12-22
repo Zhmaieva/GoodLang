@@ -2,7 +2,7 @@
 .gl-full-rule-article { overflow: hidden; min-width: 0; border: 1px solid var(--gl-line); border-radius: 18px; background: var(--gl-surface); }
 .gl-full-rule-section { min-width: 0; padding: 20px 16px; }
 .gl-full-rule-section + .gl-full-rule-section { border-top: 1px solid var(--gl-line); }
-.gl-full-rule-section h2, .gl-full-rule-practice > h2 { margin: 0 0 12px; color: var(--gl-text); font: var(--font-weight-bold) 18px/1.35 var(--gl-font-ui); letter-spacing: 0; overflow-wrap: anywhere; }
+.gl-full-rule-section h2 { margin: 0 0 12px; color: var(--gl-text); font: var(--font-weight-bold) 18px/1.35 var(--gl-font-ui); letter-spacing: 0; overflow-wrap: anywhere; }
 .gl-full-rule-prose { color: var(--gl-text); font: var(--font-weight-regular) 17px/1.6 var(--gl-font-ui); overflow-wrap: anywhere; }
 .gl-full-rule-prose > :first-child { margin-top: 0; }
 .gl-full-rule-prose > :last-child { margin-bottom: 0; }
@@ -23,7 +23,6 @@
 .gl-full-rule-note > svg { margin-top: 3px; color: var(--accent); }
 .gl-full-rule-note .gl-full-rule-prose { font-size: 15px; line-height: 1.55; }
 .gl-full-rule-practice { min-width: 0; padding-top: 26px; scroll-margin-top: calc(var(--gl-header-height, 52px) + 16px); }
-.gl-full-rule-practice > h2 { font-size: 20px; }
 .gl-full-rule-practice .gl-exercise-task { min-height: 0; }
 .gl-full-rule-practice .gl-exercise-prompt { padding-top: 12px; }
 .gl-full-rule-practice .gl-exercise-answer { flex: 0 0 auto; }

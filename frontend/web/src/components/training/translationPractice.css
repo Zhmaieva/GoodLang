@@ -8,28 +8,72 @@
     min-height: 0;
     gap: 0;
     padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text);
+    box-sizing: border-box;
+}
+.gl-answer-feedback .gl-answer-result-scroll { min-width: 0; min-height: 0; padding: 0 0 2px; }
+.gl-answer-feedback .gl-answer-result-card {
+    padding: 32px;
     border: 1px solid var(--border);
     border-radius: 14px;
     background: var(--surface);
-    color: var(--text);
-    overflow: hidden;
-    box-sizing: border-box;
+    box-shadow: none;
+    overflow-wrap: anywhere;
 }
-.gl-answer-feedback .gl-answer-result-scroll { min-width: 0; min-height: 0; padding: 0; }
-.gl-answer-feedback .gl-answer-result-card { border: 0; border-radius: 0; background: transparent; padding: 40px; box-shadow: none; overflow-wrap: anywhere; }
-.gl-answer-feedback .gl-answer-result-section { display: grid; grid-template-columns: 160px minmax(0, 1fr); align-items: start; gap: 24px; }
-.gl-answer-feedback .gl-answer-result-section + .gl-answer-result-section { margin-top: 28px; }
-.gl-answer-feedback h2.gl-answer-row-label { justify-self: start; margin: 0; padding: 6px 13px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted-text); font: 400 13px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0; text-transform: none; white-space: nowrap; }
-.gl-answer-feedback .gl-answer-sentence { margin: 0; color: var(--text); font: 400 24px/1.5 "GoodLang Source Serif 4", Georgia, serif; white-space: pre-wrap; }
-.gl-answer-feedback .is-original .gl-answer-sentence { color: var(--muted-text); }
-.gl-answer-feedback :is(.is-correct, .is-natural) .gl-answer-sentence { font-weight: 700; }
+.gl-answer-feedback .gl-answer-result-section { display: block; }
+.gl-answer-feedback .gl-answer-result-section + .gl-answer-result-section { margin-top: 24px; }
+.gl-answer-feedback .gl-answer-row-heading { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.gl-answer-feedback h2.gl-answer-row-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: var(--muted-text);
+    font: 600 14px/1.4 var(--gl-font-label);
+    letter-spacing: 0;
+    text-transform: none;
+}
+.gl-answer-feedback .is-original .gl-answer-row-heading,
+.gl-answer-accessible-summary { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.gl-answer-feedback .gl-answer-sentence { margin: 0; color: var(--text); font: 500 28px/1.4 "GoodLang Source Serif 4", Georgia, serif; white-space: pre-wrap; }
+.gl-answer-feedback .is-original .gl-answer-sentence { color: var(--muted-text); font: 400 17px/1.45 var(--gl-font-label); }
+.gl-answer-feedback .gl-answer-result-section.is-accepted { padding: 20px; border-radius: 10px; background: #eaf3df; }
+.gl-answer-feedback .is-accepted h2.gl-answer-row-label { color: var(--accent); font-weight: 700; }
+.gl-answer-feedback .is-accepted .gl-answer-row-heading { margin-bottom: 10px; }
+.gl-answer-feedback .is-accepted .gl-answer-sentence { font-weight: 500; }
+.gl-answer-feedback .is-correct .gl-answer-sentence { font-weight: 600; }
+.gl-answer-feedback .gl-answer-result-section.is-natural { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 18px; }
+.gl-answer-feedback .is-natural .gl-answer-sentence { color: #4b4c48; font-size: 22px; font-weight: 500; line-height: 1.45; }
 .gl-answer-feedback .gl-answer-context { margin: 0 0 8px; color: var(--muted-text); font: 400 15px/1.5 var(--gl-font-label); }
-.gl-answer-feedback .gl-answer-result-notes { display: grid; gap: 20px; margin-top: 32px; border-top: 1px solid var(--border); padding-top: 30px; }
-.gl-answer-feedback .gl-answer-result-note { display: grid; grid-template-columns: 160px minmax(0, 1fr); align-items: start; gap: 24px; }
-.gl-answer-feedback .gl-answer-badge { justify-self: start; display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border: 1px solid transparent; border-radius: 999px; font: 600 13px/1.4 var(--gl-font-label); }
+.gl-answer-feedback .gl-answer-pronounce {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    margin: -8px 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--muted-text);
+    cursor: pointer;
+}
+.gl-answer-feedback .gl-answer-pronounce:hover,
+.gl-answer-feedback .gl-answer-pronounce[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.gl-answer-feedback .gl-answer-pronounce:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gl-answer-feedback .gl-answer-result-notes { display: grid; gap: 20px; margin-top: 24px; border-top: 1px solid var(--border); padding-top: 22px; }
+.gl-answer-feedback .gl-answer-result-note { display: grid; gap: 8px; align-items: start; }
+.gl-answer-feedback .gl-answer-badge { justify-self: start; display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border: 1px solid transparent; border-radius: 999px; font: 600 12px/1.4 var(--gl-font-label); }
 .gl-answer-feedback .gl-answer-badge.is-grammar { background: var(--feedback-error); color: #fff; }
 .gl-answer-feedback .gl-answer-badge.is-vocabulary { background: transparent; border-color: var(--feedback-vocabulary); color: var(--feedback-vocabulary); }
-.gl-answer-feedback p.gl-answer-correction { margin: 0; color: var(--muted-text); font: 400 17px/1.65 var(--gl-font-label); }
+.gl-answer-feedback p.gl-answer-correction { margin: 0; color: var(--muted-text); font: 400 16px/1.65 var(--gl-font-label); }
 .gl-answer-feedback .gl-answer-correction del { text-decoration-thickness: 1px; }
 .gl-answer-feedback .gl-answer-correction > svg { margin: 0 10px; }
 .gl-answer-feedback .gl-answer-correction strong { color: var(--text); font-weight: 600; }
@@ -38,27 +82,26 @@
 .gl-answer-feedback .gl-answer-error.is-grammar { color: var(--feedback-error); text-decoration: underline wavy; text-decoration-thickness: 1px; }
 .gl-answer-feedback .gl-answer-error.is-vocabulary { color: var(--feedback-vocabulary); background: transparent; text-decoration: underline dotted; text-decoration-thickness: 1px; }
 .gl-answer-feedback .gl-answer-result-status { margin: 24px 0 0; color: var(--muted-text); font: 500 16px/1.5 var(--gl-font-label); }
-.gl-answer-feedback .gl-answer-result-actions { display: flex; justify-content: flex-end; flex-shrink: 0; gap: 14px; padding: 24px 40px; border-top: 1px solid var(--border); background: var(--surface); }
-.gl-answer-feedback .gl-answer-result-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 14px; min-height: 50px; min-width: 150px; width: auto; flex: 0 0 auto; padding: 12px 24px; border-radius: 12px; cursor: pointer; }
+.gl-answer-feedback .gl-answer-result-actions { display: flex; flex-shrink: 0; gap: 12px; margin-top: 24px; padding: 0; border: 0; background: transparent; }
+.gl-answer-feedback .gl-answer-result-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 14px; min-height: 54px; min-width: 0; flex: 1; padding: 12px 20px; border-radius: 12px; cursor: pointer; }
 .gl-answer-feedback .gl-answer-retry { border: 1px solid var(--border); background: var(--surface); color: var(--text); font: 600 16px/1.3 var(--gl-font-label); }
-.gl-answer-feedback .gl-answer-result-actions .gl-primary { min-width: 180px; width: auto; flex: 0 0 auto; border: 1px solid var(--dark); background: var(--dark); color: #fff; font: 700 20px/1.3 "GoodLang Source Serif 4", Georgia, serif; }
-.gl-answer-feedback .gl-answer-result-actions kbd { color: inherit; opacity: .65; font: 500 11px/1.5 ui-monospace, monospace; }
-.gl-answer-feedback .gl-primary kbd { padding: 3px 6px; border-radius: 6px; background: #ffffff24; opacity: 1; }
+.gl-answer-feedback .gl-answer-result-actions .gl-primary { width: 100%; border: 1px solid var(--dark); background: var(--dark); color: #fff; font: 700 20px/1.3 "GoodLang Source Serif 4", Georgia, serif; }
+.gl-answer-feedback .gl-answer-result-actions.has-retry .gl-primary { flex: 1.5; }
 .gl-answer-feedback .gl-answer-result-actions button:disabled { opacity: .5; cursor: default; }
 .gl-answer-feedback .gl-answer-result-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.gl-answer-accessible-summary { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 914px) {
-    .gl-answer-result.gl-answer-feedback { flex: 1 1 0; margin-top: 16px; }
+    .gl-answer-result.gl-answer-feedback { flex: 1 1 0; margin-top: 16px; overflow: hidden; }
     .gl-answer-feedback .gl-answer-result-scroll { flex: 1 1 0; overflow-y: auto; overscroll-behavior: contain; }
-    .gl-answer-feedback .gl-answer-result-card { padding: 22px 18px; }
-    .gl-answer-feedback :is(.gl-answer-result-section, .gl-answer-result-note) { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-    .gl-answer-feedback .gl-answer-sentence { font-size: 19px; line-height: 1.5; }
-    .gl-answer-feedback h2.gl-answer-row-label { padding: 4px 10px; font-size: 12px; }
-    .gl-answer-feedback .gl-answer-result-section + .gl-answer-result-section { margin-top: 22px; }
-    .gl-answer-feedback .gl-answer-result-notes { margin-top: 26px; padding-top: 22px; gap: 20px; }
+    .gl-answer-feedback .gl-answer-result-card { padding: 20px; border-radius: 12px; }
+    .gl-answer-feedback .gl-answer-sentence { font-size: clamp(22px, 5.75vw, 26px); }
+    .gl-answer-feedback .is-original .gl-answer-sentence { font-size: 16px; line-height: 1.4; }
+    .gl-answer-feedback .gl-answer-result-section + .gl-answer-result-section { margin-top: 18px; }
+    .gl-answer-feedback .gl-answer-result-section.is-accepted { padding: 16px; border-radius: 9px; }
+    .gl-answer-feedback h2.gl-answer-row-label { font-size: 13px; }
+    .gl-answer-feedback .gl-answer-result-section.is-natural { margin-top: 20px; padding-top: 16px; }
+    .gl-answer-feedback .is-natural .gl-answer-sentence { font-size: clamp(18px, 4.6vw, 22px); }
+    .gl-answer-feedback .gl-answer-result-notes { margin-top: 22px; padding-top: 20px; }
     .gl-answer-feedback p.gl-answer-correction, .gl-answer-feedback .gl-answer-result-explanation { font-size: 15px; }
-    .gl-answer-feedback .gl-answer-badge { padding: 5px 10px; font-size: 12px; }
-    .gl-answer-feedback .gl-answer-result-actions { padding: 16px; gap: 10px; }
-    .gl-answer-feedback .gl-answer-result-actions button, .gl-answer-feedback .gl-answer-result-actions .gl-primary { flex: 1; min-width: 0; padding: 12px; }
-    .gl-answer-feedback .gl-answer-result-actions kbd { display: none; }
+    .gl-answer-feedback .gl-answer-result-actions { margin-top: 16px; gap: 10px; padding: 0 0 4px; }
+    .gl-answer-feedback .gl-answer-result-actions button { padding: 12px; min-height: 52px; }
 }

@@ -81,8 +81,8 @@ function CampaignExercise({task, theme}) {
                     <div className="gl-campaign-content"><section id="trainer">
                         {error && <p className="gl-campaign-error" role="alert">{error}</p>}
                         {assessment ? <div className="gl-campaign-result">
-                            <h1 className="gl-campaign-status">{status}</h1>
-                            <MobileAnswerFeedback source={task.source} answer={answer} revealed={assessment.revealed}
+                            <h1 className="gl-answer-accessible-summary">{status}</h1>
+                            <MobileAnswerFeedback source={task.source} answer={answer} revealed={assessment.revealed} accepted={accepted}
                                 correctAnswer={assessment.correctAnswer} naturalAnswer={assessment.naturalAnswer}
                                 feedback={accepted ? "" : assessment.feedback} onContinue={continuePractice} onRetry={retry} />
                         </div> : <TaskCard theme={theme} taskText={task.source} exerciseFocus="campaign" hint={task.hint}

@@ -83,7 +83,7 @@ export default function TranslationPracticeResult({ assessment, exercise, source
         </div>)}</dl>}
     </>;
     return <MobileAnswerFeedback source={source} context={exercise.context} answer={answer}
-        correctAnswer={correctAnswer} naturalAnswer={naturalAnswer} revealed={revealed}
+        correctAnswer={correctAnswer} naturalAnswer={naturalAnswer} revealed={revealed} accepted={accepted}
         notes={notes} feedback={explanation} onContinue={onContinue} onRetry={onRetry}
         className={isMobile ? "" : "translation-practice-result"} summary={summary} statusLabel={title}
         notice={!accepted && !revealed && targetNotUsed && assessment.queuedPhrasalVerb

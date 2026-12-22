@@ -1219,7 +1219,7 @@ export default function Trainer({
             <SkeletalAnimation skeleton={shakespeareAnimation.skeleton} />
             <SkeletalAnimation skeleton={busAnimation.skeletons.busSkeleton} />
             <SkeletalAnimation skeleton={busAnimation.skeletons.peelSkeleton} />
-            {isMobileAnimation && freeTraining && <PracticeProgress level={nextLevel} />}
+            {isMobileAnimation && freeTraining && !assessment && <PracticeProgress level={nextLevel} />}
             {loadError && <p role="alert">{loadError}</p>}
             {((isMobileAnimation && !assessment) || mode === "check" || loading) && (
                 <TaskCard

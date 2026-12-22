@@ -147,7 +147,8 @@ test("accepted translations hide old cached praise and its divider on desktop an
         }));
         assert.match(html, /Translation accepted/);
         assert.match(html, /They&#x27;ve already left/);
-        assert.match(html, /Try again/);
+        assert.match(html, /gl-answer-result-section is-accepted/);
+        assert.doesNotMatch(html, /Try again/);
         assert.match(html, /Continue/);
         assert.doesNotMatch(html, /Добре|правильно передає|gl-answer-result-notes|gl-answer-result-explanation/);
     }

@@ -79,8 +79,7 @@ export default function MobileRuleContent({data, theme, formatMistake}) {
                 <RuleSection section={section} formatMistake={formatMistake} />
             </section>)}
         </article>
-        {hasPractice && <section id="practice" className="gl-full-rule-practice" aria-labelledby="gl-full-rule-practice-title">
-            <h2 id="gl-full-rule-practice-title">Practise this rule</h2>
+        {hasPractice && <section id="practice" className="gl-full-rule-practice" aria-label="Rule practice">
             <Trainer notFocused nextRule={data.id} theme={theme} />
         </section>}
     </main>;

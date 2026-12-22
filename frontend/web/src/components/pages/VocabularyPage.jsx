@@ -43,7 +43,7 @@ export default function VocabularyPage({theme}) {
     const [loading, setLoading] = useState(initialWords.length === 0);
     const [loadError, setLoadError] = useState("");
     const [filterLevel, setFilterLevel] = useState("all");
-    const [weakOnly, setWeakOnly] = useState(false);
+    const [weakOnly, setWeakOnly] = useState(true);
     const [query, setQuery] = useState("");
     const [sortKey, setSortKey] = useState("level");
     const [page, setPage] = useState(1);
