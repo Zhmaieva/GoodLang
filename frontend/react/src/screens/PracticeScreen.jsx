@@ -18,8 +18,8 @@ export default function PracticeScreen({state, controller, speech, keyboardOpen 
             : phase === 'error' && !task ? <ScrollView contentContainerStyle={{paddingTop: 24}}><EmptyState icon="cloud-offline-outline" title="Let’s try that again"
                 description={state.error} action="Try again" onAction={() => controller.retryLoading()} /></ScrollView>
                 : <View style={styles.content}>
-                    <View style={styles.editor}>
-                    <ScrollView keyboardShouldPersistTaps="handled" style={[styles.promptScroll, keyboardOpen && {maxHeight: '45%'}]} contentContainerStyle={styles.prompt} automaticallyAdjustKeyboardInsets={false}>
+                    <ScrollView keyboardShouldPersistTaps="handled" style={styles.editor} contentContainerStyle={styles.editorContent} automaticallyAdjustKeyboardInsets={false}>
+                    <View style={styles.prompt}>
                         {loading ? <Skeleton /> : <>
                             {!!exercise?.context && <Body muted style={{fontSize: 14}}>{exercise.context}</Body>}
                             <Body selectable weight="bold" accessibilityRole="header" style={styles.sentence}>{task?.textToTranslate}</Body>
@@ -31,14 +31,14 @@ export default function PracticeScreen({state, controller, speech, keyboardOpen 
                             </View> : <Pressable accessibilityRole="button" accessibilityLabel="Show hint" accessibilityState={{expanded: false}} onPress={() => controller.revealHint(true)} style={styles.hintTrigger}>
                                 <Icon name="bulb-outline" size={19} color={c.accent} /><Body ui weight="semibold" style={styles.hintTitle}>Show hint</Body></Pressable>)}
                         </>}
-                    </ScrollView>
+                    </View>
                     <TextInput testID="translation-input" accessibilityLabel="Your English translation" multiline textAlignVertical="top"
                         value={state.answer} onChangeText={answer => controller.setAnswer(answer)} editable={!loading && !checking} maxLength={199}
                         placeholder="Translate into English..." placeholderTextColor={c.muted} autoCorrect={false} spellCheck={false} autoCapitalize="sentences"
                         onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
                         style={[styles.answer, keyboardOpen && styles.compactAnswer, focused && {borderColor: c.accent}]} />
                     <ErrorMessage>{state.error}</ErrorMessage>
-                    </View>
+                    </ScrollView>
                     <View style={styles.footer}>
                     <Button testID="check-answer" onPress={() => {Keyboard.dismiss(); void controller.check();}} disabled={loading} busy={checking}>
                         {checking ? 'Checking…' : 'Check answer'}</Button>
@@ -52,8 +52,8 @@ export default function PracticeScreen({state, controller, speech, keyboardOpen 
     </View>;
 }
 const styles = StyleSheet.create({screen: {flex: 1, width: '100%', maxWidth: 740, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16},
-    content: {flex: 1, minHeight: 0, gap: 12}, editor: {flex: 1, minHeight: 0, gap: 16},
-    footer: {flexShrink: 0, gap: 8}, promptScroll: {flexGrow: 0, flexShrink: 1, maxHeight: '55%'}, prompt: {paddingTop: 8, paddingBottom: 8, gap: 18}, sentence: {fontSize: 25, lineHeight: 34},
+    content: {flex: 1, minHeight: 0, gap: 12}, editor: {flex: 1, minHeight: 0}, editorContent: {flexGrow: 1, gap: 16, paddingBottom: 4},
+    footer: {flexShrink: 0, gap: 8}, prompt: {paddingTop: 8, paddingBottom: 8, gap: 18}, sentence: {fontSize: 25, lineHeight: 34},
     compactAnswer: {minHeight: 72},
     answer: {minHeight: 120, maxHeight: 260, flex: 1, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: 18,
         padding: 16, fontFamily: fonts.medium, fontSize: 18, lineHeight: 28, color: c.text},

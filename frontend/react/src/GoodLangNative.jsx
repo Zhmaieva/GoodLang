@@ -18,7 +18,12 @@ export default function GoodLangNative({controller, api, speech, browser, initia
         [keyboardOpen, setKeyboardOpen] = useState(false), [storageError, setStorageError] = useState(false);
     const insets = useSafeAreaInsets();
     const selectTab = useCallback(next => {Keyboard.dismiss(); setPage(null); setModal(null); setTab(next);}, []);
-    const openModal = type => {Keyboard.dismiss(); setModal(typeof type === 'string' ? {type} : type);};
+    const openModal = type => {
+        Keyboard.dismiss();
+        if (type === 'language') {setModal(null); setPage({type: 'language', returnPage: page}); return;}
+        setModal(typeof type === 'string' ? {type} : type);
+    };
+    const backFromLanguage = () => {Keyboard.dismiss(); setPage(page?.returnPage || null);};
     const practise = rule => {selectTab('Practice'); if (rule) void controller.practiseRule(rule);};
     const close = () => {Keyboard.dismiss(); setModal(null);};
     useEffect(() => {
@@ -30,7 +35,7 @@ export default function GoodLangNative({controller, api, speech, browser, initia
     useEffect(() => {
         const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
             if (modal) {close(); return true;}
-            if (page) {setPage(null); return true;}
+            if (page) {Keyboard.dismiss(); setPage(page.type === 'language' ? page.returnPage || null : null); return true;}
             if (tab !== 'Practice') {selectTab('Practice'); return true;}
             return false;
         });
@@ -60,7 +65,8 @@ export default function GoodLangNative({controller, api, speech, browser, initia
     const activeModal = state.limit ? {type: 'limit'} : modal;
     return <SafeAreaView edges={['top','left','right']} style={[styles.root, {backgroundColor: rulePage ? c.background : c.surface}]}>
         {!rulePage && <View style={styles.header}>
-            {page?.type === 'profile' ? <><IconButton name="chevron-back-outline" label="Back" onPress={() => setPage(null)} /><Body weight="bold" style={{fontSize: 24, flex: 1}}>Account</Body></>
+            {page?.type === 'language' ? <><IconButton name="chevron-back-outline" label="Back from language selection" onPress={backFromLanguage} /><Body weight="bold" style={{fontSize: 24, flex: 1}}>Language</Body></>
+                : page?.type === 'profile' ? <><IconButton name="chevron-back-outline" label="Back" onPress={() => setPage(null)} /><Body weight="bold" style={{fontSize: 24, flex: 1}}>Account</Body></>
                 : <Pressable accessibilityRole="button" accessibilityLabel="Go to GoodLang practice" onPress={() => selectTab('Practice')} style={{minHeight: 44, justifyContent: 'center'}}>
                     <Body weight="bold" style={styles.logo}>GoodLang</Body></Pressable>}
             {!page && <Pressable accessibilityRole="button" accessibilityLabel="Profile and settings" onPress={() => openModal('settings')} style={styles.avatar}>
@@ -68,29 +74,28 @@ export default function GoodLangNative({controller, api, speech, browser, initia
         </View>}
         {storageError && <Pressable accessibilityRole="button" onPress={() => storage.retry()} style={{paddingHorizontal: 20, paddingVertical: 8, backgroundColor: '#fbece7'}}>
             <Body ui style={{fontSize: 12, color: c.error}}>Progress hasn’t saved to this device. Tap to retry.</Body></Pressable>}
-        <KeyboardAvoidingView style={{flex: 1, backgroundColor: c.background}} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}>
+        <KeyboardAvoidingView style={{flex: 1, backgroundColor: c.background}} enabled={Platform.OS !== 'ios' || Boolean(page) || tab === 'Practice'} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}>
             {rulePage ? <RuleScreen id={page.id} state={state} onBack={() => {setPage(null); setTab('Grammar');}} onPractice={() => practise(page.id)} />
+                : page?.type === 'language' ? <SafeAreaView edges={['bottom']} style={{flex: 1, backgroundColor: c.surface}}>
+                    <LanguageScreen fullScreen locale={state.locale} onSelect={locale => {backFromLanguage(); void controller.setLocale(locale);}} />
+                </SafeAreaView>
                 : page?.type === 'profile' ? <ProfileScreen state={state} controller={controller} onModal={openModal} />
                     : tab === 'Practice' ? <PracticeScreen state={state} controller={controller} speech={speech} keyboardOpen={keyboardOpen} />
-                        : <CatalogueScreen kind={tab} state={state} onRule={id => openModal({type: 'quickRule', id})} onPractise={() => practise()}
+                        : <CatalogueScreen key={tab} kind={tab} state={state} onRule={id => openModal({type: 'quickRule', id})} onPractise={() => practise()}
                             onWord={word => openModal({type: 'word', word})} />}
         </KeyboardAvoidingView>
-        {!keyboardOpen && <View style={[styles.tabs, {paddingBottom: Math.max(insets.bottom, 4)}]} accessibilityRole="tablist">
+        {!keyboardOpen && page?.type !== 'language' && <View style={[styles.tabs, {paddingBottom: Math.max(insets.bottom, 4)}]} accessibilityRole="tablist">
             {tabs.map(item => {const active = !page?.type?.startsWith('profile') && item.label === tab; return <Pressable key={item.label} accessibilityRole="tab"
                 accessibilityLabel={item.label} accessibilityState={{selected: active}} onPress={() => selectTab(item.label)} style={[styles.tab, active && {borderTopColor: c.accent}]}>
                 <Icon name={item.icon} size={25} color={active ? c.accent : c.muted} /><Body ui weight={active ? 'semibold' : 'regular'} style={{fontSize: 13, lineHeight: 19, color: active ? c.accent : c.muted}}>{item.label}</Body>
             </Pressable>;})}
         </View>}
         <NativeModalHost visible={Boolean(activeModal)} onClose={() => state.limit ? controller.clearLimit() : close()}>
-        {activeModal?.type === 'settings' && <Sheet title="GoodLang" onClose={close} footer={<Button onPress={close}>Done</Button>}>
-            <Row title="Translation language" value={languages.find(item => item.locale === state.locale)?.name} onPress={() => openModal('language')} />
-            <Row title="Account and subscription" onPress={() => {close(); setPage({type: 'profile'});}} />
-            <Row title="Open-source licenses" onPress={() => openModal('licenses')} last />
+        {activeModal?.type === 'settings' && <Sheet variant="settings" title="Settings" onClose={close}>
+            <Row compact title="Translation language" value={languages.find(item => item.locale === state.locale)?.name} onPress={() => openModal('language')} />
+            <Row compact title="Account and subscription" onPress={() => {close(); setPage({type: 'profile'});}} />
+            <Row compact title="Open-source licenses" onPress={() => openModal('licenses')} last />
         </Sheet>}
-        {activeModal?.type === 'language' && <View style={{flex: 1}}>
-            <SafeAreaView style={styles.root}><KeyboardAvoidingView style={{flex: 1}} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-                <LanguageScreen locale={state.locale} onClose={close} onSelect={locale => {close(); void controller.setLocale(locale);}} />
-            </KeyboardAvoidingView></SafeAreaView></View>}
         {activeModal?.type === 'quickRule' && <QuickRule id={modal.id} state={state} onClose={close} onFull={() => {setPage({type: 'rule', id: modal.id}); close();}}
             onPractice={() => practise(modal.id)} />}
         {activeModal?.type === 'word' && <WordDetails word={modal.word} onClose={close} onPractise={() => practise()} />}

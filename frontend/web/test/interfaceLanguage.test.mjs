@@ -47,7 +47,8 @@ test("selecting or normalizing the source language keeps its original locale cod
 test("language picker names are English while all translation languages remain available", () => {
     withStorage(() => {
         const options = localizationService.getAvailableLocales();
-        assert.equal(options.length, 29);
+        assert.equal(options.length, 27);
+        assert.ok(options.every(({locale}) => !["ar-SA", "he-IL"].includes(locale)));
         assert.equal(options.find(({locale}) => locale === "uk-UA").name, "Ukrainian");
         assert.equal(options.find(({locale}) => locale === "ru-RU").name, "Russian");
         assert.equal(options.find(({locale}) => locale === "de-DE").name, "German");

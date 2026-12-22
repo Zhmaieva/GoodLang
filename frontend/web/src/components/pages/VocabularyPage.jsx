@@ -43,7 +43,9 @@ export default function VocabularyPage({theme}) {
     const [loading, setLoading] = useState(initialWords.length === 0);
     const [loadError, setLoadError] = useState("");
     const [filterLevel, setFilterLevel] = useState("all");
-    const [weakOnly, setWeakOnly] = useState(true);
+    const [weakChoice, setWeakChoice] = useState(null);
+    const hasWeakWords = words.some(word => displayStatus(word) === "needsPractice");
+    const weakOnly = hasWeakWords && (weakChoice ?? true);
     const [query, setQuery] = useState("");
     const [sortKey, setSortKey] = useState("level");
     const [page, setPage] = useState(1);
@@ -116,7 +118,7 @@ export default function VocabularyPage({theme}) {
     const totalPages = Math.max(1, Math.ceil(filteredWords.length / wordsPerPage));
     const currentPage = Math.min(page, totalPages);
     const visibleWords = filteredWords.slice((currentPage - 1) * wordsPerPage, currentPage * wordsPerPage);
-    const resetFilters = () => {setFilterLevel("all"); setWeakOnly(false); setQuery(""); setPage(1);};
+    const resetFilters = () => {setFilterLevel("all"); setWeakChoice(false); setQuery(""); setPage(1);};
     const changePage = (next) => {
         setPage(next);
         requestAnimationFrame(() => listRef.current?.scrollIntoView({behavior: "smooth", block: "start"}));
@@ -132,7 +134,7 @@ export default function VocabularyPage({theme}) {
                 <GrammarFilters levels={CATALOGUE_LEVEL_FILTERS}
                     filterLevel={filterLevel} onLevelChange={(value) => {setFilterLevel(value); setPage(1);}}
                     query={query} onQueryChange={(value) => {setQuery(value); setPage(1);}}
-                    weakOnly={weakOnly} onToggleWeak={() => {setWeakOnly((value) => !value); setPage(1);}}
+                    weakOnly={weakOnly} onToggleWeak={() => {setWeakChoice(!weakOnly); setPage(1);}}
                     levelLabel="Vocabulary level" searchLabel="Search vocabulary by word or translation"
                     searchPlaceholder="Search word or translation…" searchId="vocabulary-search" />
                 <section aria-label="Vocabulary words">

@@ -73,8 +73,6 @@ export default class LocalizationService {
         { locale: "vi-VN", name: "Vietnamese" },
         { locale: "id-ID", name: "Indonesian" },
         { locale: "ms-MY", name: "Malay" },
-        { locale: "he-IL", name: "Hebrew" },
-        { locale: "ar-SA", name: "Arabic" },
     ];
 
     getAvailableLocales = () => {

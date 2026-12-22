@@ -1,3 +1,4 @@
+import {resolveLocale} from '../services/languages.mjs';
 import {storage} from '../services/storage.mjs';
 import {accountStorageOwner} from '../services/api.mjs';
 import {configureLearningSync} from '../services/learningPlatform.mjs';
@@ -101,7 +102,7 @@ export function createAppController({api, session, persistence, now = Date.now})
             let cachedAccount = null;
             try {cachedAccount = JSON.parse(storage.getItem('account_info'));} catch {}
             if (!cachedAccount && credentials.email) cachedAccount = {email: credentials.email, status: 'free'};
-            const locale = storage.getItem('localization');
+            const locale = resolveLocale(storage.getItem('localization'));
             try {sessions = JSON.parse(storage.getItem(SESSION_KEY)) || {};} catch {sessions = {};}
             patch({ready: true, locale, account: cachedAccount});
             restore('all'); refreshLearning();
@@ -221,6 +222,7 @@ export function createAppController({api, session, persistence, now = Date.now})
         practiseRule(rule) {if (Object.hasOwn(learning.RULE_LABELS, rule)) return changeContext(`rule:${rule}`);},
         practiseAll() {return changeContext('all');},
         async setLocale(locale) {
+            locale = resolveLocale(locale);
             if (!locale || locale === value.locale) return;
             save(); cancel(); sessions = {}; storage.removeItem(SESSION_KEY); storage.setItem('localization', locale);
             patch({locale}); restore('all'); refreshLearning(); await load();
@@ -244,7 +246,7 @@ export function createAppController({api, session, persistence, now = Date.now})
             if (previous.anonymous) mergeGuestProgress(snapshot);
             sessions = {}; try {sessions = JSON.parse(storage.getItem(SESSION_KEY)) || {};} catch {}
             let cachedAccount; try {cachedAccount = JSON.parse(storage.getItem('account_info'));} catch {}
-            patch({locale: storage.getItem('localization') || value.locale, account: {...cachedAccount, email: email.trim(), status: cachedAccount?.status || 'free'}});
+            patch({locale: resolveLocale(storage.getItem('localization')) || resolveLocale(value.locale), account: {...cachedAccount, email: email.trim(), status: cachedAccount?.status || 'free'}});
             restore('all'); refreshLearning(); await refreshAccount();
             if (value.locale && value.phase === 'idle') void load();
             return response;

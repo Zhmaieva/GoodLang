@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
 import {Platform} from 'react-native';
-import {resolveApiTarget} from './apiTarget.mjs';
+import {isReleaseApiAllowed, resolveApiTarget} from './apiTarget.mjs';
 import {storage} from './storage.mjs';
 import {createApiClient} from './api.mjs';
 import {createAppController} from '../state/appController.mjs';
@@ -11,7 +11,7 @@ const config = Constants.expoConfig;
 export const apiBaseUrl = resolveApiTarget({development: __DEV__, configured: config?.extra?.apiBaseUrl,
     autoLocal: config?.extra?.autoLocalApi ?? (!config?.extra?.apiBaseUrl || config.extra.apiBaseUrl === 'https://api.goodlang.app'),
     hostUri: config?.hostUri, platform: Platform.OS});
-if (!__DEV__ && !apiBaseUrl.startsWith('https://')) throw new Error('Release builds require an HTTPS API.');
+if (!__DEV__ && !isReleaseApiAllowed(apiBaseUrl, config?.extra?.allowLocalHttpApi)) throw new Error('Release builds require an HTTPS API or the configured local test server.');
 const sessionKey = `goodlang.session.${Array.from(apiBaseUrl, character => character.charCodeAt(0).toString(16)).join('')}`;
 let cached = null, loaded = false;
 export const session = {

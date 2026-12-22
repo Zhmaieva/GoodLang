@@ -34,6 +34,8 @@ export function EmailSheet({state, api, controller, onClose}) {
         [code, setCode] = useState(''), [changeToken, setChangeToken] = useState(''), [busy, setBusy] = useState(false),
         [error, setError] = useState(''), [legalDocument, setLegalDocument] = useState(null), [needsTerms, setNeedsTerms] = useState(false), [termsAccepted, setTermsAccepted] = useState(false);
     const isCode = stage === 'code' || stage === 'current';
+    const [focused, setFocused] = useState(false);
+    const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
     useEffect(() => {
         if (!changing) return;
         let active = true;
@@ -66,23 +68,27 @@ export function EmailSheet({state, api, controller, onClose}) {
             {section.paragraphs.map((text, paragraph) => <Body key={paragraph} ui muted selectable style={{fontSize: 14, lineHeight: 23}}>{text}</Body>)}</View>)}
         <Button secondary onPress={() => setLegalDocument(legalDocument === 'terms' ? 'privacy' : 'terms')}>{legalDocument === 'terms' ? 'Privacy Policy' : 'Terms of Service'}</Button>
     </Sheet>;
-    return <Sheet title={isCode ? 'Check your email' : changing ? 'New email' : 'Sign in to GoodLang'} onClose={onClose} busy={busy}
-        footer={<Button busy={busy} disabled={isCode && (code.length !== 6 || (needsTerms && !termsAccepted))} onPress={isCode ? verify : send}>
-            {busy ? 'Please wait…' : isCode ? stage === 'current' ? 'Verify email' : changing ? 'Change email' : 'Sign in' : 'Send code'}</Button>}>
-        <Body ui muted style={{fontSize: 14}}>{isCode ? `Enter the 6-digit code sent to\n${email}` : "We’ll email you a sign-in code. No password needed."}</Body>
-        <Body ui weight="semibold" style={{fontSize: 13}}>{isCode ? 'Email code' : 'Email'}</Body>
-        <TextInput testID={isCode ? 'email-code' : 'email-address'} accessibilityLabel={isCode ? 'Six-digit email code' : 'Email address'}
+    return <Sheet variant="auth" title={isCode ? 'Check your email' : changing ? 'New email' : 'Sign in to GoodLang'} onClose={onClose} busy={busy}>
+        <Body ui muted style={{fontSize: 14}}>{isCode ? `Enter the 6-digit code sent to\n${email}` : "We'll email you a 6-digit code. No password needed."}</Body>
+        <Body ui weight="semibold" style={{fontSize: 13, marginTop: 6, marginBottom: -8}}>{isCode ? 'Email code' : 'Email'}</Body>
+        <View style={{borderWidth: 3, borderColor: focused ? '#e5ebdf' : 'transparent', borderRadius: 15, marginHorizontal: -3}}>
+        <TextInput onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} testID={isCode ? 'email-code' : 'email-address'} accessibilityLabel={isCode ? 'Six-digit email code' : 'Email address'}
             value={isCode ? code : email} onChangeText={text => isCode ? setCode(text.replace(/\D/g, '').slice(0, 6)) : setEmail(text)}
             placeholder={isCode ? '000000' : 'name@example.com'} placeholderTextColor={c.muted} keyboardType={isCode ? 'number-pad' : 'email-address'}
             autoCapitalize="none" autoCorrect={false} autoComplete={isCode ? Platform.OS === 'android' ? 'sms-otp' : 'one-time-code' : 'email'}
             textContentType={isCode ? 'oneTimeCode' : 'emailAddress'} maxLength={isCode ? 6 : 254} editable={!busy} returnKeyType="done"
-            onSubmitEditing={isCode ? verify : send} style={{borderWidth: 1, borderColor: c.border, padding: 15, borderRadius: 13, minHeight: 54,
-                color: c.text, fontFamily: fonts.ui, fontSize: isCode ? 25 : 16, ...(isCode && {letterSpacing: 7, textAlign: 'center'})}} />
+            onSubmitEditing={isCode ? verify : send} style={{borderWidth: 1, borderColor: focused ? c.accent : c.border, padding: 17, borderRadius: 12, minHeight: 48,
+                color: c.text, fontFamily: fonts.ui, fontSize: isCode ? 25 : 16, ...(isCode && {letterSpacing: 7, textAlign: 'center'})}} /></View>
         {needsTerms && <><Pressable accessibilityRole="checkbox" accessibilityState={{checked: termsAccepted}} onPress={() => setTermsAccepted(!termsAccepted)}
             style={{flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 44}}>
             <Icon name={termsAccepted ? 'checkbox-outline' : 'square-outline'} color={c.accent} /><Body ui style={{flex: 1, fontSize: 14}}>I accept the Terms of Service and Privacy Policy.</Body></Pressable>
             <Pressable accessibilityRole="link" onPress={() => setLegalDocument('terms')} style={{minHeight: 44, justifyContent: 'center'}}><Body ui style={{fontSize: 14, color: c.accent}}>Read terms and privacy</Body></Pressable></>}
         <ErrorMessage>{error}</ErrorMessage>
+        <Button busy={busy} disabled={isCode ? code.length !== 6 || (needsTerms && !termsAccepted) : !validEmail} onPress={isCode ? verify : send}>
+            {busy ? 'Please wait…' : isCode ? stage === 'current' ? 'Verify email' : changing ? 'Change email' : 'Sign in' : 'Send code'}</Button>
+        {!changing && !isCode && <Body ui muted style={{fontSize: 12, lineHeight: 19, textAlign: 'center'}}>
+            By continuing you agree to the <Body ui muted accessibilityRole="link" onPress={() => setLegalDocument('terms')} style={{fontSize: 12, textDecorationLine: 'underline'}}>Terms</Body> and <Body ui muted accessibilityRole="link" onPress={() => setLegalDocument('privacy')} style={{fontSize: 12, textDecorationLine: 'underline'}}>Privacy Policy</Body>.
+        </Body>}
         {stage === 'current' ? <Button secondary disabled={busy} onPress={() => {setError(''); setBusy(true); api.sendCode({email}).catch(failure => setError(failure.message)).finally(() => setBusy(false));}}>Resend code</Button>
             : isCode && <Pressable accessibilityRole="button" disabled={busy} onPress={() => {setStage(changing ? 'newEmail' : 'email'); setCode(''); setError('');}} style={{minHeight: 44, justifyContent: 'center'}}>
                 <Body ui style={{fontSize: 14, color: c.accent}}>Use a different email</Body></Pressable>}

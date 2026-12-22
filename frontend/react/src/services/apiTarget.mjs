@@ -1,4 +1,7 @@
 const PRODUCTION_API = 'https://api.goodlang.app';
+export function isReleaseApiAllowed(baseUrl, allowLocalHttpApi = false) {
+    return baseUrl.startsWith('https://') || (allowLocalHttpApi && baseUrl === 'http://192.168.18.9:3000');
+}
 export function resolveApiTarget({development, configured = PRODUCTION_API, autoLocal = true, hostUri, platform} = {}) {
     if (!development || !autoLocal || !hostUri) return configured;
     const host = String(hostUri).replace(/^[a-z]+:\/\//i, '').split(/[/:]/)[0];

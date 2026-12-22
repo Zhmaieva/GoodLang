@@ -89,7 +89,7 @@
       "expo-secure-store"
     ],
     "extra": {
-      "apiBaseUrl": "https://api.goodlang.app"
+      "apiBaseUrl": "http://192.168.18.9:3000"
     },
     "platforms": [
       "ios",

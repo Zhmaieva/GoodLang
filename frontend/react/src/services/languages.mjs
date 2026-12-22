@@ -8,7 +8,6 @@ export const languages = [
     ['el-GR','Greek','Ελληνικά'], ['tr-TR','Turkish','Türkçe'], ['zh-CN','Chinese (Simplified)','简体中文'],
     ['ja-JP','Japanese','日本語'], ['ko-KR','Korean','한국어'], ['th-TH','Thai','ไทย'],
     ['vi-VN','Vietnamese','Tiếng Việt'], ['id-ID','Indonesian','Bahasa Indonesia'], ['ms-MY','Malay','Bahasa Melayu'],
-    ['he-IL','Hebrew','עברית'], ['ar-SA','Arabic','العربية'],
 ].map(([locale, name, nativeName]) => ({locale, name, nativeName}));
 export const resolveLocale = value => languages.find(item => item.locale.toLowerCase() === String(value).toLowerCase())?.locale
     || languages.find(item => item.locale.split('-')[0] === String(value).toLowerCase().split('-')[0])?.locale || null;

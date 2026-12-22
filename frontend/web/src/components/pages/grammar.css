@@ -24,12 +24,12 @@
 .grammar-overview { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 0 0 24px; color: var(--grammar-muted); font-size: var(--grammar-font-size); font-weight: var(--font-weight-regular); line-height: 1.5; }
 .grammar-overview strong { color: var(--grammar-text); font-weight: var(--font-weight-semibold); }
 .grammar-filter-area { margin-bottom: 24px; }
-.grammar-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 2px 0; }
+.grammar-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px; padding: 2px 0; }
 .grammar-levels { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
 .grammar-levels button { flex: 0 0 auto; min-height: var(--grammar-control-height); border: 1px solid var(--grammar-line); border-radius: 999px; padding: 0 18px; background: #fff; color: var(--grammar-text); font-size: var(--grammar-font-size); font-weight: var(--font-weight-medium); cursor: pointer; transition: background 150ms, color 150ms; white-space: nowrap; }
 .grammar-levels button[aria-pressed="true"] { background: var(--grammar-text); color: #fff; border-color: var(--grammar-text); }
 .grammar-levels button:not([aria-pressed="true"]):hover { background: #f1f5ea; }
-.grammar-filter-actions { display: flex; flex: 0 0 auto; align-items: center; flex-direction: row-reverse; gap: 8px; }
+.grammar-filter-actions { display: flex; flex: 1 0 100%; justify-content: space-between; align-items: center; flex-direction: row-reverse; gap: 8px; }
 .grammar-search-toggle, .grammar-weak-toggle { display: inline-flex; align-items: center; justify-content: center; min-height: var(--grammar-control-height); color: var(--grammar-text); cursor: pointer; }
 .grammar-search-toggle { width: var(--grammar-control-height); padding: 0; flex-shrink: 0; border: 1px solid var(--grammar-line); border-radius: 50%; background: #fff; }
 .grammar-search-toggle[aria-expanded="true"] { color: var(--grammar-accent); background: var(--accent-soft); border-color: var(--accent-border); }

@@ -24,11 +24,11 @@ export function Button({children, onPress, secondary = false, disabled = false, 
 export function Card({children, style, ...props}) {return <View {...props} style={[s.card, style]}>{children}</View>;}
 export function Divider() {return <View style={s.divider} />;}
 export function StatusDot({status, size = 9}) {return <View accessible accessibilityLabel={statusLabel(status)} style={{width: size, height: size, borderRadius: size / 2, backgroundColor: statusColor(status), flexShrink: 0}} />;}
-export function Row({icon, title, description, value, onPress, accent = false, last = false}) {
-    const stacked = useWindowDimensions().width < 430;
-    return <Pressable accessibilityRole="button" onPress={onPress} style={({pressed}) => [s.row, !last && s.rowBorder, pressed && {backgroundColor: c.background}]}>
+export function Row({icon, title, description, value, onPress, accent = false, last = false, compact = false}) {
+    const stacked = useWindowDimensions().width < 430 && !compact;
+    return <Pressable accessibilityRole="button" onPress={onPress} style={({pressed}) => [s.row, compact && {minHeight: 50, paddingHorizontal: 0, paddingVertical: 14, gap: 6}, !last && s.rowBorder, pressed && {backgroundColor: c.background}]}>
         {icon && <Icon name={icon} />}
-        <View style={{flex: 1, gap: 5}}><Body ui weight="semibold" style={{fontSize: 16, lineHeight: 23}}>{title}</Body>
+        <View style={{flex: 1, gap: 5}}><Body ui weight="semibold" style={{fontSize: compact ? 15 : 16, lineHeight: 23}}>{title}</Body>
             {!!description && <Body ui muted style={{fontSize: 13, lineHeight: 20}}>{description}</Body>}
             {!!value && stacked && <Body ui style={{fontSize: 14, color: accent ? c.accent : c.text}}>{value}</Body>}</View>
         {!!value && !stacked && <Body ui style={{color: accent ? c.accent : c.muted, fontSize: 14, maxWidth: '43%', textAlign: 'right'}}>{value}</Body>}
@@ -48,17 +48,28 @@ export function NativeModalHost({visible, onClose, children}) {
         <ModalHostContext.Provider value={host}>{children}</ModalHostContext.Provider>
     </Modal>;
 }
-export function Sheet({title, onClose, children, footer, busy = false, back, testID}) {
+export function Sheet({title, onClose, children, footer, busy = false, back, testID, variant}) {
     const insets = useSafeAreaInsets();
+    const rounded = variant === 'auth' || variant === 'settings';
     const hosted = useContext(ModalHostContext);
     useEffect(() => {hosted?.setDismissible(!busy); return () => hosted?.setDismissible(true);}, [hosted, busy]);
     const panel = <View style={s.backdrop} testID={testID}><Pressable accessible={false} importantForAccessibility="no" disabled={busy} onPress={onClose} style={StyleSheet.absoluteFill} />
-            <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={[s.sheetFrame, {paddingTop: insets.top + 12}]} pointerEvents="box-none">
-                <View accessibilityViewIsModal onAccessibilityEscape={() => !busy && onClose()} style={[s.sheet, {paddingBottom: Math.max(insets.bottom, 16)}]}>
-                    <View style={s.sheetHeading}>{back && <IconButton name="chevron-back-outline" label="Back" onPress={back} />}
-                        <Body weight="bold" accessibilityRole="header" style={s.sheetTitle}>{title}</Body>
-                        <IconButton name="close-outline" label="Close dialog" onPress={() => !busy && onClose()} disabled={busy} /></View>
-                    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.sheetContent} showsVerticalScrollIndicator={false}>{children}</ScrollView>
+            <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={[s.sheetFrame, {paddingTop: insets.top + 12}, rounded && {paddingHorizontal: 16, paddingBottom: 12}]} pointerEvents="box-none">
+                <View accessibilityViewIsModal onAccessibilityEscape={() => !busy && onClose()} style={[s.sheet, {paddingBottom: Math.max(insets.bottom, 16)}, rounded && {borderRadius: 32}]}>
+                    {rounded && <View accessible={false} style={{width: 32, height: 4, borderRadius: 2, backgroundColor: '#d1d2ce', alignSelf: 'center', marginTop: 8, marginBottom: 8}} />}
+                    <View style={[s.sheetHeading, rounded && {borderBottomWidth: 0, paddingLeft: 18, paddingRight: 18, paddingTop: 12, paddingBottom: 4}, back && {flexDirection: 'column', alignItems: 'stretch'}]}>
+                        {back ? <>
+                            <View style={{flexDirection: 'row', justifyContent: 'space-between'}}>
+                                <IconButton name="chevron-back-outline" label="Back" onPress={back} />
+                                <IconButton name="close-outline" label="Close dialog" onPress={() => !busy && onClose()} disabled={busy} style={rounded && {backgroundColor: c.background}} />
+                            </View>
+                            <Body weight="bold" accessibilityRole="header" style={[s.sheetTitle, {flex: 0, paddingBottom: 8}]}>{title}</Body>
+                        </> : <>
+                            <Body weight="bold" accessibilityRole="header" style={s.sheetTitle}>{title}</Body>
+                            <IconButton name="close-outline" label="Close dialog" onPress={() => !busy && onClose()} disabled={busy} style={rounded && {backgroundColor: c.background}} />
+                        </>}
+                    </View>
+                    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.sheetContent, rounded && {paddingHorizontal: 18, paddingTop: 4, gap: 14}, variant === 'settings' && {paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8, gap: 0}]} showsVerticalScrollIndicator={false}>{children}</ScrollView>
                     {footer && <View style={s.sheetFooter}>{footer}</View>}
                 </View>
             </KeyboardAvoidingView>
@@ -104,7 +115,7 @@ export const s = StyleSheet.create({
     sheetFrame: {width: '100%', maxHeight: '94%', maxWidth: 680, alignSelf: 'center', justifyContent: 'flex-end'},
     sheet: {backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, flexShrink: 1, overflow: 'hidden'},
     sheetHeading: {paddingLeft: 22, paddingRight: 10, paddingVertical: 12, flexDirection: 'row', gap: 4, alignItems: 'center', borderBottomWidth: 1, borderColor: c.border},
-    sheetTitle: {fontSize: 23, lineHeight: 31, flex: 1}, sheetContent: {padding: 22, gap: 18}, sheetFooter: {paddingHorizontal: 22, paddingTop: 16, borderTopWidth: 1, borderColor: c.border, gap: 10},
+    sheetTitle: {fontSize: 23, lineHeight: 31, flex: 1, textAlign: 'left'}, sheetContent: {padding: 22, gap: 18}, sheetFooter: {paddingHorizontal: 22, paddingTop: 16, borderTopWidth: 1, borderColor: c.border, gap: 10},
     search: {minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: 14, paddingLeft: 14, paddingRight: 5},
     searchInput: {flex: 1, fontFamily: fonts.regular, fontSize: 17, color: c.text, paddingVertical: 12, minHeight: 48},
     skeletonLine: {height: 17, backgroundColor: '#e9ebe6', borderRadius: 15},

@@ -25,7 +25,7 @@ npm run android  # Requires Android Studio / SDK and an emulator or device
 
 ## API configuration
 
-Release builds use `https://api.goodlang.app`. During development, the app uses the Metro host's LAN address on port 3000 automatically. Native networking calls the existing authenticated endpoints directly. An explicit API override takes precedence; `GOODLANG_LOCAL=0 npm start` selects production during development.
+Mobile builds temporarily use `http://192.168.18.9:3000` in both development and release. Keep the phone on the same local network as that server. This explicit target takes precedence over the Metro host. Native networking calls the existing authenticated endpoints directly. An explicit API override takes precedence over the default; to use production, set `GOODLANG_API_BASE_URL=https://api.goodlang.app` when starting or building.
 
 For a phone and Mac on the same Wi-Fi, start the backend on port 3000 and run:
 
@@ -41,11 +41,11 @@ GOODLANG_API_BASE_URL=http://192.168.0.15:3000 npm start
 GOODLANG_API_BASE_URL=http://10.0.2.2:3000 npm start
 ```
 
-`EXPO_PUBLIC_API_BASE_URL` is also supported. API addresses are public configuration; API keys belong on the backend. Release builds require HTTPS. Local HTTP may require a development build configured for local networking; a phone cannot reach the Mac through `localhost`.
+`EXPO_PUBLIC_API_BASE_URL` is also supported. API addresses are public configuration; API keys belong on the backend. The temporary server has an explicit HTTP exception in native configuration and the release API check; other release endpoints require HTTPS. Rebuild the native app after changing its native networking configuration. A phone cannot reach the Mac through `localhost`.
 
 ## Screens and behavior
 
-- Native language onboarding, including all 29 supported source languages and search.
+- Native language onboarding, including all 27 supported source languages and search.
 - Practice, hints, animated skeletons, checking, highlighted corrections, natural alternatives, and native pronunciation.
 - Native Grammar and Vocabulary catalogues, CEFR filters, weak filters, search, rule previews, word details, and full grammar explanations with native text and horizontally scrolling tables.
 - Profile, language, plan, email code sign-in, two-step email change, legal documents, and font/icon licenses.

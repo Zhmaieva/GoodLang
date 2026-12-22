@@ -17,7 +17,6 @@ const NATIVE_NAMES = {
     "ro-RO": "Română", "bg-BG": "Български", "el-GR": "Ελληνικά", "tr-TR": "Türkçe",
     "zh-CN": "简体中文", "ja-JP": "日本語", "ko-KR": "한국어", "th-TH": "ไทย",
     "vi-VN": "Tiếng Việt", "id-ID": "Bahasa Indonesia", "ms-MY": "Bahasa Melayu",
-    "he-IL": "עברית", "ar-SA": "العربية",
 };
 const nativeLanguageName = (locale, fallback) => NATIVE_NAMES[locale] || fallback;
 

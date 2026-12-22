@@ -13,6 +13,18 @@ module.exports = () => {
         }
         if (!base) throw new Error('Connect to Wi-Fi or set GOODLANG_API_BASE_URL for the local backend.');
     }
-    config.extra = {...config.extra, autoLocalApi: !base && process.env.GOODLANG_LOCAL !== '0', apiBaseUrl: (base || config.extra.apiBaseUrl).replace(/\/$/, '')};
+    base = (base || config.extra.apiBaseUrl).replace(/\/$/, '');
+    const allowLocalHttpApi = base === 'http://192.168.18.9:3000';
+    config.extra = {...config.extra, autoLocalApi: false, apiBaseUrl: base, allowLocalHttpApi};
+    config.plugins = [...(config.plugins || []), ['./plugins/withLocalApi', {enabled: allowLocalHttpApi}]];
+    if (allowLocalHttpApi) {
+        config.ios = {...config.ios, infoPlist: {...config.ios.infoPlist,
+            NSLocalNetworkUsageDescription: 'GoodLang connects to the local development server on your Wi-Fi network.',
+            NSAppTransportSecurity: {...config.ios.infoPlist?.NSAppTransportSecurity,
+                NSExceptionDomains: {...config.ios.infoPlist?.NSAppTransportSecurity?.NSExceptionDomains,
+                    '192.168.18.9': {NSExceptionAllowsInsecureHTTPLoads: true}},
+            },
+        }};
+    }
     return config;
 };
