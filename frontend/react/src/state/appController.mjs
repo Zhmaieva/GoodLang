@@ -1,0 +1,262 @@
+import {storage} from '../services/storage.mjs';
+import {accountStorageOwner} from '../services/api.mjs';
+import {configureLearningSync} from '../services/learningPlatform.mjs';
+import * as learning from '../generated/learning.mjs';
+
+const SESSION_KEY = 'goodlang_native_practice_v1';
+const levelFor = rule => Object.entries(learning.LEVEL_RULES).find(([, rules]) => rules.includes(rule))?.[0] || 'A2';
+const emptyPractice = () => ({task: null, answer: '', assessment: null, phase: 'idle', error: '', hintOpen: false, helped: false, limit: null});
+export function recordAssessment(task, result, {locale, helped = false, now = Date.now()} = {}) {
+    const exercise = {...task.exercise, sentence: task.textToTranslate};
+    const recorded = learning.recordTranslationOutcome(exercise, result, {locale, now,
+        grammarHint: helped && exercise.focus === 'grammar', wordHint: helped && exercise.focus === 'word'});
+    const scored = new Map();
+    if (recorded.grammar) scored.set(exercise.rule, recorded.grammarResults?.[exercise.rule]?.outcome || result.grammar);
+    for (const rule of recorded.otherGrammar || []) scored.set(rule, 'incorrect');
+    for (const rule of recorded.usedGrammar || []) scored.set(rule, 'correct');
+    for (const [rule, outcome] of scored) if (['correct', 'incorrect'].includes(outcome)) learning.addAnswer(
+        [Number(outcome === 'correct')], [rule], levelFor(rule), {practiceId: exercise.id, sentence: task.textToTranslate,
+            assisted: helped, variants: recorded.grammarResults?.[rule]?.variants, now});
+    return {...result, queuedPhrasalVerb: recorded.queuedPhrasalVerb === true};
+}
+
+// Owns requests and draft/result state independently of the visible native screen.
+export function createAppController({api, session, persistence, now = Date.now}) {
+    const listeners = new Set(), operations = new Set();
+    let epoch = 0, sessions = {}, context = 'all', syncing = null, prefetch = null, generation = null;
+    let value = {ready: false, bootError: '', locale: null, account: null, accountError: '',
+        ...emptyPractice(), fixedRule: null, campaignId: null, words: [], statistics: [], attemptsLeft: 7, vocabularyLevel: 'Still assessing'};
+    const notify = () => listeners.forEach(listener => listener());
+    const patch = next => {value = {...value, ...next}; notify();};
+    function refreshLearning() {
+        const words = learning.getLocalVocabularyWords(value.locale);
+        patch({words, statistics: learning.getAllStatistics(), attemptsLeft: learning.getOverallAccuracy().attemptsLeft || 0,
+            vocabularyLevel: learning.buildLocalVocabularySummary(words).vocabularyLevel.value});
+    }
+    function save() {
+        sessions[context] = Object.fromEntries(Object.keys(emptyPractice()).map(key => [key, value[key]]));
+        storage.setItem(SESSION_KEY, JSON.stringify(sessions));
+    }
+    function setPractice(next) {patch(next); save();}
+    function cancel() {epoch++; for (const operation of operations) operation.abort(); operations.clear(); prefetch = null; generation = null; syncing = null;}
+    function restore(nextContext) {
+        context = nextContext;
+        let saved = sessions[context];
+        if (!saved?.task?.exercise?.id) saved = null;
+        patch({...emptyPractice(), ...saved, phase: saved ? saved.assessment ? 'feedback' : 'answer' : 'idle', error: '',
+            fixedRule: context.startsWith('rule:') ? context.slice(5) : null,
+            campaignId: context.startsWith('campaign:') ? context.slice(9) : null});
+    }
+    async function refreshAccount() {
+        const run = epoch;
+        try {
+            const account = await api.account();
+            if (run !== epoch) return;
+            storage.setItem('account_info', JSON.stringify(account));
+            patch({account, accountError: ''});
+            void sync();
+        } catch (error) {if (run === epoch) patch({accountError: error.message});}
+    }
+    async function sync() {
+        if (!['paid', 'attention'].includes(value.account?.status)) return;
+        if (syncing) return syncing;
+        const run = epoch;
+        const job = learning.syncWithServer().then(() => {if (run === epoch) refreshLearning();})
+            .catch(error => {if (run === epoch) patch({accountError: `Progress is saved on this device. ${error.message}`});})
+            .finally(() => {if (syncing === job) syncing = null;});
+        syncing = job; return job;
+    }
+    configureLearningSync(async payload => {
+        const run = epoch;
+        const controller = new AbortController(); operations.add(controller);
+        try {const result = await api.sync(payload, {signal: controller.signal}); return run === epoch ? result : {isSuccess: false};}
+        finally {operations.delete(controller);}
+    });
+    function mergeGuestProgress(snapshot) {
+        const read = key => {try {return JSON.parse(snapshot[key]);} catch {return null;}};
+        const guestAnswers = read('answers_data');
+        if (Array.isArray(guestAnswers)) {
+            const all = new Map([...guestAnswers, ...learning.getAnswers()].filter(item => item?.id).map(item => [item.id, item]));
+            learning.saveAnswers([...all.values()]);
+        }
+        const words = read('goodlang_vocabulary_local');
+        if (words && !Array.isArray(words)) learning.mergeVocabularyWords(Object.values(words));
+        const guestPractice = read('goodlang_translation_practice_v1');
+        if (guestPractice?.grammar) {
+            const own = learning.readTranslationPractice();
+            for (const [rule, skill] of Object.entries(guestPractice.grammar)) {
+                if (!Object.hasOwn(learning.RULE_LABELS, rule)) continue;
+                const history = new Map([...(skill.history || []), ...(own.grammar[rule]?.history || [])].map(item => [item.id, item]));
+                own.grammar[rule] = learning.getGrammarMastery({rule, history: [...history.values()]});
+            }
+            storage.setItem('goodlang_translation_practice_v1', JSON.stringify(own));
+        }
+    }
+    async function boot() {
+        patch({bootError: ''});
+        try {
+            await api.token();
+            const credentials = await session.get();
+            await persistence.open(credentials.owner);
+            let cachedAccount = null;
+            try {cachedAccount = JSON.parse(storage.getItem('account_info'));} catch {}
+            if (!cachedAccount && credentials.email) cachedAccount = {email: credentials.email, status: 'free'};
+            const locale = storage.getItem('localization');
+            try {sessions = JSON.parse(storage.getItem(SESSION_KEY)) || {};} catch {sessions = {};}
+            patch({ready: true, locale, account: cachedAccount});
+            restore('all'); refreshLearning();
+            void refreshAccount();
+            if (locale && value.phase === 'idle') void load();
+        } catch (error) {patch({ready: false, bootError: error.message});}
+    }
+    async function fetchTask(previous = '') {
+        const settings = {knownWords: learning.getLocalVocabularyWords(value.locale), phrasalVerbs: learning.phrasalVerbs,
+            locale: value.locale, fixedRule: value.fixedRule || undefined, previous};
+        const target = learning.chooseTranslationTargets(settings);
+        if (!target) throw new Error('You’re up to date. Try practising a specific grammar rule.');
+        const controller = new AbortController(); operations.add(controller);
+        try {
+            const seed = learning.getSeed();
+            return await api.practice({practice: target, rules: target.focus === 'grammar' ? [target.rule] : [],
+                level: target.focus === 'grammar' ? levelFor(target.rule) : target.target?.level || (value.attemptsLeft ? 'A2' : learning.inferUserLevel().level) || 'A2', userLocale: value.locale, seed: seed.seed, skip: seed.skip,
+                task_type: '0', avoidSentence: previous}, {signal: controller.signal});
+        } finally {operations.delete(controller);}
+    }
+    function show(task) {
+        if (!task?.exercise?.id || !task.textToTranslate || task.allowed === false) throw new Error('GoodLang could not load an exercise. Please try again.');
+        if (task.exercise.focus !== 'campaign') learning.recordTranslationShown({...task.exercise, sentence: task.textToTranslate}, now());
+        if (task.skip !== undefined) learning.saveSeed({...learning.getSeed(), skip: task.skip});
+        setPractice({...emptyPractice(), task, phase: 'answer'});
+    }
+    async function load({force = false} = {}) {
+        if (!value.locale || (!force && value.task)) return;
+        if (generation) return generation;
+        const run = epoch, previous = value.task?.textToTranslate || '';
+        setPractice({phase: 'loading', error: ''});
+        generation = (async () => {
+            await Promise.resolve(); // Set the single-flight handle before a local first task completes.
+            try {
+                let task;
+                if (!value.fixedRule && !value.campaignId && learning.readTranslationPractice().position === 0) {
+                    task = learning.createInitialTranslationTask({locale: value.locale, id: learning.uuidv4(), skip: learning.getSeed().skip});
+                }
+                const prepared = prefetch; prefetch = null;
+                task ||= prepared ? await prepared : await fetchTask(previous);
+                if (run === epoch) show(task);
+            } catch (error) {
+                if (run === epoch && error.name !== 'AbortError') setPractice({phase: value.assessment ? 'feedback' : value.task ? 'answer' : 'error', error: error.message, limit: error.status === 429 ? error.data : null});
+            } finally {if (run === epoch) generation = null;}
+        })();
+        return generation;
+    }
+    function prepareNext() {
+        if (prefetch || value.campaignId) return;
+        prefetch = fetchTask(value.task?.textToTranslate || '').catch(error => {throw error;});
+        // Observe rejections even when the learner stays on the result screen.
+        prefetch.catch(() => {});
+    }
+    async function check() {
+        if (!value.task || ['checking','loading'].includes(value.phase)) return;
+        if (!value.answer.trim()) {setPractice({error: 'Enter your translation before checking.'}); return;}
+        if (value.answer.trim().length >= 200) return;
+        const run = epoch, task = value.task, answer = value.answer.trim(), helped = value.helped;
+        setPractice({phase: 'checking', error: ''});
+        const controller = new AbortController(); operations.add(controller);
+        try {
+            const response = value.campaignId
+                ? await api.campaign({id: value.campaignId, version: learning.CAMPAIGN_EXERCISE_VERSION, answer}, {signal: controller.signal})
+                : await api.practice({practice: {...task.exercise, knownVocabulary: learning.buildVocabularyContext(answer,
+                    task.textToTranslate, task.exercise.target?.word, value.locale)},
+                    rules: task.exercise.focus === 'grammar' ? [task.exercise.rule] : [],
+                    translation: answer, textToTranslate: task.textToTranslate, task_type: '0', userLocale: value.locale,
+                    ...learning.getSeed()}, {signal: controller.signal});
+            if (run !== epoch) return;
+            if (!response.assessment) throw new Error('The answer check was incomplete. Please try again.');
+            const assessment = value.campaignId ? response.assessment : recordAssessment(task, response.assessment, {locale: value.locale, helped, now: now()});
+            setPractice({assessment, answer, phase: 'feedback', error: ''});
+            refreshLearning();
+            void sync(); prepareNext();
+        } catch (error) {
+            if (run === epoch && error.name !== 'AbortError') setPractice({phase: 'answer', error: error.message,
+                limit: error.status === 429 ? error.data : null});
+        } finally {operations.delete(controller);}
+    }
+    async function changeContext(next) {
+        if (next === context) return;
+        save(); cancel(); restore(next);
+        if (value.phase === 'idle') await load();
+    }
+    async function openCampaign(id) {
+        const campaign = learning.getCampaignExercise(id);
+        if (!campaign) return false;
+        save(); cancel(); context = `campaign:${id}`;
+        if (!value.locale) {storage.setItem('localization', campaign.locale); patch({locale: campaign.locale});}
+        restore(context);
+        if (!value.task) show({textToTranslate: campaign.source, hint: campaign.hint, allowed: true,
+            exercise: {id: `campaign:${id}`, focus: 'campaign', context: '', examples: campaign.examples}});
+        return true;
+    }
+
+    return {
+        subscribe(listener) {listeners.add(listener); return () => listeners.delete(listener);},
+        getSnapshot: () => value,
+        boot, check, refreshAccount, refreshLearning, sync,
+        setAnswer(answer) {setPractice({answer: answer.slice(0, 199), error: ''});},
+        revealHint(open) {setPractice({hintOpen: open, helped: value.helped || open});},
+        retry() {setPractice({phase: 'answer', assessment: null, error: ''});},
+        retryLoading() {return load({force: true});},
+        continue() {
+            if (value.phase === 'checking' || value.phase === 'loading') return;
+            if (value.campaignId) return changeContext('all');
+            return load({force: true});
+        },
+        reveal() {
+            const correctAnswer = value.task?.exercise?.examples?.[0];
+            if (!correctAnswer || value.phase !== 'answer') return;
+            if (!value.campaignId) learning.recordTranslationOutcome({...value.task.exercise, sentence: value.task.textToTranslate},
+                {meaning: 'untested', grammar: 'untested', word: 'untested', revealed: true}, {assisted: true, locale: value.locale});
+            setPractice({assessment: {revealed: true, correctAnswer, meaning: 'untested'}, phase: 'feedback'});
+            prepareNext();
+        },
+        practiseRule(rule) {if (Object.hasOwn(learning.RULE_LABELS, rule)) return changeContext(`rule:${rule}`);},
+        practiseAll() {return changeContext('all');},
+        async setLocale(locale) {
+            if (!locale || locale === value.locale) return;
+            save(); cancel(); sessions = {}; storage.removeItem(SESSION_KEY); storage.setItem('localization', locale);
+            patch({locale}); restore('all'); refreshLearning(); await load();
+        },
+        openCampaign,
+        another() {
+            if (!value.campaignId) return load({force: true});
+            const index = learning.CAMPAIGN_EXERCISES.findIndex(item => item.id === value.campaignId);
+            return openCampaign(learning.CAMPAIGN_EXERCISES[(index + 1) % learning.CAMPAIGN_EXERCISES.length].id);
+        },
+        async signIn({email, code, termsAccepted, emailChangeStep}) {
+            const response = await api.verifyCode({email, code, termsAccepted, emailChangeStep});
+            if (response.currentEmailVerified || response.mustAcceptTerms) return response;
+            if (!response.token) throw new Error('Sign-in did not return an account. Please try again.');
+            const previous = await session.get(), snapshot = storage.snapshot();
+            save(); cancel();
+            await storage.flush();
+            const owner = accountStorageOwner(response.token, response.isEmailChange ? previous.owner : `account:${email.trim().toLowerCase()}`);
+            await session.set({token: response.token, owner, anonymous: false, email: email.trim()});
+            await persistence.open(owner, previous.anonymous ? snapshot : null);
+            if (previous.anonymous) mergeGuestProgress(snapshot);
+            sessions = {}; try {sessions = JSON.parse(storage.getItem(SESSION_KEY)) || {};} catch {}
+            let cachedAccount; try {cachedAccount = JSON.parse(storage.getItem('account_info'));} catch {}
+            patch({locale: storage.getItem('localization') || value.locale, account: {...cachedAccount, email: email.trim(), status: cachedAccount?.status || 'free'}});
+            restore('all'); refreshLearning(); await refreshAccount();
+            if (value.locale && value.phase === 'idle') void load();
+            return response;
+        },
+        async signOut() {
+            save(); cancel(); await storage.flush(); await session.clear(); await api.token();
+            const credentials = await session.get();
+            await persistence.open(credentials.owner);
+            storage.setItem('localization', value.locale); sessions = {}; patch({account: null, accountError: ''});
+            restore('all'); refreshLearning(); void refreshAccount(); await load();
+        },
+        clearLimit() {patch({limit: null});},
+        dispose() {cancel(); listeners.clear();},
+    };
+}

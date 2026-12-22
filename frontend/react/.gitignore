@@ -10,3 +10,8 @@ npm-debug.log*
 *.p12
 *.key
 *.mobileprovision
+
+dist-ios/
+dist-android/
+.expo-native-test/
+dist-native/

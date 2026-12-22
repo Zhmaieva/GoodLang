@@ -1,0 +1,111 @@
+import React, {createContext, useContext, useEffect, useMemo, useRef, useState} from 'react';
+import {AccessibilityInfo, ActivityIndicator, Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View} from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {colors as c, fonts} from '../theme';
+import {statusColor, statusLabel} from '../services/presentation.mjs';
+export function Body({children, style, weight = 'regular', ui = false, muted = false, ...props}) {
+    const family = ui ? ({regular: fonts.ui, medium: fonts.uiMedium, semibold: fonts.uiSemibold, bold: fonts.uiBold}[weight] || fonts.ui) : fonts[weight];
+    return <Text {...props} style={[s.body, {fontFamily: family, color: muted ? c.muted : c.text}, style]}>{children}</Text>;
+}
+export function Icon({name, size = 24, color = c.text, ...props}) {return <Ionicons accessible={false} importantForAccessibility="no" name={name} size={size} color={color} {...props} />;}
+export function IconButton({name, label, onPress, color, size = 24, style, ...props}) {
+    return <Pressable {...props} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6}
+        style={({pressed}) => [s.iconButton, pressed && {backgroundColor: c.accentSoft}, style]}><Icon name={name} size={size} color={color} /></Pressable>;
+}
+export function Button({children, onPress, secondary = false, disabled = false, busy = false, style, testID}) {
+    return <Pressable testID={testID} accessibilityRole="button" accessibilityState={{disabled: disabled || busy, busy}}
+        disabled={disabled || busy} onPress={onPress} style={({pressed}) => [s.button, secondary && s.secondary,
+            pressed && {opacity: 0.8}, disabled && {backgroundColor: c.disabled, borderColor: c.disabled}, style]}>
+        {busy && <ActivityIndicator size="small" color={secondary ? c.muted : "#fff"} />}
+        <Body weight="bold" style={[s.buttonLabel, {color: disabled ? c.muted : secondary ? c.text : '#fff'}]}>{children}</Body>
+    </Pressable>;
+}
+export function Card({children, style, ...props}) {return <View {...props} style={[s.card, style]}>{children}</View>;}
+export function Divider() {return <View style={s.divider} />;}
+export function StatusDot({status, size = 9}) {return <View accessible accessibilityLabel={statusLabel(status)} style={{width: size, height: size, borderRadius: size / 2, backgroundColor: statusColor(status), flexShrink: 0}} />;}
+export function Row({icon, title, description, value, onPress, accent = false, last = false}) {
+    const stacked = useWindowDimensions().width < 430;
+    return <Pressable accessibilityRole="button" onPress={onPress} style={({pressed}) => [s.row, !last && s.rowBorder, pressed && {backgroundColor: c.background}]}>
+        {icon && <Icon name={icon} />}
+        <View style={{flex: 1, gap: 5}}><Body ui weight="semibold" style={{fontSize: 16, lineHeight: 23}}>{title}</Body>
+            {!!description && <Body ui muted style={{fontSize: 13, lineHeight: 20}}>{description}</Body>}
+            {!!value && stacked && <Body ui style={{fontSize: 14, color: accent ? c.accent : c.text}}>{value}</Body>}</View>
+        {!!value && !stacked && <Body ui style={{color: accent ? c.accent : c.muted, fontSize: 14, maxWidth: '43%', textAlign: 'right'}}>{value}</Body>}
+        <Icon name="chevron-forward-outline" size={19} color={c.muted} />
+    </Pressable>;
+}
+export function EmptyState({icon = 'search-outline', title, description, action, onAction}) {
+    return <Card style={s.empty}><Icon name={icon} size={34} color="#9ba090" /><Body weight="bold" style={{fontSize: 22, textAlign: 'center'}}>{title}</Body>
+        <Body muted style={{textAlign: 'center', fontSize: 17}}>{description}</Body>{action && <Button onPress={onAction} style={{marginTop: 8}}>{action}</Button>}</Card>;
+}
+export function ErrorMessage({children}) {return children ? <Body ui accessibilityRole="alert" accessibilityLiveRegion="polite" style={s.error}>{children}</Body> : null;}
+const ModalHostContext = createContext(null);
+export function NativeModalHost({visible, onClose, children}) {
+    const [dismissible, setDismissible] = useState(true);
+    const host = useMemo(() => ({setDismissible}), []);
+    return <Modal visible={visible} transparent animationType="slide" statusBarTranslucent onRequestClose={() => dismissible && onClose()}>
+        <ModalHostContext.Provider value={host}>{children}</ModalHostContext.Provider>
+    </Modal>;
+}
+export function Sheet({title, onClose, children, footer, busy = false, back, testID}) {
+    const insets = useSafeAreaInsets();
+    const hosted = useContext(ModalHostContext);
+    useEffect(() => {hosted?.setDismissible(!busy); return () => hosted?.setDismissible(true);}, [hosted, busy]);
+    const panel = <View style={s.backdrop} testID={testID}><Pressable accessible={false} importantForAccessibility="no" disabled={busy} onPress={onClose} style={StyleSheet.absoluteFill} />
+            <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={[s.sheetFrame, {paddingTop: insets.top + 12}]} pointerEvents="box-none">
+                <View accessibilityViewIsModal onAccessibilityEscape={() => !busy && onClose()} style={[s.sheet, {paddingBottom: Math.max(insets.bottom, 16)}]}>
+                    <View style={s.sheetHeading}>{back && <IconButton name="chevron-back-outline" label="Back" onPress={back} />}
+                        <Body weight="bold" accessibilityRole="header" style={s.sheetTitle}>{title}</Body>
+                        <IconButton name="close-outline" label="Close dialog" onPress={() => !busy && onClose()} disabled={busy} /></View>
+                    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.sheetContent} showsVerticalScrollIndicator={false}>{children}</ScrollView>
+                    {footer && <View style={s.sheetFooter}>{footer}</View>}
+                </View>
+            </KeyboardAvoidingView>
+        </View>;
+    return hosted ? panel : <Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={() => !busy && onClose()}>{panel}</Modal>;
+}
+export function SearchField({value, onChangeText, placeholder = 'Search', style}) {
+    return <View style={[s.search, style]}><Icon name="search-outline" size={21} color={c.muted} />
+        <TextInput accessibilityLabel={placeholder} placeholder={placeholder} placeholderTextColor={c.muted} value={value}
+            onChangeText={onChangeText} autoCapitalize="none" autoCorrect={false} returnKeyType="search" style={s.searchInput} />
+        {!!value && <IconButton name="close-outline" label="Clear search" size={19} onPress={() => onChangeText('')} />}</View>;
+}
+export function Skeleton() {
+    const opacity = useRef(new Animated.Value(0.5)).current;
+    useEffect(() => {
+        let alive = true, animation;
+        const start = reduce => {animation?.stop(); if (!alive || reduce) {opacity.setValue(0.75); return;}
+            animation = Animated.loop(Animated.sequence([Animated.timing(opacity, {toValue: 1, duration: 750, useNativeDriver: true}),
+                Animated.timing(opacity, {toValue: 0.45, duration: 750, useNativeDriver: true})])); animation.start();};
+        AccessibilityInfo.isReduceMotionEnabled().then(start);
+        const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', start);
+        return () => {alive = false; animation?.stop(); subscription.remove();};
+    }, [opacity]);
+    return <Card accessible accessibilityLabel="Loading a sentence" accessibilityLiveRegion="polite" style={{padding: 20, gap: 15}}>
+        <Animated.View style={{opacity, gap: 14}}><View style={[s.skeletonLine, {width: '94%'}]} /><View style={[s.skeletonLine, {width: '66%'}]} />
+            <View style={[s.skeletonLine, {width: '43%', height: 29, marginTop: 4}]} /></Animated.View>
+    </Card>;
+}
+export function NativeRichText({runs = [], style}) {
+    return <Body selectable style={style}>{runs.map((run, index) => <Text key={index} style={{
+        ...(run.bold && {fontFamily: fonts.bold}), ...(run.italic && {fontStyle: 'italic'}),
+        ...(run.code && {fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', fontSize: 15}),
+        ...(run.strike && {textDecorationLine: 'line-through'})}}>{run.text}</Text>)}</Body>;
+}
+export const s = StyleSheet.create({
+    body: {fontSize: 17, lineHeight: 26, color: c.text}, iconButton: {minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22},
+    button: {minHeight: 52, borderRadius: 14, backgroundColor: c.text, borderWidth: 1, borderColor: c.text, paddingVertical: 12, paddingHorizontal: 20,
+        alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8}, buttonLabel: {fontSize: 18, lineHeight: 26, textAlign: 'center'},
+    secondary: {backgroundColor: c.surface, borderColor: c.border}, card: {backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 20, overflow: 'hidden'},
+    divider: {height: 1, backgroundColor: c.border}, row: {minHeight: 80, paddingVertical: 17, paddingHorizontal: 14, flexDirection: 'row', gap: 13, alignItems: 'center'},
+    rowBorder: {borderBottomWidth: 1, borderColor: c.border}, empty: {paddingVertical: 44, paddingHorizontal: 24, alignItems: 'center', gap: 16},
+    error: {color: c.error, fontSize: 14, lineHeight: 21, paddingVertical: 8}, backdrop: {flex: 1, backgroundColor: '#1c1c1a55', justifyContent: 'flex-end'},
+    sheetFrame: {width: '100%', maxHeight: '94%', maxWidth: 680, alignSelf: 'center', justifyContent: 'flex-end'},
+    sheet: {backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, flexShrink: 1, overflow: 'hidden'},
+    sheetHeading: {paddingLeft: 22, paddingRight: 10, paddingVertical: 12, flexDirection: 'row', gap: 4, alignItems: 'center', borderBottomWidth: 1, borderColor: c.border},
+    sheetTitle: {fontSize: 23, lineHeight: 31, flex: 1}, sheetContent: {padding: 22, gap: 18}, sheetFooter: {paddingHorizontal: 22, paddingTop: 16, borderTopWidth: 1, borderColor: c.border, gap: 10},
+    search: {minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: 14, paddingLeft: 14, paddingRight: 5},
+    searchInput: {flex: 1, fontFamily: fonts.regular, fontSize: 17, color: c.text, paddingVertical: 12, minHeight: 48},
+    skeletonLine: {height: 17, backgroundColor: '#e9ebe6', borderRadius: 15},
+});

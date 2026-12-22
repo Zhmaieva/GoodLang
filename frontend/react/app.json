@@ -22,27 +22,60 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#ffffff"
-      }
+      },
+      "softwareKeyboardLayoutMode": "resize",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ],
+          "data": [
+            {
+              "scheme": "https",
+              "host": "goodlang.app",
+              "pathPrefix": "/practice/"
+            },
+            {
+              "scheme": "https",
+              "host": "goodlang.app",
+              "pathPrefix": "/try/"
+            },
+            {
+              "scheme": "https",
+              "host": "goodlang.app",
+              "pathPrefix": "/rule/"
+            },
+            {
+              "scheme": "https",
+              "host": "goodlang.app",
+              "pathPrefix": "/trainer"
+            },
+            {
+              "scheme": "https",
+              "host": "goodlang.app",
+              "pathPrefix": "/analytics"
+            },
+            {
+              "scheme": "https",
+              "host": "goodlang.app",
+              "pathPrefix": "/vocabulary"
+            },
+            {
+              "scheme": "https",
+              "host": "goodlang.app",
+              "pathPrefix": "/profile"
+            }
+          ]
+        }
+      ]
     },
     "web": {
       "favicon": "./assets/icon.png"
     },
-    "androidStatusBar": {
-      "backgroundColor": "#f7f7f5",
-      "barStyle": "dark-content"
-    },
-    "androidNavigationBar": {
-      "backgroundColor": "#ffffff",
-      "barStyle": "dark-content"
-    },
     "plugins": [
-      [
-        "expo-tracking-transparency",
-        {
-          "userTrackingPermission": "Allow GoodLang to use activity data to measure advertising and improve your learning experience."
-        }
-      ],
-      "expo-status-bar",
       [
         "expo-splash-screen",
         {
@@ -51,7 +84,16 @@
           "imageWidth": 200,
           "resizeMode": "contain"
         }
-      ]
+      ],
+      "expo-font",
+      "expo-secure-store"
+    ],
+    "extra": {
+      "apiBaseUrl": "https://api.goodlang.app"
+    },
+    "platforms": [
+      "ios",
+      "android"
     ]
   }
 }

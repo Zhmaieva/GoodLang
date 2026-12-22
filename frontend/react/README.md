@@ -1,36 +1,83 @@
-# GoodLang native wrapper
+# GoodLang for iOS and Android
 
-This Expo app embeds a self-contained production build of `../web` in a native WebView. It preserves the website's local storage, cookie-consent UI, Google Analytics, and Meta Pixel behavior.
-
-The status-bar inset stays outside the WebView on every route so tab changes do not resize its frame. The embedded document uses a zero top safe-area inset to avoid double padding. The mobile practice page owns a bounded exercise screen with separate prompt and answer scrollers. It sends `goodlang:practice-screen` messages to the wrapper: iOS keyboard avoidance resizes the WebView, and native WebView scrolling is disabled for this screen to prevent focus from panning the whole page. The visible frame height is exposed as `--native-viewport-height`. The full KeyboardAvoidingView frame, minus the top inset, is exposed as `--native-full-viewport-height`: practice content fits the visible frame while tab navigation stays anchored to the full screen behind the keyboard. Other pages keep ordinary native scrolling.
-
-Use the web `reloadApp()` service for document refreshes (including language changes). Its `goodlang:reload` message remounts the bundled HTML while restoring the current route, query, and hash. Calling `window.location.reload()` inside the HTML-backed WebView can load the hosted website instead. Retries and iOS content-process recovery also remount the bundle. Local storage and account cookies remain in the shared WebView data store.
-
-Run the embedded reload regression checks with `node --test test/embeddedReload.test.mjs` from this directory.
-
-It targets Expo SDK 57, matching the current Expo Go client, and requires Node.js 22.13 or newer.
-
-On iOS, App Tracking Transparency is requested before the WebView loads. If tracking is denied, the embedded website will not initialize Meta Pixel. Its regular cookie-consent choice is still required before any web analytics initialize.
+An Expo / React Native application built with native `View`, `Text`, `TextInput`, `Pressable`, `FlatList`, `ScrollView`, and `Modal` components. There is no embedded website, WebView, browser message bridge, HTML renderer, or web bundle in the application.
 
 ## Run
 
+Use Node 22.13 or newer (the project `.nvmrc` pins Node 22.22):
+
 ```sh
-npm install
+cd frontend/react
+nvm install
+nvm use
+npm ci
 npm start
 ```
 
-`npm start`, `npm run ios`, and `npm run android` rebuild `src/generated/webBundle.js` automatically. To refresh only the embedded website, run:
+Open the project in an Expo Go client compatible with **Expo SDK 57**, or use a development build. This migration retains the existing SDK and bundle identifiers (`com.beampie.goodlang`).
 
 ```sh
-npm run sync:web
+npm run ios      # Requires Xcode and an iOS simulator or device
+npm run android  # Requires Android Studio / SDK and an emulator or device
 ```
 
-The native build targets `https://api.goodlang.app` for API requests. Override it for a test build with `GOODLANG_API_BASE_URL` when running `npm run sync:web`.
+`npm start` regenerates only the shared learning logic and bundled teaching content; it does not build the website. `npx expo start` can also run the checked-in generated files directly. After editing shared rules or web learning services, run `npm run generate` before starting Expo directly.
 
-To test local backend changes on a phone, keep the phone and Mac on the same Wi-Fi, start the backend on port 3000, and run `npm run start:local`. This builds the embedded app with the Mac's LAN API address before starting Expo. If Expo is already running, use `npm run sync:web:local` and reload the app in Expo. Ordinary `npm start` rebuilds against the production API again; local prompt edits require the local command. Use `GOODLANG_API_BASE_URL` to override the detected address when needed.
+## API configuration
 
-The bundle identifiers are `com.beampie.goodlang`. Add an EAS project ID to `app.json` after creating the GoodLang project in the Expo account.
+Release builds use `https://api.goodlang.app`. During development, the app uses the Metro host's LAN address on port 3000 automatically. Native networking calls the existing authenticated endpoints directly. An explicit API override takes precedence; `GOODLANG_LOCAL=0 npm start` selects production during development.
 
-Local HTTP API requests in Expo development builds use React Native networking through the WebView message bridge. This avoids browser mixed-content/local-network blocking while retaining the embedded document's HTTPS origin and existing local storage. The bridge only accepts the API address embedded by the build and forwards HTTP statuses, response bodies, authorization headers and cancellation. Production HTTPS requests continue through the WebView's regular fetch. Run `node --test test/*.test.mjs` for native reload, API target and transport checks.
+For a phone and Mac on the same Wi-Fi, start the backend on port 3000 and run:
 
-`sync:web` also generates `src/generated/webViewApiBridge.mjs` in Node. The WebView bootstrap uses that source string because Hermes returns `[bytecode]` from `Function.prototype.toString()` on the phone. After editing the bridge installer, rebuild it with the same `sync:web` command as the embedded website.
+```sh
+npm run start:local
+```
+
+This selects the Mac's private LAN address. To select an API explicitly:
+
+```sh
+GOODLANG_API_BASE_URL=http://192.168.0.15:3000 npm start
+# Android emulator → host Mac:
+GOODLANG_API_BASE_URL=http://10.0.2.2:3000 npm start
+```
+
+`EXPO_PUBLIC_API_BASE_URL` is also supported. API addresses are public configuration; API keys belong on the backend. Release builds require HTTPS. Local HTTP may require a development build configured for local networking; a phone cannot reach the Mac through `localhost`.
+
+## Screens and behavior
+
+- Native language onboarding, including all 29 supported source languages and search.
+- Practice, hints, animated skeletons, checking, highlighted corrections, natural alternatives, and native pronunciation.
+- Native Grammar and Vocabulary catalogues, CEFR filters, weak filters, search, rule previews, word details, and full grammar explanations with native text and horizontally scrolling tables.
+- Profile, language, plan, email code sign-in, two-step email change, legal documents, and font/icon licenses.
+- Existing Source Serif 4 / Inter typography, green accents, neutral surfaces, and Ionicons. Fonts and content are bundled for offline display.
+- Safe-area and keyboard handling, Android hardware back, reduced-motion support, and accessible native controls.
+- `goodlang://rule/PAST_SIMPLE`, `goodlang://vocabulary`, and advertising links such as `goodlang://practice/phone-battery`. HTTPS app links additionally require the website's Apple/Android domain-association files to match the signed application.
+
+Drafts, the current result, review history, and vocabulary persist in native storage. Navigating away during a check does not cancel it or request another exercise. One next exercise can be prepared after feedback; errors do not trigger repeated AI requests. Returning to a checked exercise or reopening the app does not score it a second time.
+
+Account tokens use Expo SecureStore (iOS Keychain / Android secure storage), separate from progress. Native data is partitioned by API and account. Signed-in subscriptions and cloud progress use the existing server synchronization rules. Unsaved-device-storage failures remain visible and can be retried.
+
+### Existing installations and billing
+
+The former wrapper used WebView-local storage. The new native app cannot read that browser store. It does not erase it, but local-only guest history and drafts are not automatically imported. Sign in with the same GoodLang email to restore cloud-synchronized progress; do not uninstall an existing installation if its local-only data is still needed.
+
+Plan screens are native. Existing subscription management opens the server's secure billing portal in the OS browser (Safari / Android Custom Tabs). New subscription options open the existing GoodLang website, which can require a separate browser sign-in. This change does not add StoreKit / Google Play Billing or alter payment endpoints. No tracking SDK or web analytics is initialized by the native app.
+
+## Shared learning logic
+
+`npm run generate` bundles the existing pure learning services and shared modules into `src/generated/learning.mjs`. It adapts their synchronous storage calls to a hydrated native store and binds server synchronization to the native API client. Mastery, scheduling, phrasal-verb policy, evidence handling, scoring, and catalogue levels therefore use the existing algorithms.
+
+The same command converts the trusted teaching material into `src/generated/content.json`: text runs, lists, examples, and table cells. These render as native components. Generated files are committed so Expo/Metro can start without bundling the web application. There are no runtime imports from `frontend/web`.
+
+## Checks
+
+```sh
+npm test
+npm run check
+npm run export:ios
+npm run export:android
+```
+
+The tests stub network requests and use native host components for UI interactions on both platform paths. They cover storage ordering/recovery, session initialization, POST payloads, cancellation/timeouts, result/draft restoration, duplicate submissions, stale responses, tab navigation, rule/profile dialogs, and accepted-feedback suppression. Tests do not call AI or modify production accounts.
+
+Platform exports validate Metro resolution, native JS/Hermes bundles, and font assets. They do not replace testing an installed app on iOS and Android, especially keyboard behavior, SecureStore, email authentication, billing redirects, deep links, and upgrades from the previous wrapper.

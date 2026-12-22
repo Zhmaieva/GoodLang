@@ -1,0 +1,183 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createStorage, storage} from '../src/services/storage.mjs';
+import {accountStorageOwner, createApiClient} from '../src/services/api.mjs';
+import {createAppController} from '../src/state/appController.mjs';
+import {feedbackPresentation, highlightedRuns, parseAppLink} from '../src/services/presentation.mjs';
+import * as learning from '../src/generated/learning.mjs';
+import {readFile} from 'node:fs/promises';
+const tick = () => new Promise(resolve => setImmediate(resolve));
+const response = (data, status = 200) => ({ok: status >= 200 && status < 300, status, json: async () => data});
+function credentials() {let saved; return {get: async () => saved, set: async value => {saved = value;}, clear: async () => {saved = null;}};}
+
+test('native writes are ordered and flush waits for the newest snapshot', async () => {
+    const cache = createStorage(), writes = []; let release;
+    await cache.hydrate({read: async () => null, write: async value => {writes.push(JSON.parse(value)); if (writes.length === 1) await new Promise(resolve => {release = resolve;});}});
+    cache.setItem('draft', 'first'); await tick(); cache.setItem('draft', 'last');
+    assert.equal(writes.length, 1); release(); await cache.flush();
+    assert.equal(writes.at(-1).draft, 'last'); assert.equal(cache.getItem('draft'), 'last');
+});
+test('a storage failure preserves in-memory progress and can be retried', async () => {
+    const cache = createStorage(); let failed = true, saved;
+    await cache.hydrate({read: async () => null, write: async value => {if (failed) throw Error('Disk full'); saved = value;}});
+    cache.setItem('answer', 'My phone died.'); await assert.rejects(cache.flush(), /Disk full/);
+    assert.equal(cache.getItem('answer'), 'My phone died.'); failed = false; cache.retry(); await cache.flush(); assert.match(saved, /My phone died/);
+});
+test('a corrupt store reports an error instead of erasing progress', async () => {
+    const cache = createStorage(); let writes = 0;
+    await assert.rejects(cache.hydrate({read: async () => '{bad', write: async () => {writes++;}})); assert.equal(writes, 0);
+});
+test('concurrent API requests initialize exactly one anonymous session', async () => {
+    const session = credentials(); let starts = 0, calls = 0;
+    const api = createApiClient({baseUrl: 'https://test.invalid', session, fetchImpl: async (url, options) => {
+        if (url.endsWith('/accounts/start')) {starts++; await tick(); return response({token: 'test-token'});}
+        calls++; assert.equal(options.headers.Authorization, 'Bearer test-token'); return response({status: 'free'});
+    }});
+    await Promise.all(Array.from({length: 5}, () => api.account())); assert.equal(starts, 1); assert.equal(calls, 5);
+});
+test('practice uses POST JSON and never retries a failed AI request', async () => {
+    let calls = 0;
+    const api = createApiClient({baseUrl: 'https://test.invalid', session: {get: async () => ({token: 'test-token'})}, fetchImpl: async (url, options) => {
+        calls++; assert.equal(url, 'https://test.invalid/translations/practice'); assert.equal(options.method, 'POST');
+        assert.equal(JSON.parse(options.body).translation, 'My phone died.'); return response({message: 'Unavailable'}, 503);
+    }});
+    await assert.rejects(api.practice({translation: 'My phone died.'}), error => error.status === 503); assert.equal(calls, 1);
+});
+test('native request cancellation and timeout are distinct', async () => {
+    const fetchImpl = (_url, {signal}) => new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(Object.assign(Error('aborted'), {name: 'AbortError'}))));
+    const api = createApiClient({baseUrl: 'https://test.invalid', timeout: 10, session: {get: async () => ({token: 'test-token'})}, fetchImpl});
+    await assert.rejects(api.account(), error => error.code === 'TIMEOUT');
+    const controller = new AbortController(); controller.abort();
+    await assert.rejects(api.practice({}, {signal: controller.signal}), error => error.name === 'AbortError');
+});
+test('API clients reject absolute request paths', async () => {
+    let calls = 0; const api = createApiClient({baseUrl: 'https://test.invalid', session: credentials(), fetchImpl: async () => {calls++;}});
+    await assert.rejects(api.request('//other.invalid/accounts')); assert.equal(calls, 0);
+});
+async function fixture(saved = {}, savedState = new Map()) {
+    const session = credentials(); await session.set({token: 'test', owner: 'guest-test', anonymous: true});
+    await storage.hydrate({read: async () => JSON.stringify({localization: 'uk-UA', ...saved}), write: async value => savedState.set('guest-test', value)});
+    let generations = 0, checks = 0, resolveCheck;
+    const api = {token: async () => 'test', account: async () => ({status: 'free', email: null}), sync: async () => ({isSuccess: true}),
+        practice: async params => {
+            if (params.textToTranslate) {checks++; return new Promise(resolve => {resolveCheck = resolve;});}
+            generations++; return {...learning.createInitialTranslationTask({locale: 'uk-UA', id: `next-${generations}`}), exercise: {...params.practice, id: `next-${generations}`, level: 'A1', examples: ['This is the next sentence.']}};
+        },
+    };
+    const persistence = {open: async owner => storage.hydrate({read: async () => savedState.get(owner) || JSON.stringify({localization: 'uk-UA', ...saved}), write: async value => savedState.set(owner, value)})};
+    const controller = createAppController({api, session, persistence}); await controller.boot(); await tick();
+    return {controller, api, session, savedState, counts: () => ({generations, checks}), finish: assessment => resolveCheck({assessment})};
+}
+const correct = {meaning: 'correct', grammar: 'correct', word: 'untested', feedback: 'Praise that should not be displayed.',
+    grammarChecks: [{rule: 'PAST_SIMPLE', variantId: 'irregular', outcome: 'correct', fragment: 'went'}], usedWords: []};
+test('first native exercise is immediate and subsequent generation does not get stuck', async () => {
+    const f = await fixture(); assert.equal(f.controller.getSnapshot().phase, 'answer'); assert.equal(f.counts().generations, 0);
+    await f.controller.continue(); assert.equal(f.counts().generations, 1); assert.equal(f.controller.getSnapshot().phase, 'answer');
+    f.controller.dispose();
+});
+test('checking survives screen subscribers unmounting and duplicate taps', async () => {
+    const f = await fixture(), id = f.controller.getSnapshot().task.exercise.id;
+    f.controller.setAnswer('I went to the shop yesterday.');
+    const unsubscribe = f.controller.subscribe(() => {}), pending = f.controller.check(); f.controller.check(); unsubscribe(); await tick();
+    assert.equal(f.controller.getSnapshot().phase, 'checking'); assert.equal(f.counts().checks, 1);
+    f.finish(correct); await pending; assert.equal(f.controller.getSnapshot().phase, 'feedback');
+    assert.equal(f.controller.getSnapshot().task.exercise.id, id); assert.equal(learning.getAnswers().filter(answer => answer.practiceId === id).length, 1);
+    await tick(); const before = f.counts().generations; await f.controller.continue();
+    assert.equal(f.counts().generations, before); assert.equal(f.controller.getSnapshot().phase, 'answer'); f.controller.dispose();
+});
+test('an accepted result and draft survive app restarts without a new generation', async () => {
+    const savedState = new Map(), f = await fixture({}, savedState);
+    f.controller.setAnswer('I went to the shop yesterday.'); const pending = f.controller.check(); await tick(); f.finish(correct); await pending;
+    await storage.flush(); f.controller.dispose();
+    const restored = await fixture({}, savedState);
+    assert.equal(restored.controller.getSnapshot().phase, 'feedback'); assert.equal(restored.controller.getSnapshot().answer, 'I went to the shop yesterday.');
+    assert.equal(restored.counts().generations, 0); restored.controller.dispose();
+});
+test('retry retains the answer and never records a duplicate score', async () => {
+    const f = await fixture(); f.controller.setAnswer('I went to the shop yesterday.'); let pending = f.controller.check(); await tick(); f.finish(correct); await pending;
+    const count = learning.getAnswers().length; f.controller.retry(); assert.equal(f.controller.getSnapshot().answer, 'I went to the shop yesterday.');
+    pending = f.controller.check(); await tick(); f.finish(correct); await pending; assert.equal(learning.getAnswers().length, count); f.controller.dispose();
+});
+test('a locale change discards stale results and does not score a different session', async () => {
+    const f = await fixture(); f.controller.setAnswer('I went to the shop yesterday.'); const pending = f.controller.check(); await tick();
+    await f.controller.setLocale('pl-PL'); const newId = f.controller.getSnapshot().task.exercise.id;
+    f.finish(correct); await pending; assert.equal(f.controller.getSnapshot().locale, 'pl-PL'); assert.equal(f.controller.getSnapshot().task.exercise.id, newId);
+    assert.equal(f.controller.getSnapshot().assessment, null); assert.equal(learning.getAnswers().length, 0); f.controller.dispose();
+});
+test('accepted translations hide old cached praise but retain natural alternatives', () => {
+    const assessment = {...correct, naturalAnswer: 'I went to the store yesterday.'};
+    const presentation = feedbackPresentation(assessment, {focus: 'grammar'});
+    assert.equal(presentation.accepted, true); assert.equal(presentation.feedback, ''); assert.deepEqual(presentation.notes, []);
+    assert.equal(assessment.naturalAnswer, 'I went to the store yesterday.');
+});
+test('feedback separates grammar and vocabulary errors and highlights complete words', () => {
+    const presentation = feedbackPresentation({meaning: 'incorrect', otherGrammar: [{outcome: 'incorrect', fragment: 'Despite of', correction: 'Despite'}],
+        otherWords: [{kind: 'word_fit', fragment: 'to the job', word: 'to work'}]}, {});
+    const runs = highlightedRuns('Despite of tiredness, I went to the job.', presentation.notes);
+    assert.deepEqual(runs.filter(run => run.kind).map(run => run.kind), ['grammar','vocabulary']);
+    assert.deepEqual(highlightedRuns('telephone', [{kind:'vocabulary',fragment:'phone'}]), [{text:'telephone'}]);
+});
+test('deep links allow app routes and reject foreign origins', () => {
+    assert.deepEqual(parseAppLink('goodlang://rule/PRESENT_PERFECT'), {rule:'PRESENT_PERFECT'});
+    assert.deepEqual(parseAppLink('https://goodlang.app/practice/phone-battery'), {campaign:'phone-battery'});
+    assert.equal(parseAppLink('https://other.invalid/profile'), null);
+});
+test('all grammar rules have bundled native explanations and open-source licenses', async () => {
+    const data = JSON.parse(await readFile(new URL('../src/generated/content.json', import.meta.url)));
+    for (const id of Object.values(learning.GrammarRule)) assert.ok(data.rules.some(rule => rule.id === id), id);
+    assert.equal(data.licenses.length, 3); for (const license of data.licenses) assert.ok(license.text.length > 200);
+    const app = await readFile(new URL('../App.js', import.meta.url), 'utf8'); assert.doesNotMatch(app, /WebView|webBundle|injectJavaScript/);
+});
+
+test('native account partitions remain stable across email changes without browser atob', () => {
+    const token = 'header.' + Buffer.from(JSON.stringify({id:'42'})).toString('base64url') + '.signature';
+    const original = globalThis.atob;
+    try {globalThis.atob = undefined; assert.equal(accountStorageOwner(token, 'email:old@example.com'), 'account:42');
+        assert.equal(accountStorageOwner(token, 'email:new@example.com'), 'account:42');
+        assert.equal(accountStorageOwner('not-a-token', 'fallback'), 'fallback');
+    } finally {globalThis.atob = original;}
+});
+test('custom deep links work with React Native’s limited URL implementation', () => {
+    const Original = globalThis.URL;
+    try {globalThis.URL = class {constructor() {throw Error('Custom URL parsing is unavailable');}};
+        assert.deepEqual(parseAppLink('goodlang://rule/PAST_SIMPLE'), {rule:'PAST_SIMPLE'});
+        assert.deepEqual(parseAppLink('goodlang:///vocabulary'), {tab:'Vocabulary'});
+    } finally {globalThis.URL = Original;}
+});
+test('guest progress merges into an existing native account without losing either history', async () => {
+    const savedState = new Map([['account:42',JSON.stringify({localization:'uk-UA',answers_data:JSON.stringify([
+        {id:'old-score',rule:'TO_BE',score:100,level:'A1',date:'2026-12-01T10:00:00Z'},
+    ])})]]);
+    const f = await fixture({}, savedState);
+    f.controller.setAnswer('I went to the shop yesterday.'); const pending = f.controller.check(); await tick(); f.finish(correct); await pending;
+    const guestId = learning.getAnswers()[0].id;
+    f.api.verifyCode = async () => ({token:'header.'+Buffer.from(JSON.stringify({id:'42'})).toString('base64url')+'.signature'});
+    f.api.account = async () => ({email:'learner@example.com',status:'free'});
+    await f.controller.signIn({email:'learner@example.com',code:'123456'});
+    assert.equal((await f.session.get()).owner,'account:42');
+    assert.ok(learning.getAnswers().some(answer=>answer.id==='old-score'));
+    assert.ok(learning.getAnswers().some(answer=>answer.id===guestId)); f.controller.dispose();
+});
+test('advertising Try another stays curated; Continue returns to normal practice', async () => {
+    const f = await fixture(); await f.controller.openCampaign('phone-battery');
+    assert.equal(f.controller.getSnapshot().task.textToTranslate,'У мене розрядився телефон.');
+    await f.controller.another(); assert.equal(f.controller.getSnapshot().campaignId,'kettle');
+    await f.controller.continue(); assert.equal(f.controller.getSnapshot().campaignId,null); f.controller.dispose();
+});
+
+test('an invalid guest token recovers once without changing the progress owner', async () => {
+    const session = credentials(); await session.set({token:'old',owner:'guest-existing',anonymous:true});
+    let starts=0, checks=0;
+    const api=createApiClient({baseUrl:'https://test.invalid',session,fetchImpl:async(url,options)=>{
+        if(url.endsWith('/accounts/start')){starts++;return response({token:'fresh'});}
+        checks++;return options.headers.Authorization==='Bearer old'?response({message:'Invalid token'},401):response({assessment:correct});
+    }});
+    await api.practice({translation:'I went to the shop yesterday.'});
+    assert.equal(starts,1);assert.equal(checks,2);assert.equal((await session.get()).owner,'guest-existing');
+});
+test('signed-in authentication failures never silently replace the account', async () => {
+    const session=credentials();await session.set({token:'old',owner:'account:42',anonymous:false});let calls=0;
+    const api=createApiClient({baseUrl:'https://test.invalid',session,fetchImpl:async()=>{calls++;return response({message:'Invalid token'},401);}});
+    await assert.rejects(api.account(),error=>error.status===401&&error.message.includes('sign in again'));
+    assert.equal(calls,1);assert.equal((await session.get()).owner,'account:42');
+});
