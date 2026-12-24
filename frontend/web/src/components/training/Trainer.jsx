@@ -53,6 +53,7 @@ import {
 } from "../../services/translationPractice.js";
 import SkeletalAnimation from "../animation/SkeletalAnimation.jsx";
 import FrogEvaluationAnimation from "../animation/FrogEvaluationAnimation.jsx";
+import {withMinimumEvaluationDuration} from '../../../../resources/animations/minimumEvaluationDuration.mjs';
 import {
     createShakespeareTrainerAnimation,
     TRAINER_ANIMATION_EVENTS,
@@ -866,7 +867,7 @@ export default function Trainer({
                 throw error;
             };
             if (exercise) {
-                const data = await callTranslateAPI(evaluationParams, { signal }).then(stopOnLimit);
+                const data = await withMinimumEvaluationDuration(() => callTranslateAPI(evaluationParams, { signal })).then(stopOnLimit);
                 if (evaluationRunRef.current !== evaluationRun) return;
                 if (!data.allowed || !data.assessment) throw new Error("Missing translation assessment.");
                 const result = data.assessment;
@@ -1216,7 +1217,7 @@ export default function Trainer({
             }}>{mobileText("Спробувати ще раз", "Try again")}</button>
         </div>
     ) : (
-        <section id="trainer" style={gridStyle}>
+        <section id="trainer" className="gl-evaluation-host" style={gridStyle} aria-busy={isEvaluating}>
             <SkeletalAnimation skeleton={shakespeareAnimation.skeleton} />
             <SkeletalAnimation skeleton={busAnimation.skeletons.busSkeleton} />
             <SkeletalAnimation skeleton={busAnimation.skeletons.peelSkeleton} />

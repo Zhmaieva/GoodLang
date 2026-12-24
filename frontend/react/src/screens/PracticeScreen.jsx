@@ -32,8 +32,8 @@ export default function PracticeScreen({state, controller, speech, keyboardOpen 
             : phase === 'error' && !task ? <ScrollView contentContainerStyle={{paddingTop: 24}}><EmptyState icon="cloud-offline-outline" title="Let’s try that again"
                 description={state.error} action="Try again" onAction={() => controller.retryLoading()} /></ScrollView>
                 : <View style={styles.content}>
-                    {checking && <FrogEvaluationAnimation />}
                     <ScrollView ref={editorRef} testID="practice-editor" keyboardShouldPersistTaps="handled" style={styles.editor}
+                        accessibilityElementsHidden={checking} importantForAccessibility={checking ? 'no-hide-descendants' : 'auto'}
                         contentContainerStyle={styles.editorContent} automaticallyAdjustKeyboardInsets={false} automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never"
                         onLayout={({nativeEvent}) => setEditorHeight(nativeEvent.layout.height)}
                         onScroll={({nativeEvent}) => {scrollOffset.current = nativeEvent.contentOffset.y;}} scrollEventThrottle={16}>
@@ -41,13 +41,14 @@ export default function PracticeScreen({state, controller, speech, keyboardOpen 
                         {loading ? <Skeleton /> : <>
                             {!!exercise?.context && <Body muted style={{fontSize: 14}}>{exercise.context}</Body>}
                             <Body selectable weight="bold" accessibilityRole="header" style={styles.sentence}>{task?.textToTranslate}</Body>
-                            {(policy?.required || phrasal) && <View style={styles.required}><Icon name="bulb-outline" size={19} color={c.accent} />
-                                <Body ui weight="semibold" style={styles.hintTitle}>{phrasal ? 'Use a phrasal verb' : `Use ${policy.construction}`}</Body></View>}
+                            {(policy?.required || phrasal) && <Body ui style={styles.instruction}>Use <Body ui weight="semibold" style={styles.instruction}>
+                                {phrasal ? 'a phrasal verb' : policy.construction}</Body></Body>}
                             {hasHint && (state.hintOpen ? <View style={styles.hint} testID="hint-panel"><Icon name="bulb-outline" size={20} color={c.accent} />
                                 <Body ui style={{flex: 1, fontSize: 14, lineHeight: 22}}>{task.hint}</Body>
                                 <IconButton name="close-outline" size={20} label="Hide hint" color={c.muted} onPress={() => controller.revealHint(false)} style={{minWidth: 28, minHeight: 30}} />
                             </View> : <Pressable accessibilityRole="button" accessibilityLabel="Show hint" accessibilityState={{expanded: false}} onPress={() => controller.revealHint(true)} style={styles.hintTrigger}>
-                                <Icon name="bulb-outline" size={19} color={c.accent} /><Body ui weight="semibold" style={styles.hintTitle}>Show hint</Body></Pressable>)}
+                                <Icon name="bulb-outline" size={19} color={c.accent} /><Body ui weight="semibold" style={styles.hintTitle}>Show hint</Body>
+                                <Icon name="chevron-down-outline" size={19} color={c.accent} /></Pressable>)}
                         </>}
                     </View>
                     <TextInput testID="translation-input" accessibilityLabel="Your English translation" multiline scrollEnabled textAlignVertical="top"
@@ -66,7 +67,7 @@ export default function PracticeScreen({state, controller, speech, keyboardOpen 
                         style={[styles.answer, keyboardOpen && [styles.compactAnswer, {height: compactHeight}], focused && {borderColor: c.accent}]} />
                     <ErrorMessage>{state.error}</ErrorMessage>
                     </ScrollView>
-                    <View style={styles.footer}>
+                    <View style={styles.footer} accessibilityElementsHidden={checking} importantForAccessibility={checking ? 'no-hide-descendants' : 'auto'}>
                     <Button testID="check-answer" onPress={() => {Keyboard.dismiss(); void controller.check();}} disabled={loading} busy={checking}>
                         {checking ? 'Checking…' : 'Check answer'}</Button>
                     {!loading && !checking && !keyboardOpen && <View style={styles.secondary}>
@@ -75,17 +76,18 @@ export default function PracticeScreen({state, controller, speech, keyboardOpen 
                             <Body ui weight="semibold" muted style={styles.secondaryText}>Try another sentence</Body></Pressable>
                     </View>}
                     </View>
+                    {checking && <FrogEvaluationAnimation />}
                 </View>}
     </View>;
 }
 const styles = StyleSheet.create({screen: {flex: 1, width: '100%', maxWidth: 740, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16},
-    content: {flex: 1, minHeight: 0, gap: 12}, editor: {flex: 1, minHeight: 0}, editorContent: {flexGrow: 1, gap: 16, paddingBottom: 4},
+    content: {position: 'relative', flex: 1, minHeight: 0, gap: 12}, editor: {flex: 1, minHeight: 0}, editorContent: {flexGrow: 1, gap: 16, paddingBottom: 4},
     footer: {flexShrink: 0, gap: 8}, prompt: {paddingTop: 8, paddingBottom: 8, gap: 18}, sentence: {fontSize: 25, lineHeight: 34},
     compactAnswer: {flex: 0, minHeight: 72},
     answer: {minHeight: 120, maxHeight: 260, flex: 1, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: 18,
         padding: 16, fontFamily: fonts.medium, fontSize: 18, lineHeight: 28, color: c.text},
-    required: {flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', maxWidth: '100%', paddingHorizontal: 13, paddingVertical: 9, backgroundColor: c.accentSoft, borderRadius: 13},
-    hintTitle: {color: c.accent, fontSize: 14, lineHeight: 22, flexShrink: 1}, hintTrigger: {flexDirection: 'row', gap: 8, backgroundColor: c.accentSoft, alignSelf: 'flex-start', alignItems: 'center', paddingHorizontal: 14, minHeight: 42, borderRadius: 24},
+    instruction: {fontSize: 14, lineHeight: 22, color: c.text},
+    hintTitle: {color: c.accent, fontSize: 14, lineHeight: 22, flexShrink: 1}, hintTrigger: {flexDirection: 'row', gap: 8, backgroundColor: 'transparent', borderWidth: 1, borderColor: c.accent, alignSelf: 'flex-start', alignItems: 'center', paddingHorizontal: 14, minHeight: 44, borderRadius: 24},
     hint: {backgroundColor: c.accentSoft, flexDirection: 'row', padding: 14, gap: 10, borderRadius: 13},
     secondary: {flexDirection: 'row', flexWrap: 'wrap', gap: 7, justifyContent: 'center', alignItems: 'center'}, secondaryButton: {minHeight: 44, justifyContent: 'center', paddingHorizontal: 3},
     secondaryText: {fontSize: 13, lineHeight: 21}, scope: {flexDirection: 'row', gap: 5, alignItems: 'center', minHeight: 38, marginTop: -8, marginBottom: 4}});

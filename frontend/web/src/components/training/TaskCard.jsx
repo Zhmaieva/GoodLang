@@ -14,9 +14,7 @@ import {
     APP_SURFACE_COLOR,
     APP_TEXT_COLOR,
 } from "../../theme.js";
-import { Lightbulb } from "../IonicIcons.jsx";
 import ExerciseHint from "./ExerciseHint.jsx";
-import {RULE_LABELS} from "../../utils/rules.js";
 import "./task-card.css";
 import MobileExerciseTask from "../mobile/MobileExerciseTask.jsx";
 import { getGrammarHintPolicy } from "../../utils/grammarHintPolicy.js";
@@ -187,18 +185,15 @@ export default function TaskCard({
         ? t(...vocabularyExerciseInstruction({focus: exerciseFocus, target: exerciseTarget})) : grammarHint.required
         ? <span data-grammar-cue="required">Use <strong>{grammarHint.construction}</strong></span>
         : null;
-    const hintTitle = exerciseFocus !== "word" && (cleanHint || (!grammarHint.required && grammarHint.construction))
-        ? RULE_LABELS[targetRule] || grammarHint.construction || "Hint" : "";
     const hintDescription = cleanHint || (!grammarHint.required && grammarHint.construction ? `Use ${grammarHint.construction}` : "");
-    const hintResetKey = `${taskText}:${targetRule || ""}:${exerciseVariantId || ""}:${hintTitle}:${hintDescription}`;
-    const exerciseHints = !loading && (grammarInstruction || hintTitle || cleanHint) && (
+    const hintResetKey = `${taskText}:${targetRule || ""}:${exerciseVariantId || ""}:${hintDescription}`;
+    const exerciseHints = !loading && (grammarInstruction || hintDescription) && (
         <div className="gl-task-hints">
             {grammarInstruction && <div className="gl-task-cue">
-                <Lightbulb size="control" aria-hidden="true" />
                 <span>{typeof grammarInstruction === "string" ? grammarInstruction.replace(/\.$/, "") : grammarInstruction}</span>
             </div>}
-            {(hintTitle || cleanHint) && <ExerciseHint key={hintResetKey} title={hintTitle} onReveal={onHint}>
-                {hintDescription ? renderHintContent(hintDescription) : null}
+            {hintDescription && <ExerciseHint key={hintResetKey} onReveal={onHint}>
+                {renderHintContent(hintDescription)}
             </ExerciseHint>}
         </div>
     );

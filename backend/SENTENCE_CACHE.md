@@ -37,6 +37,10 @@ global feed. The previous sentence and the existing five recent sentences are al
 example remains, one new pair is generated and checked before it joins the pool. Rejected generations never enter the sentence bank. Concurrent requests for the same missing target share one generation within a backend process,
 then apply each requesting user's own exclusions.
 
+If generation produces an exact pair already approved in the same bank target, its stored validation and
+evidence are reused. The source, context and every English answer must match; changed pairs are reviewed
+again. This lookup also checks the durable archive after restart and does not override seen-sentence exclusions.
+
 A local sentence hit no longer waits for optional MongoDB connectivity. Shared-bank expiry-index migration
 starts in the background; if local entries are exhausted, the search still checks MongoDB before generating.
 Mutable dictionary/assessment reads retain their existing MongoDB-first revision semantics. Runtime model
@@ -62,7 +66,7 @@ File and memory fallback remain active.
 Every delivered exercise also has a separately stored receipt. The evaluator checks the server receipt's
 binding before using its approved examples or an assessment-cache result. Legacy exercises without a
 receipt can still be verified through the full sentence archive. Client-supplied examples alone do not
-establish trust. See [AI_COSTS.md](AI_COSTS.md) for quality-verdict caching and receipt versioning.
+establish trust. See [AI_COSTS.md](AI_COSTS.md) for exercise quality checks and receipt versioning.
 
 Configuration:
 

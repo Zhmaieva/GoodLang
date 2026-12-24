@@ -33,6 +33,21 @@ test("keys share across users and runtime models but separate language, level, r
         word: "sleep", meaning: "oversleep; sleep longer than intended"}}}), null);
 });
 
+test("approval reuse checks exact answers and context and survives a cache restart", async () => {
+    const repository = storage();
+    const cache = createGeneratedSentenceCache({repository});
+    await cache.get(options, async () => pair());
+    for (const bank of [cache, createGeneratedSentenceCache({repository})]) {
+        assert.deepEqual(await bank.approved(options, pair()), pair());
+        assert.equal(await bank.approved(options, {...pair(), en: ['A different answer.']}), null);
+        assert.equal(await bank.approved(options, {...pair(), context: 'Different context.'}), null);
+        assert.equal(await bank.approved(options, {...pair(), text: 'Different source.'}), null);
+        for (const change of [{targetLocale: 'pl-PL'}, {level: 'B1'}, {practice: {...options.practice, variantId: 'at'}}]) {
+            assert.equal(await bank.approved({...options, ...change}, pair()), null);
+        }
+    }
+});
+
 test("one validated generation serves other users without sharing answers, feedback or mutable objects", async () => {
     const repository = storage();
     const cache = createGeneratedSentenceCache({repository});

@@ -4,8 +4,8 @@
 | --- | --- |
 | First managed calibration task from the bundled initial catalogue | 0 |
 | Suitable generated exercise already in the shared sentence bank | 0 |
-| New exercise with a previously unseen pair | 1 generation + 1 quality review |
-| Generated pair already has a matching quality verdict | 1 generation, 0 quality-review calls |
+| Newly generated exercise without an exact approved match in the sentence bank | 1 generation + 1 quality review |
+| Generated exercise exactly matches an approved pair in the same sentence-bank target | 1 generation, 0 quality-review calls |
 | Answer matches a server-approved example | 0 checking calls |
 | Previously evaluated answer to the same trusted exercise content and target | 0 checking calls |
 | New non-matching answer | 1 combined evaluation |
@@ -37,15 +37,19 @@ Only validated model results or the server seed enter the shared dictionary. Cli
 levels and local record IDs cannot populate another user's dictionary data. Existing lexical metadata is not
 regenerated or rewritten on every use. The vocabulary metadata UI keeps its original practice history.
 
-## Reusing quality decisions
+## Exercise quality checks
 
-`translation_quality_v1` caches explicit `ok` and `reject` quality decisions for the exact source, all English
-examples, context, locale, target meaning/rule part, reviewer model and cache versions. Accepted evidence is
-expanded and normalized before storage, so numeric dictionary references cannot refer to a different word
-when dictionary order changes. Missing/invalid verdicts, unverified target-use annotations and transport
-errors remain retryable. Duplicate in-flight reviews share one call within a backend process.
-A cached rejection still rejects the pair; it never becomes a training exercise. Generating that pair again
-still costs one generation request, but the quality review is reused.
+After generation, the backend looks for an exact approved pair in the existing sentence bank. Source text,
+every English answer and context must match within the same cache version, language, level, target and
+grammar part or word sense. A match reuses stored target-use and grammar/vocabulary evidence without
+another quality-review call. Changed or unknown pairs receive a fresh review. Corrected dictionary targets
+continue through their own review rather than borrowing approval for a different target.
+Review verdicts are not stored in a separate collection or local cache. Rejected or invalid pairs are not
+delivered or added to the sentence bank. Approved evidence stays with the approved exercise and receipt.
+Serving a suitable exercise directly from the bank still needs neither generation nor quality review.
+
+The former `good_lang_translation_quality_v1` collection and local `translation_quality_v1.json` snapshot
+and archive are no longer used. Deploying this change does not delete existing stored data.
 
 ## Local confirmation and shared assessments
 
@@ -97,7 +101,7 @@ The dictionary and assessment banks use MongoDB collections `good_lang_vocabular
 lexical metadata have no time-based expiry (10,000 headword keys), as do completed assessments and
 feedback (3,000 keys). The assessment bank stores both correct answers and confirmed errors. Existing
 compatible records remain reusable after their former annual dictionary or 14-day assessment expiry.
-The receipt and quality banks also have no time-based expiry and use an append-only archive for local
+The receipt bank also has no time-based expiry and uses an append-only archive for local
 persistence. Bounded hot pools do not prune their durable records. On first access, each permanent bank
 removes its former `expiresAt_1` TTL index and unsets legacy
 `expiresAt` fields. New records have no expiry field. Other cache collections retain their configured
@@ -108,12 +112,12 @@ locks and word-update serialization are per process. As with the sentence bank, 
 on separate processes may still result in an extra generation/metadata call.
 
 - `AI_CACHE_DIR`: a writable snapshot directory; use a persistent volume in deployment.
-- `AI_CACHE_MONGO=false`: disable MongoDB for dictionary, assessment, receipt and quality banks. File and memory fallback remain.
+- `AI_CACHE_MONGO=false`: disable MongoDB for dictionary, assessment and receipt banks. File and memory fallback remain.
 - If unset, the MongoDB flag inherits `SENTENCE_CACHE_MONGO`.
 
 Bump `VOCABULARY_DICTIONARY_VERSION` when dictionary semantics/lexical calibration change, and
 `ASSESSMENT_CACHE_VERSION` when evaluation prompts, rules or response schema change. Change
-`TRANSLATION_QUALITY_VERSION` when reviewer rules/evidence change and `EXERCISE_RECEIPT_VERSION` when
+`EXERCISE_RECEIPT_VERSION` when
 receipt binding/schema changes. Sentence generation/quality changes use `SENTENCE_CACHE_VERSION` (now 2). The API key is loaded lazily when a model request is actually
 needed; reading existing dictionary data and confirming approved examples does not require an AI call.
 

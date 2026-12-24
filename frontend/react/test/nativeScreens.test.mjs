@@ -105,7 +105,11 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         let pending;
         await act(async()=>{pending=ui.controller.check();await Promise.resolve();});
         assert.equal(ui.counts().checks,1);
-        assert.ok(ui.nodes().some(node=>node.props.testID==='frog-evaluation-animation'));
+        const evaluationOverlay=ui.nodes().find(node=>node.props.testID==='frog-evaluation-animation');
+        assert.ok(evaluationOverlay);
+        assert.equal(evaluationOverlay.props.style.position,'absolute','The frog overlays the trainer without moving its content');
+        assert.equal(evaluationOverlay.props.style.bottom,0);
+        assert.equal(ui.nodes().find(node=>node.props.testID==='practice-editor').props.accessibilityElementsHidden,true);
         await ui.press(node=>node.props.accessibilityLabel==='Grammar');
         for (const catalogue of ['Grammar','Vocabulary']) {
             await ui.press(node=>node.props.accessibilityLabel===catalogue);

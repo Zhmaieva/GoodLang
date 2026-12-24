@@ -5,6 +5,7 @@ import AppShell from "../AppShell.jsx";
 import SiteHeader from "../SiteHeader.jsx";
 import TaskCard from "../training/TaskCard.jsx";
 import FrogEvaluationAnimation from "../animation/FrogEvaluationAnimation.jsx";
+import {withMinimumEvaluationDuration} from '../../../../resources/animations/minimumEvaluationDuration.mjs';
 import MobileAnswerFeedback from "../mobile/MobileAnswerFeedback.jsx";
 import useMobileLayout from "../mobile/useMobileLayout.js";
 import useExerciseViewport from "../mobile/useExerciseViewport.js";
@@ -40,7 +41,7 @@ function CampaignExercise({task, theme}) {
         requestRef.current = controller;
         setChecking(true); setError("");
         try {
-            const result = await callCampaignPracticeApi({id: task.id, answer}, {signal: controller.signal});
+            const result = await withMinimumEvaluationDuration(() => callCampaignPracticeApi({id: task.id, answer}, {signal: controller.signal}));
             if (controller.signal.aborted) return;
             setAssessment(result);
             recordCampaignOutcome(task.id, answer, result);
@@ -79,7 +80,7 @@ function CampaignExercise({task, theme}) {
             <SiteHeader theme={theme} />
             <div className="gl-practice-shell gl-campaign-shell">
                 <main className="gl-practice-main gl-campaign-main">
-                    <div className="gl-campaign-content"><section id="trainer">
+                    <div className="gl-campaign-content"><section id="trainer" className="gl-evaluation-host" aria-busy={checking}>
                         {error && <p className="gl-campaign-error" role="alert">{error}</p>}
                         <FrogEvaluationAnimation active={checking} />
                         {assessment ? <div className="gl-campaign-result">

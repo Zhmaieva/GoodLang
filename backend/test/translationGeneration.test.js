@@ -51,18 +51,7 @@ globalThis.fetch = async (_url, options) => {
         }]}],
     }), {headers: {"content-type": "application/json"}});
 };
-const {generateTranslationSample: generateTranslationSampleCore, evaluateAndCoach, quickEvaluateAnswer, OPENAI_EVALUATION_MODEL} = await import("../core/core.js");
-
-const {createTranslationQualityCache} = await import("../core/translationQualityCache.js");
-const {createPersistentValueCache} = await import("../core/persistentValueCache.js");
-let qualityCache;
-const freshQualityCache = () => {
-    const rows = new Map();
-    return createTranslationQualityCache({cache: createPersistentValueCache({namespace: "quality-unit", permanent: true,
-        repository: {read: async (key) => rows.has(key) ? [rows.get(key)] : [], save: async (row) => rows.set(row.key, row)}})});
-};
-beforeEach(() => {qualityCache = freshQualityCache();});
-const generateTranslationSample = (options) => generateTranslationSampleCore({...options, qualityCache});
+const {generateTranslationSample, evaluateAndCoach, quickEvaluateAnswer, OPENAI_EVALUATION_MODEL} = await import("../core/core.js");
 
 function lastPrompt(offset = -1) {
     return requests.at(offset).input.map((item) => item.content[0].text).join("\n");
@@ -337,7 +326,6 @@ test("generation repairs an incoherent sleep target to oversleep before validati
 test("a generation cannot claim ordinary sleep was tested by an oversleep example or a substring of overslept", async () => {
     const input = {practice: {focus: "word", target: {word: "sleep", meaning: "rest with your eyes closed"}, recentSentences: []}};
     for (const use of [{word: "oversleep", fragment: "overslept"}, {word: "sleep", fragment: "slept"}]) {
-        qualityCache = freshQualityCache();
         replies.push({text: "Я проспал.", en: ["I overslept."]}, {verdict: "ok", targetUses: [use]});
         await assert.rejects(generateTranslationSample(input), {code: "AI_PRACTICE_PAIR"});
     }
@@ -771,7 +759,6 @@ test("quality check sees the exact learner context and every English example", a
     assert.deepEqual(rejected.en, pair.en);
     assert.equal(rejected.reason, "Thicker and longer convey different properties.");
     assert.equal(rejected.focus, "word");
-    qualityCache = freshQualityCache();
     replies.push(pair, {});
     await assert.rejects(generateTranslationSample(input), { code: "AI_PRACTICE_PAIR" });
 });

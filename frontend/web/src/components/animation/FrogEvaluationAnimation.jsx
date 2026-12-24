@@ -1,5 +1,6 @@
 import {useEffect, useRef} from 'react';
 import {frogAnimation, frogFrameAt, frogFrames} from '../../../../resources/animations/frog-eating/frames.js';
+import './frog-evaluation.css';
 
 export default function FrogEvaluationAnimation({active}) {
     const imageRef = useRef(null);
@@ -19,7 +20,7 @@ export default function FrogEvaluationAnimation({active}) {
         const tick = () => {
             const frame = frogFrameAt(performance.now() - startedAt);
             if (frame !== currentFrame && imageRef.current) {
-                imageRef.current.src = frogFrames[frame];
+                imageRef.current.setAttribute('href', frogFrames[frame]);
                 currentFrame = frame;
             }
             request = requestAnimationFrame(tick);
@@ -27,7 +28,7 @@ export default function FrogEvaluationAnimation({active}) {
         const update = () => {
             cancelAnimationFrame(request);
             currentFrame = 0;
-            if (imageRef.current) imageRef.current.src = frogFrames[0];
+            if (imageRef.current) imageRef.current.setAttribute('href', frogFrames[0]);
             if (!motion.matches && !document.hidden) {
                 startedAt = performance.now();
                 request = requestAnimationFrame(tick);
@@ -43,13 +44,11 @@ export default function FrogEvaluationAnimation({active}) {
         };
     }, [active]);
     if (!active) return null;
-    return <div className="gl-frog-evaluation" role="status" aria-label="Checking your translation"
-        style={{position: 'relative', width: '100%', aspectRatio: `${frogAnimation.width} / ${frogAnimation.height}`,
-            overflow: 'hidden', flexShrink: 0, pointerEvents: 'none'}}>
-        <img ref={imageRef} src={frogFrames[0]} alt="" aria-hidden="true" draggable={false}
-            style={{position: 'absolute', display: 'block', maxWidth: 'none',
-                width: `${frogAnimation.sourceWidth / frogAnimation.width * 100}%`, height: 'auto',
-                left: `${frogAnimation.imageLeft / frogAnimation.width * 100}%`,
-                top: `${frogAnimation.imageTop / frogAnimation.height * 100}%`, transform: 'rotate(-90deg)'}} />
+    return <div className="gl-frog-evaluation" role="status" aria-label="Checking your translation">
+        <svg className="gl-frog-evaluation-viewport" aria-hidden="true" focusable="false"
+            viewBox={`0 0 ${frogAnimation.width} ${frogAnimation.height}`}>
+            <image ref={imageRef} href={frogFrames[0]} width={frogAnimation.sourceWidth} height={frogAnimation.sourceHeight}
+                transform={`translate(${frogAnimation.imageLeft + (frogAnimation.sourceWidth - frogAnimation.sourceHeight) / 2} ${frogAnimation.imageTop + (frogAnimation.sourceWidth + frogAnimation.sourceHeight) / 2}) rotate(-90)`} />
+        </svg>
     </div>;
 }

@@ -3,6 +3,7 @@ import {storage} from '../services/storage.mjs';
 import {accountStorageOwner} from '../services/api.mjs';
 import {configureLearningSync} from '../services/learningPlatform.mjs';
 import * as learning from '../generated/learning.mjs';
+import {withMinimumEvaluationDuration} from '../../../resources/animations/minimumEvaluationDuration.mjs';
 
 const SESSION_KEY = 'goodlang_native_practice_v1';
 const levelFor = rule => Object.entries(learning.LEVEL_RULES).find(([, rules]) => rules.includes(rule))?.[0] || 'A2';
@@ -165,13 +166,13 @@ export function createAppController({api, session, persistence, now = Date.now})
         setPractice({phase: 'checking', error: ''});
         const controller = new AbortController(); operations.add(controller);
         try {
-            const response = value.campaignId
-                ? await api.campaign({id: value.campaignId, version: learning.CAMPAIGN_EXERCISE_VERSION, answer}, {signal: controller.signal})
-                : await api.practice({practice: {...task.exercise, knownVocabulary: learning.buildVocabularyContext(answer,
+            const response = await withMinimumEvaluationDuration(() => value.campaignId
+                ? api.campaign({id: value.campaignId, version: learning.CAMPAIGN_EXERCISE_VERSION, answer}, {signal: controller.signal})
+                : api.practice({practice: {...task.exercise, knownVocabulary: learning.buildVocabularyContext(answer,
                     task.textToTranslate, task.exercise.target?.word, value.locale)},
                     rules: task.exercise.focus === 'grammar' ? [task.exercise.rule] : [],
                     translation: answer, textToTranslate: task.textToTranslate, task_type: '0', userLocale: value.locale,
-                    ...learning.getSeed()}, {signal: controller.signal});
+                    ...learning.getSeed()}, {signal: controller.signal}));
             if (run !== epoch) return;
             if (!response.assessment) throw new Error('The answer check was incomplete. Please try again.');
             const assessment = value.campaignId ? response.assessment : recordAssessment(task, response.assessment, {locale: value.locale, helped, now: now()});

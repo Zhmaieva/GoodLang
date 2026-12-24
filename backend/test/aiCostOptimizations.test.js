@@ -191,7 +191,7 @@ test("retired routes make no AI calls, and allLocales no longer requests transla
     assert.equal(requests.length, 1);
 });
 
-test("the quality review of an identical pair is reused across generation levels", async () => {
+test("generated pairs reuse exact approval from the sentence bank within the same target and level", async () => {
     const pair = {text: "Я купив парасольку.", en: ["I bought an umbrella."]};
     const practice = {focus: "grammar", rule: "ARTICLES", variantId: "indefinite"};
     replies.push(pair, {verdict: "ok", exampleEvidence: [{grammarChecks: [{rule: "ARTICLES", variantId: "indefinite", outcome: "correct", fragment: "an umbrella"}],
@@ -199,26 +199,40 @@ test("the quality review of an identical pair is reused across generation levels
     const first = await reply({rules: ["ARTICLES"], level: "A1", practice});
     assert.match(first.exercise.receiptKey, /^[a-f0-9]{64}$/);
     assert.equal(requests.length, 2);
-    replies.push(pair);
+    replies.push(pair, {verdict: "ok", exampleEvidence: [{grammarChecks: [{rule: "ARTICLES", variantId: "indefinite", outcome: "correct", fragment: "an umbrella"}],
+        usedWords: [{word: "umbrella", meaning: "a cover that protects you from rain", fragment: "umbrella", translation: "парасолька", level: "A2"}]}]});
     const second = await reply({rules: ["ARTICLES"], level: "A2", practice}, {account: "another-account"});
     assert.equal(second.textToTranslate, first.textToTranslate);
-    assert.equal(requests.length, 3, "only the second generation is paid; its review is cached");
+    assert.equal(requests.length, 4, "both generations require their own quality review");
     const checked = await reply({rules: second.rules, practice: {...second.exercise, examples: ["I buy umbrella."]},
         textToTranslate: second.textToTranslate, translation: "I bought an umbrella."});
     assert.equal(checked.assessment.grammar, "correct");
     assert.ok(checked.assessment.usedWords.some((item) => item.word === "umbrella"));
-    assert.equal(requests.length, 3, "the receipt uses the server's examples and approved incidental evidence");
+    assert.equal(requests.length, 4, "the receipt uses the server's examples and approved incidental evidence");
+    const {generateTranslationSample} = await import('../core/core.js');
+    replies.push(pair);
+    const regenerated = await generateTranslationSample({targetRules: ['ARTICLES'], level: 'A2', targetLocale: 'uk-UA',
+        practice: {...practice, recentSentences: []}});
+    assert.deepEqual(regenerated.en, pair.en);
+    assert.ok(regenerated.exampleEvidence[0].usedWords.some(item => item.word === 'umbrella'));
+    assert.equal(requests.length, 5, 'the regenerated approved pair needs no quality-review call');
+    replies.push({...pair, en: ['I bought the umbrella.']}, {verdict: 'reject', reason: 'Wrong target article.'});
+    await assert.rejects(generateTranslationSample({targetRules: ['ARTICLES'], level: 'A2', targetLocale: 'uk-UA',
+        practice: {...practice, recentSentences: []}}), {code: 'AI_PRACTICE_PAIR'});
+    assert.equal(requests.length, 7, 'changed English answers must receive a fresh review');
 });
 
-test("a repeated rejected pair pays for generation again but reuses the quality verdict", async () => {
+test("a repeated rejected pair is reviewed again without storing the quality verdict", async () => {
     const pair = {text: "Він купив ручка.", en: ["He bought a pen."]};
     const practice = {focus: "grammar", rule: "ARTICLES", variantId: "indefinite"};
     replies.push(pair, {verdict: "reject", reason: "Unnatural source."});
     assert.equal((await reply({rules: ["ARTICLES"], level: "B1", practice})).status, 422);
     assert.equal(requests.length, 2);
-    replies.push(pair);
+    replies.push(pair, {verdict: "reject", reason: "Unnatural source."});
     assert.equal((await reply({rules: ["ARTICLES"], level: "B1", practice})).status, 422);
-    assert.equal(requests.length, 3);
+    assert.equal(requests.length, 4);
+    const {readdir} = await import("node:fs/promises");
+    assert.equal((await readdir(directory)).some(name => name.startsWith("translation_quality")), false);
 });
 
 test("the bundled first task is checked with no generation, quality review or evaluation model call", async () => {

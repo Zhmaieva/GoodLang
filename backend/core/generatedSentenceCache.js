@@ -144,6 +144,16 @@ export function createGeneratedSentenceCache({repository = createTranslationSamp
         }
     }
 
+    async function approved(options, candidate) {
+        const target = identity(options);
+        if (!target) return null;
+        const matches = sample => sample.text === candidate.text
+            && (sample.context || '') === (candidate.context || '')
+            && JSON.stringify(sample.en) === JSON.stringify(candidate.en);
+        const entry = (pools.get(target.key) || []).find(entry => matches(entry.sample));
+        return entry ? structuredClone(entry.sample) : archived(target, matches);
+    }
+
     async function verified({exercise, source, locale}) {
         const initial = getVerifiedInitialTranslationSample({exercise, source, locale});
         if (initial) return {...initial, cacheKey: hash(JSON.stringify([
@@ -162,11 +172,12 @@ export function createGeneratedSentenceCache({repository = createTranslationSamp
         const entry = (pools.get(target.key) || []).find((entry) => matches(entry.sample));
         return entry ? structuredClone(entry.sample) : archived(target, matches);
     }
-    return {get, verified};
+    return {get, verified, approved};
 }
 
 const sharedCache = createGeneratedSentenceCache();
 export const getCachedTranslationSample = (options, generate) => sharedCache.get(options, generate);
 export const getVerifiedTranslationSample = (input) => sharedCache.verified(input);
+export const getApprovedTranslationSample = (options, candidate) => sharedCache.approved(options, candidate);
 
 export const recordTranslationReceipt = (input) => exerciseReceiptCache.record({...input, cacheVersion: SENTENCE_CACHE_VERSION});

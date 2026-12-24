@@ -13,9 +13,8 @@ import {selectPracticalGrammar} from "../../shared/grammarPriorities.mjs";
 import {findVocabularyRecord, legacyVocabularyTargetCorrection} from "../../shared/vocabularyRecords.mjs";
 import {VOCABULARY_USAGE_GUIDANCE, isCompatibleVocabularyUse, sameVocabularyUsageFamily, vocabularyUsageFamily, vocabularyDictionaryCandidates} from "../../shared/vocabularyUsage.mjs";
 import {getGrammarVariant, getGrammarVariants, grammarVariantEvidenceFits} from "../../shared/grammarVariants.mjs";
-import {vocabularyDictionary, dictionaryLocale, VOCABULARY_DICTIONARY_VERSION} from "./vocabularyDictionary.js";
-import {translationQualityCache} from "./translationQualityCache.js";
-import {SENTENCE_CACHE_VERSION, getVerifiedTranslationSample} from "./generatedSentenceCache.js";
+import {vocabularyDictionary, dictionaryLocale} from "./vocabularyDictionary.js";
+import {getApprovedTranslationSample, getVerifiedTranslationSample} from "./generatedSentenceCache.js";
 import {localExampleAssessment, practiceAssessmentCache} from "./practiceAssessmentCache.js";
 import {hasVocabularyLevelAssessment} from "../../shared/vocabularyLevels.mjs";
 import {normalizeApprovedExampleEvidence, expandDictionarySense} from "./approvedExampleEvidence.js";
@@ -371,10 +370,8 @@ function containsVocabularyFragment(text, fragment) {
     return false;
 }
 
-async function checkTranslationSample(input, cache = translationQualityCache) {
-    const outcome = await cache.review({...input, model: OPENAI_RUNTIME_MODEL,
-        cacheVersion: SENTENCE_CACHE_VERSION, dictionaryVersion: VOCABULARY_DICTIONARY_VERSION},
-        () => checkTranslationSampleWithAI(input));
+async function checkTranslationSample(input) {
+    const outcome = await checkTranslationSampleWithAI(input);
     if (outcome.verdict === "ok") {
         if (outcome.evidence.exampleEvidence) await vocabularyDictionary.observe(outcome.evidence.exampleEvidence.flatMap((item) => item.usedWords), input.locale);
         return outcome.evidence;
@@ -459,7 +456,6 @@ export async function generateTranslationSample({
     avoidSentence = "",
     vocabularyWord = null,
     practice = null,
-    qualityCache = translationQualityCache,
 }) {
     const focus = practice?.focus === "word" ? "word" : "grammar";
     const primaryRule = focus === "grammar" ? normalizeRuleList(targetRules)[0] : null;
@@ -574,8 +570,9 @@ ${practice ? `RECENT_SENTENCES: ${JSON.stringify(practice.recentSentences)}` : "
     }
 
     const context = practice ? String(parsed.context ?? "").trim().slice(0, 160) : "";
-    const verifiedUses = await checkTranslationSample({ locale: sourceLocale, text, context, en, focus, rule: primaryRule, variant,
-        target: resolvedTarget, ...(correctedTarget && {requestedTarget}) }, qualityCache);
+    const approved = !correctedTarget && await getApprovedTranslationSample({targetRules, level, targetLocale: sourceLocale, practice}, {text, context, en});
+    const verifiedUses = approved || await checkTranslationSample({ locale: sourceLocale, text, context, en, focus, rule: primaryRule, variant,
+        target: resolvedTarget, ...(correctedTarget && {requestedTarget}) });
     if (!verifiedUses) {
         throw Object.assign(new Error("The exercise did not pass the translation quality check."), { code: "AI_PRACTICE_PAIR" });
     }

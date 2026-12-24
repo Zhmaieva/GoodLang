@@ -1,13 +1,12 @@
 .gl-task-hints {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     align-items: flex-start;
     gap: 10px;
     min-width: 0;
     margin-top: 6px;
 }
 
-.gl-task-cue,
 .gl-task-hint-trigger,
 .gl-task-hint-panel {
     display: inline-flex;
@@ -33,8 +32,19 @@
 .gl-task-cue strong,
 .gl-task-hint-copy strong { font-weight: var(--font-weight-semibold); }
 
-.gl-task-hint-trigger { cursor: pointer; }
-.gl-task-hint-trigger:hover { filter: brightness(.97); }
+.gl-task-cue {
+    max-width: 100%;
+    color: var(--text);
+    font: var(--font-weight-regular) 14px/1.5 var(--gl-font-label);
+}
+
+.gl-task-hint-trigger {
+    min-height: 44px;
+    border: 1px solid var(--accent);
+    background: transparent;
+    cursor: pointer;
+}
+.gl-task-hint-trigger:hover { background: var(--accent-soft); }
 .gl-task-hint-trigger:focus-visible,
 .gl-task-hint-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
@@ -55,9 +65,7 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
-.gl-task-hint-copy .gl-task-hint-title { display: block; color: var(--accent); }
 .gl-task-hint-description { color: var(--text); line-height: 1.55; }
-.gl-task-hint-title + .gl-task-hint-description { margin-top: 4px; }
 .gl-task-hint-description strong { color: inherit; }
 .gl-task-hint-close {
     display: inline-flex;
