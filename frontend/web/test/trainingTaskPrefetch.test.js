@@ -208,6 +208,28 @@ test("a ready grammar exercise survives a new higher-priority error until it has
     assert.equal(chooseTranslationTargets({...settings, now: now + 2000}).rule, "ARTICLES");
 });
 
+test("preparing after evaluation uses the updated grammar priority and Continue consumes that task", async () => {
+    const now = Date.now();
+    const current = {id: 'onboarding-current', focus: 'grammar', rule: 'PAST_SIMPLE', sentence: 'Вчора я пішов у магазин.'};
+    const buffer = createTrainingTaskPrefetch();
+    recordTranslationShown(current, now);
+    recordTranslationOutcome(current, {meaning: 'correct', grammar: 'correct', otherGrammar: [
+        {rule: 'ARTICLES', outcome: 'incorrect'},
+    ]}, {now: now + 1000});
+    const evaluatedProgress = readTranslationPractice();
+    let calls = 0;
+    await buffer.start({cacheKey: 'onboarding-after-evaluation', afterId: current.id,
+        load: () => requestTranslationExercise({rulePool: ['PAST_SIMPLE', 'ARTICLES'], now: now + 1000, random: () => 0}, async practice => {
+            calls++;
+            assert.equal(practice.rule, 'ARTICLES', 'Selection sees the error recorded by the finished evaluation');
+            return {...task('onboarding-next'), exercise: {...practice, id: 'onboarding-next'}};
+        })});
+    assert.equal(calls, 1, 'The next request starts while feedback is displayed');
+    assert.deepEqual(readTranslationPractice(), evaluatedProgress, 'Preparation does not record an extra attempt');
+    assert.equal((await buffer.consume('onboarding-after-evaluation')).exercise.id, 'onboarding-next');
+    assert.equal(calls, 1, 'Continue reuses the prepared task');
+});
+
 test("a prepared exercise with an explicit access denial is not shown", async () => {
     const buffer = createTrainingTaskPrefetch();
     await buffer.start({cacheKey: "denied-prefetch", afterId: "current", load: async () => ({...task("denied"), allowed: false})});

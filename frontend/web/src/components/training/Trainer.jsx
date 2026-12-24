@@ -428,7 +428,9 @@ export default function Trainer({
             setMode(data.feedbackState.mode);
         } else if (assistanceRef.current === "revealed") displayTranslationExample(data.exercise);
         Promise.resolve().then(() => {
-            if (mountedRef.current) prefetchUpcomingTask(data);
+            if (mountedRef.current) prefetchUpcomingTask(data, {
+                afterEvaluation: data.feedbackState?.mode === "next" && !!data.feedbackState.assessment && !data.feedbackState.assessment.revealed,
+            });
         }).catch((error) => console.error("Next exercise preparation failed", error));
     }
 
@@ -642,9 +644,9 @@ export default function Trainer({
         return result;
     }
 
-    function prefetchUpcomingTask(data) {
+    function prefetchUpcomingTask(data, {afterEvaluation = false} = {}) {
         if (!data.exercise?.id || data.allowed === false || Number(data.taskType ?? 0) !== 0
-            || getRequestedTaskType() !== 0 || isCalibrationNow()) {
+            || getRequestedTaskType() !== 0 || (isCalibrationNow() && !afterEvaluation)) {
             upcomingTask.current.clear();
             return;
         }
@@ -655,7 +657,8 @@ export default function Trainer({
             const {seed, skip} = getSeed();
             return taskFromData(await fetchNextSentence({
                 nextLevel, nextRule, selectedDifficulty, seed, skip, overrideTaskType: 0,
-                suppressLimitState: true, avoidSentence: data.textToTranslate, afterExercise: data.exercise,
+                suppressLimitState: true, avoidSentence: data.textToTranslate,
+                afterExercise: afterEvaluation ? null : data.exercise,
             }));
         }});
     }
@@ -814,6 +817,7 @@ export default function Trainer({
 
         let evaluationAbortController = null;
         let limitResponse = null;
+        const evaluationWasCalibration = isCalibrationNow();
 
         try {
             setLoadError("");
@@ -912,6 +916,12 @@ export default function Trainer({
                 setIsDetailedFeedbackLoading(false);
                 setMode("next");
                 saveSeed({ seed, skip: data.skip ?? skip + 1 });
+                if (evaluationWasCalibration) {
+                    // Calibration needs this answer's updated progress before selecting the next target.
+                    Promise.resolve().then(() => {
+                        if (mountedRef.current) prefetchUpcomingTask({exercise, textToTranslate, taskType: 0}, {afterEvaluation: true});
+                    }).catch(error => console.error("Next exercise preparation failed", error));
+                }
                 onAnswerEvaluated();
                 return;
             }
