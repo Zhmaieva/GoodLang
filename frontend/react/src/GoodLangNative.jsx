@@ -11,20 +11,29 @@ import {colors as c} from './theme';
 import {parseAppLink} from './services/presentation.mjs';
 import {storage} from './services/storage.mjs';
 import {languages} from './services/languages.mjs';
+import {RULE_LABELS} from './generated/learning.mjs';
 const tabs = [{label: 'Practice', icon: 'create-outline'}, {label: 'Grammar', icon: 'book-outline'}, {label: 'Vocabulary', icon: 'albums-outline'}];
 export default function GoodLangNative({controller, api, speech, browser, initialTab = 'Practice'}) {
     const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
     const [tab, setTab] = useState(initialTab), [page, setPage] = useState(null), [modal, setModal] = useState(null),
         [keyboardOpen, setKeyboardOpen] = useState(false), [storageError, setStorageError] = useState(false);
     const insets = useSafeAreaInsets();
-    const selectTab = useCallback(next => {Keyboard.dismiss(); setPage(null); setModal(null); setTab(next);}, []);
+    const selectTab = useCallback(next => {
+        Keyboard.dismiss(); setPage(null); setModal(null); setTab(next);
+        if (next === 'Practice' && controller.getSnapshot().fixedRule) void controller.practiseAll();
+    }, [controller]);
     const openModal = type => {
         Keyboard.dismiss();
         if (type === 'language') {setModal(null); setPage({type: 'language', returnPage: page}); return;}
         setModal(typeof type === 'string' ? {type} : type);
     };
     const backFromLanguage = () => {Keyboard.dismiss(); setPage(page?.returnPage || null);};
-    const practise = rule => {selectTab('Practice'); if (rule) void controller.practiseRule(rule);};
+    const practise = rule => {
+        if (!rule) {selectTab('Practice'); return;}
+        Keyboard.dismiss(); setModal(null); setTab('Grammar'); setPage({type: 'rulePractice', id: rule});
+        void controller.practiseRule(rule);
+    };
+    const backToRule = () => {Keyboard.dismiss(); setPage({type: 'rule', id: page.id}); setTab('Grammar');};
     const close = () => {Keyboard.dismiss(); setModal(null);};
     useEffect(() => {
         const shown = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboardOpen(true));
@@ -35,7 +44,7 @@ export default function GoodLangNative({controller, api, speech, browser, initia
     useEffect(() => {
         const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
             if (modal) {close(); return true;}
-            if (page) {Keyboard.dismiss(); setPage(page.type === 'language' ? page.returnPage || null : null); return true;}
+            if (page) {Keyboard.dismiss(); setPage(page.type === 'rulePractice' ? {type: 'rule', id: page.id} : page.type === 'language' ? page.returnPage || null : null); return true;}
             if (tab !== 'Practice') {selectTab('Practice'); return true;}
             return false;
         });
@@ -62,9 +71,11 @@ export default function GoodLangNative({controller, api, speech, browser, initia
     if (!state.locale) return <SafeAreaView style={styles.root}><KeyboardAvoidingView style={{flex: 1}} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <LanguageScreen onboarding onSelect={locale => controller.setLocale(locale)} /></KeyboardAvoidingView></SafeAreaView>;
     const rulePage = page?.type === 'rule';
+    const rulePractice = page?.type === 'rulePractice';
+    const feedbackPage = !page && tab === 'Practice' && state.phase === 'feedback' && Boolean(state.assessment);
     const activeModal = state.limit ? {type: 'limit'} : modal;
     return <SafeAreaView edges={['top','left','right']} style={[styles.root, {backgroundColor: rulePage ? c.background : c.surface}]}>
-        {!rulePage && <View style={styles.header}>
+        {!rulePage && !rulePractice && !feedbackPage && <View style={styles.header}>
             {page?.type === 'language' ? <><IconButton name="chevron-back-outline" label="Back from language selection" onPress={backFromLanguage} /><Body weight="bold" style={{fontSize: 24, flex: 1}}>Language</Body></>
                 : page?.type === 'profile' ? <><IconButton name="chevron-back-outline" label="Back" onPress={() => setPage(null)} /><Body weight="bold" style={{fontSize: 24, flex: 1}}>Account</Body></>
                 : <Pressable accessibilityRole="button" accessibilityLabel="Go to GoodLang practice" onPress={() => selectTab('Practice')} style={{minHeight: 44, justifyContent: 'center'}}>
@@ -72,15 +83,22 @@ export default function GoodLangNative({controller, api, speech, browser, initia
             {!page && <Pressable accessibilityRole="button" accessibilityLabel="Profile and settings" onPress={() => openModal('settings')} style={styles.avatar}>
                 <Icon name="person-circle-outline" size={30} color="#fff" /></Pressable>}
         </View>}
+        {rulePractice && <View style={{paddingHorizontal: 20, paddingTop: 4, paddingBottom: 8, backgroundColor: c.background}}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Back to rule" onPress={backToRule} style={{flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 5}}>
+                <Icon name="chevron-back-outline" size={20} color={c.muted} /><Body ui muted style={{fontSize: 15}}>Back to rule</Body>
+            </Pressable>
+            <Body weight="bold" accessibilityRole="header" style={{fontSize: 23, lineHeight: 30}}>{RULE_LABELS[page.id] || page.id}</Body>
+            <Body ui muted style={{fontSize: 13, lineHeight: 21}}>Rule practice</Body>
+        </View>}
         {storageError && <Pressable accessibilityRole="button" onPress={() => storage.retry()} style={{paddingHorizontal: 20, paddingVertical: 8, backgroundColor: '#fbece7'}}>
             <Body ui style={{fontSize: 12, color: c.error}}>Progress hasn’t saved to this device. Tap to retry.</Body></Pressable>}
-        <KeyboardAvoidingView style={{flex: 1, backgroundColor: c.background}} enabled={Platform.OS !== 'ios' || Boolean(page) || tab === 'Practice'} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}>
+        <KeyboardAvoidingView style={{flex: 1, backgroundColor: c.background}} enabled={Platform.OS !== 'ios' || Boolean(page) || tab === 'Practice'} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={0}>
             {rulePage ? <RuleScreen id={page.id} state={state} onBack={() => {setPage(null); setTab('Grammar');}} onPractice={() => practise(page.id)} />
                 : page?.type === 'language' ? <SafeAreaView edges={['bottom']} style={{flex: 1, backgroundColor: c.surface}}>
                     <LanguageScreen fullScreen locale={state.locale} onSelect={locale => {backFromLanguage(); void controller.setLocale(locale);}} />
                 </SafeAreaView>
                 : page?.type === 'profile' ? <ProfileScreen state={state} controller={controller} onModal={openModal} />
-                    : tab === 'Practice' ? <PracticeScreen state={state} controller={controller} speech={speech} keyboardOpen={keyboardOpen} />
+                    : (rulePractice || tab === 'Practice') ? <PracticeScreen state={state} controller={controller} speech={speech} keyboardOpen={keyboardOpen} />
                         : <CatalogueScreen key={tab} kind={tab} state={state} onRule={id => openModal({type: 'quickRule', id})} onPractise={() => practise()}
                             onWord={word => openModal({type: 'word', word})} />}
         </KeyboardAvoidingView>

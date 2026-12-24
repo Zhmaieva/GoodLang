@@ -1,24 +1,42 @@
-import React, {useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View} from 'react-native';
 import {Body, Button, EmptyState, ErrorMessage, Icon, IconButton, Skeleton} from '../components/ui';
 import Feedback from '../components/Feedback';
+import FrogEvaluationAnimation from '../components/FrogEvaluationAnimation';
 import {colors as c, fonts} from '../theme';
-import {getGrammarHintPolicy, isPhrasalVerbExercise, RULE_LABELS} from '../generated/learning.mjs';
+import {getGrammarHintPolicy, isPhrasalVerbExercise} from '../generated/learning.mjs';
 export default function PracticeScreen({state, controller, speech, keyboardOpen = false}) {
-    const [focused, setFocused] = useState(false);
+    const [focused, setFocused] = useState(false), [editorHeight, setEditorHeight] = useState(0), [textHeight, setTextHeight] = useState(0);
+    const editorRef = useRef(null), inputFrame = useRef(null), scrollOffset = useRef(0);
+    // Fit the field inside the editor. Its native scrolling keeps the caret visible
+    // when an answer is taller than the space above the fixed Check answer button.
+    const compactHeight = Math.max(72, Math.min(Math.max(96, textHeight), editorHeight ? editorHeight - 4 : 260, 260));
+    const keepAnswerVisible = useCallback(() => {
+        if (!keyboardOpen || !focused || !editorHeight || !inputFrame.current) return;
+        const {y, height} = inputFrame.current;
+        const offset = scrollOffset.current;
+        const next = Math.max(0, y + height + 4 > offset + editorHeight ? y + height + 4 - editorHeight : y < offset ? y : offset);
+        if (next !== offset) {
+            scrollOffset.current = next;
+            editorRef.current?.scrollTo({y: next, animated: false});
+        }
+    }, [keyboardOpen, focused, editorHeight]);
+    useEffect(() => {keepAnswerVisible();}, [keepAnswerVisible, textHeight]);
     const {task, phase} = state, loading = ['idle','loading'].includes(phase), checking = phase === 'checking';
     const exercise = task?.exercise;
     const policy = exercise?.focus === 'grammar' ? getGrammarHintPolicy(exercise.rule, {variantId: exercise.variantId, examples: exercise.examples}) : null;
     const phrasal = isPhrasalVerbExercise(exercise);
     const hasHint = task?.hint && (exercise?.focus === 'grammar' || exercise?.focus === 'campaign');
     return <View style={styles.screen}>
-        {state.fixedRule && <Pressable accessibilityRole="button" onPress={() => controller.practiseAll()} style={styles.scope}>
-            <Icon name="chevron-back-outline" size={17} color={c.muted} /><Body ui muted style={{fontSize: 13}}>All practice · {RULE_LABELS[state.fixedRule]}</Body></Pressable>}
         {state.phase === 'feedback' && state.assessment ? <><ErrorMessage>{state.error}</ErrorMessage><Feedback state={state} controller={controller} speech={speech} /></>
             : phase === 'error' && !task ? <ScrollView contentContainerStyle={{paddingTop: 24}}><EmptyState icon="cloud-offline-outline" title="Let’s try that again"
                 description={state.error} action="Try again" onAction={() => controller.retryLoading()} /></ScrollView>
                 : <View style={styles.content}>
-                    <ScrollView keyboardShouldPersistTaps="handled" style={styles.editor} contentContainerStyle={styles.editorContent} automaticallyAdjustKeyboardInsets={false}>
+                    {checking && <FrogEvaluationAnimation />}
+                    <ScrollView ref={editorRef} testID="practice-editor" keyboardShouldPersistTaps="handled" style={styles.editor}
+                        contentContainerStyle={styles.editorContent} automaticallyAdjustKeyboardInsets={false} automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never"
+                        onLayout={({nativeEvent}) => setEditorHeight(nativeEvent.layout.height)}
+                        onScroll={({nativeEvent}) => {scrollOffset.current = nativeEvent.contentOffset.y;}} scrollEventThrottle={16}>
                     <View style={styles.prompt}>
                         {loading ? <Skeleton /> : <>
                             {!!exercise?.context && <Body muted style={{fontSize: 14}}>{exercise.context}</Body>}
@@ -32,11 +50,20 @@ export default function PracticeScreen({state, controller, speech, keyboardOpen 
                                 <Icon name="bulb-outline" size={19} color={c.accent} /><Body ui weight="semibold" style={styles.hintTitle}>Show hint</Body></Pressable>)}
                         </>}
                     </View>
-                    <TextInput testID="translation-input" accessibilityLabel="Your English translation" multiline textAlignVertical="top"
+                    <TextInput testID="translation-input" accessibilityLabel="Your English translation" multiline scrollEnabled textAlignVertical="top"
+                        onContentSizeChange={({nativeEvent}) => setTextHeight(nativeEvent.contentSize.height)}
+                        onSelectionChange={keepAnswerVisible}
+                        onLayout={({nativeEvent}) => {
+                            const previous = inputFrame.current;
+                            inputFrame.current = nativeEvent.layout;
+                            // Expanding a hint should not force it back offscreen. Reveal the
+                            // field when it grows; selection and viewport changes also reveal it.
+                            if (!previous || previous.height !== nativeEvent.layout.height) keepAnswerVisible();
+                        }}
                         value={state.answer} onChangeText={answer => controller.setAnswer(answer)} editable={!loading && !checking} maxLength={199}
                         placeholder="Translate into English..." placeholderTextColor={c.muted} autoCorrect={false} spellCheck={false} autoCapitalize="sentences"
                         onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-                        style={[styles.answer, keyboardOpen && styles.compactAnswer, focused && {borderColor: c.accent}]} />
+                        style={[styles.answer, keyboardOpen && [styles.compactAnswer, {height: compactHeight}], focused && {borderColor: c.accent}]} />
                     <ErrorMessage>{state.error}</ErrorMessage>
                     </ScrollView>
                     <View style={styles.footer}>
@@ -54,7 +81,7 @@ export default function PracticeScreen({state, controller, speech, keyboardOpen 
 const styles = StyleSheet.create({screen: {flex: 1, width: '100%', maxWidth: 740, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16},
     content: {flex: 1, minHeight: 0, gap: 12}, editor: {flex: 1, minHeight: 0}, editorContent: {flexGrow: 1, gap: 16, paddingBottom: 4},
     footer: {flexShrink: 0, gap: 8}, prompt: {paddingTop: 8, paddingBottom: 8, gap: 18}, sentence: {fontSize: 25, lineHeight: 34},
-    compactAnswer: {minHeight: 72},
+    compactAnswer: {flex: 0, minHeight: 72},
     answer: {minHeight: 120, maxHeight: 260, flex: 1, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: 18,
         padding: 16, fontFamily: fonts.medium, fontSize: 18, lineHeight: 28, color: c.text},
     required: {flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', maxWidth: '100%', paddingHorizontal: 13, paddingVertical: 9, backgroundColor: c.accentSoft, borderRadius: 13},

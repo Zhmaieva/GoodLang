@@ -13,10 +13,11 @@ import {createInitialTranslationTask} from '../src/generated/learning.mjs';
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const app = fileURLToPath(new URL('../', import.meta.url));
 const nativeMock = `import React from 'react';
-export const View='View',Text='Text',TextInput='TextInput',Pressable='Pressable',ScrollView='ScrollView',ActivityIndicator='ActivityIndicator',KeyboardAvoidingView='KeyboardAvoidingView',Modal='Modal';
+export const View='View',Text='Text',TextInput='TextInput',Pressable='Pressable',ScrollView='ScrollView',ActivityIndicator='ActivityIndicator',KeyboardAvoidingView='KeyboardAvoidingView',Modal='Modal',Image='Image';
 export const StyleSheet={create:x=>x,absoluteFill:{position:'absolute'}};
 export const Platform={OS:'PLATFORM'};export const useWindowDimensions=()=>({width:390,height:844});
 const subscribe=()=>({remove(){}});
+export const AppState={currentState:'active',addEventListener:subscribe};
 const keyboardListeners=new Map();
 export const Keyboard={dismiss(){},addListener(name,callback){keyboardListeners.set(name,callback);return {remove(){keyboardListeners.delete(name);}};},emit(name){keyboardListeners.get(name)?.();}},BackHandler={addEventListener:subscribe};
 export const Linking={getInitialURL:async()=>null,addEventListener:subscribe,openURL:async()=>{}};
@@ -29,7 +30,7 @@ async function renderNative(platform) {
     await mkdir(path.join(app, 'node_modules/.cache'), {recursive:true});
     const directory = await mkdtemp(path.join(app, 'node_modules/.cache/goodlang-native-'));
     const outfile = path.join(directory,'screens.cjs');
-    await build({stdin:{contents:`export {default} from '${app}/src/GoodLangNative.jsx';export {Keyboard as keyboard} from 'react-native';export {CatalogueScreen} from '${app}/src/screens/CatalogueScreens.jsx';`,resolveDir:app,loader:'jsx'},outfile,bundle:true,platform:'node',format:'cjs',jsx:'automatic',external:['react','react/jsx-runtime'],
+    await build({stdin:{contents:`export {default} from '${app}/src/GoodLangNative.jsx';export {Keyboard as keyboard} from 'react-native';export {CatalogueScreen} from '${app}/src/screens/CatalogueScreens.jsx';export {default as Feedback} from '${app}/src/components/Feedback.jsx';`,resolveDir:app,loader:'jsx'},outfile,bundle:true,platform:'node',format:'cjs',jsx:'automatic',external:['react','react/jsx-runtime'],loader:{'.png':'dataurl'},
         plugins:[{name:'native-hosts',setup(builder){
             builder.onResolve({filter:/^react-native$/},()=>({path:'native',namespace:'hosts'}));
             builder.onResolve({filter:/^react-native-safe-area-context$/},()=>({path:'safe',namespace:'hosts'}));
@@ -39,7 +40,7 @@ async function renderNative(platform) {
                 ? `export const SafeAreaView='SafeAreaView'; export const useSafeAreaInsets=()=>({top:24,bottom:24,left:0,right:0});`
                 : `export default 'Ionicons';`,loader:'js'}));
         }}]});
-    const {default:Native,keyboard,CatalogueScreen} = createRequire(outfile)(outfile);
+    const {default:Native,keyboard,CatalogueScreen,Feedback} = createRequire(outfile)(outfile);
     await storage.hydrate({read:async()=>JSON.stringify({localization:'uk-UA'}),write:async()=>{}});
     let generation=0, checks=0, finish;
     const api={token:async()=> 'test',account:async()=>({status:'free',email:null}),practice:async params=>{
@@ -48,22 +49,24 @@ async function renderNative(platform) {
     }};
     const controller=createAppController({api,session:{get:async()=>({owner:'qa'})},persistence:{open:async()=>{}}});
     await controller.boot(); await new Promise(resolve=>setImmediate(resolve));
-    let tree; await act(async()=>{tree=renderer.create(React.createElement(Native,{controller,api}));});
+    const scrolls=[];
+    let tree; await act(async()=>{tree=renderer.create(React.createElement(Native,{controller,api}),{createNodeMock:node=>node.props.testID==='practice-editor'?{scrollTo:options=>scrolls.push(options)}:null});});
     const nodes = () => tree.root.findAll(node=>typeof node.type==='string');
     const text = node => typeof node==='string'?node:(node.children||[]).map(text).join('');
     const output = () => JSON.stringify(tree.toJSON());
     const press = async predicate => {const node=nodes().find(node=>node.type==='Pressable'&&predicate(node));assert.ok(node,'Native action exists');await act(async()=>{await node.props.onPress();});};
-    return {tree,controller,api,keyboard,CatalogueScreen,output,nodes,text,press,directory,counts:()=>({generation,checks}),finish:assessment=>finish({assessment}),cleanup:async()=>{await act(async()=>{tree.unmount();controller.dispose();});await rm(directory,{recursive:true,force:true});}};
+    return {tree,controller,api,keyboard,CatalogueScreen,Feedback,scrolls,output,nodes,text,press,directory,counts:()=>({generation,checks}),finish:assessment=>finish({assessment}),cleanup:async()=>{await act(async()=>{tree.unmount();controller.dispose();});await rm(directory,{recursive:true,force:true});}};
 }
 for(const platform of ['ios','android'])test(`${platform}: native tabs preserve pending checks and feedback; rule and profile navigation work`,async()=>{
     const ui=await renderNative(platform);
     try{
         const input=ui.nodes().find(node=>node.type==='TextInput'&&node.props.testID==='translation-input');assert.ok(input);
+        assert.equal(ui.nodes().some(node=>node.props.testID==='frog-evaluation-animation'),false);
         assert.equal(ui.nodes().find(node=>node.type==='KeyboardAvoidingView').props.behavior,platform==='ios'?'padding':'height');
         await act(async()=>{input.props.onChangeText('I went to the shop yesterday.');});
         await act(async()=>{input.props.onFocus();ui.keyboard.emit(platform==='ios'?'keyboardWillShow':'keyboardDidShow');});
         const avoiding=ui.nodes().find(node=>node.type==='KeyboardAvoidingView');
-        assert.equal(avoiding.props.keyboardVerticalOffset,platform==='ios'?24:0);
+        assert.equal(avoiding.props.keyboardVerticalOffset,0,'The layout already includes the header and top safe area');
         assert.equal(ui.nodes().filter(node=>node.props.accessibilityRole==='tab').length,0);
         await ui.press(node=>node.props.accessibilityLabel==='Show hint');
         const hint=ui.nodes().find(node=>node.props.testID==='hint-panel');assert.ok(hint);
@@ -71,6 +74,27 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         const editor=ui.nodes().find(node=>node.type==='ScrollView'&&node.props.contentContainerStyle?.flexGrow===1);
         assert.ok(editor,'Long prompt, full hint and answer share a scrollable editor');
         assert.equal(editor.props.style.maxHeight,undefined,'The editor has no percentage height cap');
+        const translationInput=()=>ui.nodes().find(node=>node.props.testID==='translation-input');
+        await act(async()=>{editor.props.onLayout({nativeEvent:{layout:{height:200}}});});
+        await act(async()=>{translationInput().props.onLayout({nativeEvent:{layout:{y:210,height:96}}});});
+        assert.equal(ui.scrolls.at(-1).y,110,'The complete answer field scrolls above the fixed footer');
+        await act(async()=>{translationInput().props.onContentSizeChange({nativeEvent:{contentSize:{height:172}}});});
+        await act(async()=>{translationInput().props.onLayout({nativeEvent:{layout:{y:210,height:172}}});});
+        assert.equal(ui.scrolls.at(-1).y,186,'Adding lines reveals the growing answer');
+        await act(async()=>{translationInput().props.onContentSizeChange({nativeEvent:{contentSize:{height:600}}});});
+        const answerStyle=Object.assign({},...translationInput().props.style.flat(Infinity));
+        assert.equal(answerStyle.height,196,'Long answers fit the measured editor viewport');
+        assert.equal(translationInput().props.scrollEnabled,true,'Native text scrolling keeps a long-answer caret visible');
+        await act(async()=>{translationInput().props.onLayout({nativeEvent:{layout:{y:210,height:196}}});});
+        assert.equal(ui.scrolls.at(-1).y,210);
+        // Opening a larger hint must leave it available to read rather than
+        // immediately scrolling it out of view again.
+        const scrollCount=ui.scrolls.length;
+        await act(async()=>{translationInput().props.onLayout({nativeEvent:{layout:{y:280,height:196}}});});
+        assert.equal(ui.scrolls.length,scrollCount);
+        await act(async()=>{translationInput().props.onSelectionChange();});
+        assert.equal(ui.scrolls.at(-1).y,280,'Returning to typing reveals the answer after reading a hint');
+
         assert.equal(ui.controller.getSnapshot().answer,'I went to the shop yesterday.');
         const checkButton=ui.nodes().find(node=>node.props.testID==='check-answer');
         assert.ok(checkButton);let ancestor=checkButton.parent;
@@ -81,6 +105,7 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         let pending;
         await act(async()=>{pending=ui.controller.check();await Promise.resolve();});
         assert.equal(ui.counts().checks,1);
+        assert.ok(ui.nodes().some(node=>node.props.testID==='frog-evaluation-animation'));
         await ui.press(node=>node.props.accessibilityLabel==='Grammar');
         for (const catalogue of ['Grammar','Vocabulary']) {
             await ui.press(node=>node.props.accessibilityLabel===catalogue);
@@ -98,13 +123,30 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         assert.match(ui.output(),/I went to the shop yesterday/);
         await act(async()=>{ui.finish({meaning:'correct',grammar:'correct',word:'untested',feedback:'PRAISE MUST BE HIDDEN',grammarChecks:[{rule:'PAST_SIMPLE',variantId:'irregular',outcome:'correct',fragment:'went'}]});await pending;});
         assert.match(ui.output(),/Translation accepted/);assert.doesNotMatch(ui.output(),/PRAISE MUST BE HIDDEN/);
+        assert.equal(ui.nodes().some(node=>node.props.testID==='frog-evaluation-animation'),false);
         await ui.press(node=>node.props.accessibilityLabel==='Grammar');
         await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node).includes('Be from (nationality)'));
         assert.match(ui.output(),/Full explanation/);
         await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node)==='Full explanation');
         assert.match(ui.output(),/Be from/);assert.ok(ui.nodes().some(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Back to Grammar'));
+        const general=ui.controller.getSnapshot();
+        await ui.press(node=>node.type==='Pressable'&&ui.text(node)==='Practise this rule');
+        await act(async()=>{await new Promise(resolve=>setImmediate(resolve));});
+        const ruleId=ui.controller.getSnapshot().fixedRule;
+        assert.ok(ruleId);assert.match(ui.output(),/Rule practice/);assert.doesNotMatch(ui.output(),/All practice ·/);
+        assert.equal(ui.nodes().find(node=>node.props.accessibilityRole==='tab'&&node.props.accessibilityLabel==='Grammar').props.accessibilityState.selected,true);
+        await act(async()=>{await ui.controller.continue();});
+        assert.equal(ui.controller.getSnapshot().fixedRule,ruleId,'Continue stays within the chosen rule');
+        await ui.press(node=>node.props.accessibilityLabel==='Back to rule');
+        assert.ok(ui.nodes().some(node=>node.props.accessibilityLabel==='Back to Grammar'));
         await ui.press(node=>node.props.accessibilityLabel==='Back to Grammar');
         await ui.press(node=>node.props.accessibilityLabel==='Practice');assert.match(ui.output(),/Translation accepted/);
+        assert.equal(ui.controller.getSnapshot().fixedRule,null);
+        assert.equal(ui.controller.getSnapshot().answer,general.answer);
+        assert.deepEqual(ui.controller.getSnapshot().assessment,general.assessment);
+
+        assert.equal(ui.nodes().some(node=>node.props.accessibilityLabel==='Profile and settings'),false,'Feedback uses the full height without the main header');
+        await ui.press(node=>node.props.accessibilityLabel==='Grammar');
         await ui.press(node=>node.props.accessibilityLabel==='Profile and settings');
         await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node).includes('Account and subscription'));
         assert.match(ui.output(),/My profile/);
@@ -129,7 +171,7 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         await ui.press(node=>node.props.accessibilityLabel==='Close dialog');
         await ui.press(node=>node.props.accessibilityLabel==='Practice');
         const prepared=ui.counts().generation;await ui.press(node=>node.props.testID==='continue');
-        assert.equal(ui.counts().generation,prepared);assert.equal(ui.controller.getSnapshot().phase,'answer');
+        assert.equal(ui.counts().generation,prepared+1,'Changing practice context discards its pending prefetch');assert.equal(ui.controller.getSnapshot().phase,'answer');
         assert.doesNotMatch(ui.output(),/WebView|iframe/);
     }finally{await ui.cleanup();}
 });
@@ -151,4 +193,26 @@ test('Vocabulary defaults to weak words, shows all when none remain, and respect
         state={...state,words:[...words]};await act(async()=>{list.update(screen());});assert.equal(toggle().props.accessibilityState.selected,false);
         await act(async()=>{list.update(screen('Grammar'));});assert.equal(toggle().props.accessibilityState.selected,false);
     }finally{if(list)await act(async()=>list.unmount());await ui.cleanup();}
+});
+
+test('Feedback groups corrections beside outlined categories, pins actions, and suppresses accepted-answer commentary',async()=>{
+    const ui=await renderNative('ios');let feedback;
+    try {
+        const state={...ui.controller.getSnapshot(),answer:'We lost the train because there was huge traffic jams.',assessment:{
+            meaning:'incorrect',grammar:'incorrect',correctAnswer:'We missed the train because there were huge traffic jams.',
+            naturalAnswer:'We missed our train because of heavy traffic.',
+            grammarChecks:[{outcome:'incorrect',fragment:'was',correction:'were',explanation:'Jams is plural.'}],
+            otherWords:[{kind:'word_fit',fragment:'lost',correction:'missed',explanation:'You miss a train.'}],
+        }};
+        await act(async()=>{feedback=renderer.create(React.createElement(ui.Feedback,{state,controller:ui.controller}));});
+        const output=()=>JSON.stringify(feedback.toJSON());
+        assert.match(output(),/CORRECT/);assert.match(output(),/MORE NATURAL/);
+        assert.match(output(),/Jams is plural/);assert.match(output(),/You miss a train/);
+        assert.equal(feedback.root.findAll(node=>node.props.testID==='feedback-your-answer').length,1);
+        const button=feedback.root.findAll(node=>node.type==='Pressable'&&node.props.testID==='continue')[0];
+        for(let node=button.parent;node;node=node.parent)assert.notEqual(node.type,'ScrollView','Actions stay outside scrolling feedback');
+        await act(async()=>{feedback.update(React.createElement(ui.Feedback,{state:{...state,assessment:{meaning:'correct',grammar:'correct',feedback:'PRAISE MUST BE HIDDEN',naturalAnswer:'OPTIONAL SUGGESTION MUST BE HIDDEN'}},controller:ui.controller}));});
+        assert.match(output(),/Translation accepted/);
+        assert.doesNotMatch(output(),/PRAISE MUST BE HIDDEN|OPTIONAL SUGGESTION MUST BE HIDDEN|MORE NATURAL/);
+    } finally {if(feedback)await act(async()=>feedback.unmount());await ui.cleanup();}
 });

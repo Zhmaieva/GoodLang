@@ -181,3 +181,38 @@ test('signed-in authentication failures never silently replace the account', asy
     await assert.rejects(api.account(),error=>error.status===401&&error.message.includes('sign in again'));
     assert.equal(calls,1);assert.equal((await session.get()).owner,'account:42');
 });
+
+test('loading another sentence clears the previous translation immediately', async () => {
+    const f = await fixture();
+    try {
+        f.controller.setAnswer('We are going to the movies tonight.');
+        const original = f.api.practice; let release;
+        f.api.practice = params => new Promise(resolve => {release = () => resolve(original(params));});
+        const pending = f.controller.another(); await tick();
+        const loading = f.controller.getSnapshot();
+        assert.equal(loading.phase, 'loading'); assert.equal(loading.answer, '');
+        assert.equal(loading.task, null); assert.equal(loading.assessment, null);
+        release(); await pending;
+        assert.equal(f.controller.getSnapshot().phase, 'answer');
+        assert.equal(f.controller.getSnapshot().answer, '');
+        assert.ok(f.controller.getSnapshot().task);
+    } finally {f.controller.dispose();}
+});
+test('failed next-sentence loading restores the previous feedback and answer', async () => {
+    const f = await fixture();
+    try {
+        let rejectNext;
+        const original = f.api.practice;
+        f.api.practice = params => params.textToTranslate ? original(params) : new Promise((_resolve,reject) => {rejectNext=reject;});
+        f.controller.setAnswer('I went to the shop yesterday.');
+        const checking = f.controller.check(); await tick(); f.finish(correct); await checking; await tick();
+        const before = f.controller.getSnapshot();
+        const pending = f.controller.continue(); await tick();
+        assert.equal(f.controller.getSnapshot().answer, '');
+        rejectNext(Error('Connection lost')); await pending;
+        const restored = f.controller.getSnapshot();
+        assert.equal(restored.phase, 'feedback'); assert.equal(restored.answer, before.answer);
+        assert.deepEqual(restored.task, before.task); assert.deepEqual(restored.assessment, before.assessment);
+        assert.match(restored.error, /Connection lost/);
+    } finally {f.controller.dispose();}
+});

@@ -4,6 +4,7 @@ import {CAMPAIGN_EXERCISES, getCampaignExercise} from "../../../../../shared/cam
 import AppShell from "../AppShell.jsx";
 import SiteHeader from "../SiteHeader.jsx";
 import TaskCard from "../training/TaskCard.jsx";
+import FrogEvaluationAnimation from "../animation/FrogEvaluationAnimation.jsx";
 import MobileAnswerFeedback from "../mobile/MobileAnswerFeedback.jsx";
 import useMobileLayout from "../mobile/useMobileLayout.js";
 import useExerciseViewport from "../mobile/useExerciseViewport.js";
@@ -80,6 +81,7 @@ function CampaignExercise({task, theme}) {
                 <main className="gl-practice-main gl-campaign-main">
                     <div className="gl-campaign-content"><section id="trainer">
                         {error && <p className="gl-campaign-error" role="alert">{error}</p>}
+                        <FrogEvaluationAnimation active={checking} />
                         {assessment ? <div className="gl-campaign-result">
                             <h1 className="gl-answer-accessible-summary">{status}</h1>
                             <MobileAnswerFeedback source={task.source} answer={answer} revealed={assessment.revealed} accepted={accepted}

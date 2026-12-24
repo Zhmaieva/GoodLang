@@ -1,7 +1,7 @@
 import {backgroundTasks} from "../core/backgroundTasks.js";
 import assert from "node:assert/strict";
 import test, {after, beforeEach, afterEach} from "node:test";
-import {mkdtemp, readFile, rm} from "node:fs/promises";
+import {mkdtemp, rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 
@@ -10,13 +10,13 @@ const requests = [];
 const replies = [];
 const originalFetch = globalThis.fetch;
 const originalApiKey = process.env.OPENAI_API_KEY;
-const originalLogPath = process.env.TRANSLATION_REJECTION_LOG_PATH;
+const originalRejectionLogging = process.env.LOG_TRANSLATION_REJECTIONS;
 const originalCachePath = process.env.SENTENCE_CACHE_PATH;
 const originalCacheMongo = process.env.SENTENCE_CACHE_MONGO;
 const originalAiCacheDir = process.env.AI_CACHE_DIR;
 const originalAiCacheMongo = process.env.AI_CACHE_MONGO;
 const logDirectory = await mkdtemp(join(tmpdir(), "goodlang-rejections-"));
-process.env.TRANSLATION_REJECTION_LOG_PATH = join(logDirectory, "rejected.jsonl");
+process.env.LOG_TRANSLATION_REJECTIONS = "false";
 process.env.SENTENCE_CACHE_PATH = join(logDirectory, "sentences.json");
 process.env.SENTENCE_CACHE_MONGO = "false";
 process.env.AI_CACHE_DIR = logDirectory;
@@ -27,8 +27,8 @@ after(async () => {
     globalThis.fetch = originalFetch;
     if (originalApiKey === undefined) delete process.env.OPENAI_API_KEY;
     else process.env.OPENAI_API_KEY = originalApiKey;
-    if (originalLogPath === undefined) delete process.env.TRANSLATION_REJECTION_LOG_PATH;
-    else process.env.TRANSLATION_REJECTION_LOG_PATH = originalLogPath;
+    if (originalRejectionLogging === undefined) delete process.env.LOG_TRANSLATION_REJECTIONS;
+    else process.env.LOG_TRANSLATION_REJECTIONS = originalRejectionLogging;
     if (originalCachePath === undefined) delete process.env.SENTENCE_CACHE_PATH;
     else process.env.SENTENCE_CACHE_PATH = originalCachePath;
     if (originalCacheMongo === undefined) delete process.env.SENTENCE_CACHE_MONGO;
@@ -727,7 +727,29 @@ test("personalized exercises keep the selected sense and reject repeated sentenc
     await assert.rejects(generateTranslationSample(input), { code: "AI_PRACTICE_PAIR" });
 });
 
-test("quality check sees the exact learner context and every English example", async () => {
+test("rejection logging is silent by default and when disabled", async t => {
+    const log = t.mock.method(console, "log", () => {});
+    const previousLogging = process.env.LOG_TRANSLATION_REJECTIONS;
+    t.after(() => {
+        if (previousLogging === undefined) delete process.env.LOG_TRANSLATION_REJECTIONS;
+        else process.env.LOG_TRANSLATION_REJECTIONS = previousLogging;
+    });
+    const {recordTranslationRejection} = await import("../core/translationRejections.js");
+    delete process.env.LOG_TRANSLATION_REJECTIONS;
+    await recordTranslationRejection({reason: "Rejected example"});
+    process.env.LOG_TRANSLATION_REJECTIONS = "false";
+    await recordTranslationRejection({reason: "Rejected example"});
+    assert.equal(log.mock.callCount(), 0);
+});
+
+test("quality check sees the exact learner context and every English example", async t => {
+    const log = t.mock.method(console, "log", () => {});
+    const previousLogging = process.env.LOG_TRANSLATION_REJECTIONS;
+    process.env.LOG_TRANSLATION_REJECTIONS = "true";
+    t.after(() => {
+        if (previousLogging === undefined) delete process.env.LOG_TRANSLATION_REJECTIONS;
+        else process.env.LOG_TRANSLATION_REJECTIONS = previousLogging;
+    });
     const practice = { focus: "word", target: { word: "book", meaning: "a work you read" }, recentSentences: [] };
     const input = { targetRules: ["COMPARATIVES"], vocabularyWord: "book", practice };
     const pair = {
@@ -742,8 +764,9 @@ test("quality check sees the exact learner context and every English example", a
     assert.deepEqual(reviewedPair, {
         locale: "uk-UA", ...pair, target: practice.target,
     });
-    const entries = (await readFile(process.env.TRANSLATION_REJECTION_LOG_PATH, "utf8")).trim().split("\n").map(JSON.parse);
-    const rejected = entries.at(-1);
+    assert.equal(log.mock.callCount(), 1);
+    assert.equal(log.mock.calls[0].arguments[0], "Rejected translation:");
+    const rejected = log.mock.calls[0].arguments[1];
     assert.equal(rejected.text, pair.text);
     assert.deepEqual(rejected.en, pair.en);
     assert.equal(rejected.reason, "Thicker and longer convey different properties.");

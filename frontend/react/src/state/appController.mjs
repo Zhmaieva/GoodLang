@@ -133,7 +133,8 @@ export function createAppController({api, session, persistence, now = Date.now})
         if (!value.locale || (!force && value.task)) return;
         if (generation) return generation;
         const run = epoch, previous = value.task?.textToTranslate || '';
-        setPractice({phase: 'loading', error: ''});
+        const previousPractice = Object.fromEntries(Object.keys(emptyPractice()).map(key => [key, value[key]]));
+        setPractice({...emptyPractice(), phase: 'loading'});
         generation = (async () => {
             await Promise.resolve(); // Set the single-flight handle before a local first task completes.
             try {
@@ -145,7 +146,7 @@ export function createAppController({api, session, persistence, now = Date.now})
                 task ||= prepared ? await prepared : await fetchTask(previous);
                 if (run === epoch) show(task);
             } catch (error) {
-                if (run === epoch && error.name !== 'AbortError') setPractice({phase: value.assessment ? 'feedback' : value.task ? 'answer' : 'error', error: error.message, limit: error.status === 429 ? error.data : null});
+                if (run === epoch && error.name !== 'AbortError') setPractice({...previousPractice, phase: previousPractice.assessment ? 'feedback' : previousPractice.task ? 'answer' : 'error', error: error.message, limit: error.status === 429 ? error.data : null});
             } finally {if (run === epoch) generation = null;}
         })();
         return generation;

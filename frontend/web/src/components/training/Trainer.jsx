@@ -52,6 +52,7 @@ import {
     readTranslationPractice,
 } from "../../services/translationPractice.js";
 import SkeletalAnimation from "../animation/SkeletalAnimation.jsx";
+import FrogEvaluationAnimation from "../animation/FrogEvaluationAnimation.jsx";
 import {
     createShakespeareTrainerAnimation,
     TRAINER_ANIMATION_EVENTS,
@@ -1221,6 +1222,7 @@ export default function Trainer({
             <SkeletalAnimation skeleton={busAnimation.skeletons.peelSkeleton} />
             {isMobileAnimation && freeTraining && !assessment && <PracticeProgress level={nextLevel} />}
             {loadError && <p role="alert">{loadError}</p>}
+            <FrogEvaluationAnimation active={isEvaluating} />
             {((isMobileAnimation && !assessment) || mode === "check" || loading) && (
                 <TaskCard
                     waitTimeSeconds={waitTimeSeconds}
