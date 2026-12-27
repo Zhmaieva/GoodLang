@@ -40,6 +40,6 @@ export default function FrogEvaluationAnimation() {
 const styles = StyleSheet.create({
     overlay: {position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 10,
         justifyContent: 'center', alignItems: 'center', paddingVertical: 16,
-        backgroundColor: 'rgba(247, 247, 245, 0.88)', borderRadius: 18, overflow: 'hidden'},
+        backgroundColor: 'rgba(247, 247, 245, 0.88)', overflow: 'hidden'},
     viewport: {width: '100%', aspectRatio: frogAnimation.width / frogAnimation.height, overflow: 'hidden', flexShrink: 1, minHeight: 0},
 });

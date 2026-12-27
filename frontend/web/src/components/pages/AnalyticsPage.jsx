@@ -24,7 +24,9 @@ export default function AnalyticsPage({theme}) {
     const isMobile = useMobileLayout();
     const [rules, setRules] = useState(() => [...getAllStatistics()]);
     const [filterLevel, setFilterLevel] = useState("all");
-    const [weakOnly, setWeakOnly] = useState(false);
+    const [weakChoice, setWeakChoice] = useState(null);
+    const hasWeakRules = rules.some(rule => statusOf(rule).cls === "bad");
+    const weakOnly = hasWeakRules && (weakChoice ?? true);
     const [query, setQuery] = useState("");
     const [selectedRule, setSelectedRule] = useState(null);
 
@@ -69,7 +71,7 @@ export default function AnalyticsPage({theme}) {
         if (window.innerWidth < 915) setSelectedRule(row);
         else navigate(`/rule/${encodeURIComponent(row.rule)}`);
     };
-    const clearFilters = () => {setFilterLevel("all"); setWeakOnly(false); setQuery("");};
+    const clearFilters = () => {setFilterLevel("all"); setWeakChoice(false); setQuery("");};
     const filterKey = JSON.stringify([filterLevel, weakOnly, query]);
 
     return <AppShell theme={theme} noPadding>
@@ -80,7 +82,7 @@ export default function AnalyticsPage({theme}) {
                 <CatalogueOverview name="Grammar" level={summary.level} sentencesLeft={summary.sentencesLeft}
                     ariaLabel="Your grammar progress" />
                 <GrammarFilters levels={CATALOGUE_LEVEL_FILTERS} filterLevel={filterLevel} onLevelChange={setFilterLevel}
-                    query={query} onQueryChange={setQuery} weakOnly={weakOnly} onToggleWeak={() => setWeakOnly((value) => !value)} />
+                    query={query} onQueryChange={setQuery} weakOnly={weakOnly} onToggleWeak={() => setWeakChoice(!weakOnly)} />
                 <GrammarRules pageSize={isMobile ? 8 : undefined} key={filterKey} rows={filteredRules} theme={theme} onOpenRule={openRule}
                     onPractiseRule={(row) => navigate(`/rule/${encodeURIComponent(row.rule)}#practice`)} onClearFilters={clearFilters} />
             </main>

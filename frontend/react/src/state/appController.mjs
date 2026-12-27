@@ -27,7 +27,7 @@ export function createAppController({api, session, persistence, now = Date.now})
     const listeners = new Set(), operations = new Set();
     let epoch = 0, sessions = {}, context = 'all', syncing = null, prefetch = null, generation = null;
     let value = {ready: false, bootError: '', locale: null, account: null, accountError: '',
-        ...emptyPractice(), fixedRule: null, campaignId: null, words: [], statistics: [], attemptsLeft: 7, vocabularyLevel: 'Still assessing'};
+        ...emptyPractice(), fixedRule: null, fixedWord: null, campaignId: null, words: [], statistics: [], attemptsLeft: 7, vocabularyLevel: 'Still assessing'};
     const notify = () => listeners.forEach(listener => listener());
     const patch = next => {value = {...value, ...next}; notify();};
     function refreshLearning() {
@@ -47,6 +47,7 @@ export function createAppController({api, session, persistence, now = Date.now})
         if (!saved?.task?.exercise?.id) saved = null;
         patch({...emptyPractice(), ...saved, phase: saved ? saved.assessment ? 'feedback' : 'answer' : 'idle', error: '',
             fixedRule: context.startsWith('rule:') ? context.slice(5) : null,
+            fixedWord: context.startsWith('word:') ? JSON.parse(context.slice(5)) : null,
             campaignId: context.startsWith('campaign:') ? context.slice(9) : null});
     }
     async function refreshAccount() {
@@ -114,7 +115,7 @@ export function createAppController({api, session, persistence, now = Date.now})
     async function fetchTask(previous = '') {
         const settings = {knownWords: learning.getLocalVocabularyWords(value.locale), phrasalVerbs: learning.phrasalVerbs,
             locale: value.locale, fixedRule: value.fixedRule || undefined, previous};
-        const target = learning.chooseTranslationTargets(settings);
+        const target = value.fixedWord ? {focus: 'word', rule: null, target: value.fixedWord, reason: 'selected_word', recentSentences: previous ? [previous] : [], seenSentences: []} : learning.chooseTranslationTargets(settings);
         if (!target) throw new Error('You’re up to date. Try practising a specific grammar rule.');
         const controller = new AbortController(); operations.add(controller);
         try {
@@ -140,7 +141,7 @@ export function createAppController({api, session, persistence, now = Date.now})
             await Promise.resolve(); // Set the single-flight handle before a local first task completes.
             try {
                 let task;
-                if (!value.fixedRule && !value.campaignId && learning.readTranslationPractice().position === 0) {
+                if (!value.fixedRule && !value.fixedWord && !value.campaignId && learning.readTranslationPractice().position === 0) {
                     task = learning.createInitialTranslationTask({locale: value.locale, id: learning.uuidv4(), skip: learning.getSeed().skip});
                 }
                 const prepared = prefetch; prefetch = null;
@@ -222,6 +223,11 @@ export function createAppController({api, session, persistence, now = Date.now})
             prepareNext();
         },
         practiseRule(rule) {if (Object.hasOwn(learning.RULE_LABELS, rule)) return changeContext(`rule:${rule}`);},
+        practiseWord(word) {
+            if (!word?.word?.trim()) return;
+            const target = {id: word.senseId || word.id || word.word, senseId: word.senseId, word: word.word, meaning: word.definition || word.meaning || '', level: word.level, type: word.type};
+            return changeContext(`word:${JSON.stringify(target)}`);
+        },
         practiseAll() {return changeContext('all');},
         async setLocale(locale) {
             locale = resolveLocale(locale);

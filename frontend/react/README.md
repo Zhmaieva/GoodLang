@@ -25,7 +25,7 @@ npm run android  # Requires Android Studio / SDK and an emulator or device
 
 ## API configuration
 
-Mobile builds temporarily use `http://192.168.18.9:3000` in both development and release. Keep the phone on the same local network as that server. This explicit target takes precedence over the Metro host. Native networking calls the existing authenticated endpoints directly. An explicit API override takes precedence over the default; to use production, set `GOODLANG_API_BASE_URL=https://api.goodlang.app` when starting or building.
+Mobile builds temporarily use `http://192.168.0.15:3000` in both development and release. Keep the phone on the same local network as that server. This explicit target takes precedence over the Metro host. Native networking calls the existing authenticated endpoints directly. An explicit API override takes precedence over the default; to use production, set `GOODLANG_API_BASE_URL=https://api.goodlang.app` when starting or building.
 
 For a phone and Mac on the same Wi-Fi, start the backend on port 3000 and run:
 
@@ -61,7 +61,7 @@ Account tokens use Expo SecureStore (iOS Keychain / Android secure storage), sep
 
 The former wrapper used WebView-local storage. The new native app cannot read that browser store. It does not erase it, but local-only guest history and drafts are not automatically imported. Sign in with the same GoodLang email to restore cloud-synchronized progress; do not uninstall an existing installation if its local-only data is still needed.
 
-Plan screens are native. Existing subscription management opens the server's secure billing portal in the OS browser (Safari / Android Custom Tabs). New subscription options open the existing GoodLang website, which can require a separate browser sign-in. This change does not add StoreKit / Google Play Billing or alter payment endpoints. No tracking SDK or web analytics is initialized by the native app.
+Plan selection and pricing are native. Existing subscription management opens the server's secure billing portal in the OS browser (Safari / Android Custom Tabs). New subscriptions use authenticated POST /payments/create-checkout-session with client=native, then open the returned Stripe hosted checkout URL without a GoodLang website sign-in. Restart/redeploy the backend to enable the native checkout response; web requests retain embedded checkout. The app refreshes account status after checkout closes and when returning to the foreground. This does not add StoreKit / Google Play Billing. No tracking SDK or web analytics is initialized by the native app.
 
 ## Shared learning logic
 

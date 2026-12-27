@@ -1,3 +1,4 @@
+import {checkoutPresentation} from '../core/checkoutPresentation.js';
 import {authMiddleware} from "../middleware/authMiddleware.js";
 import Stripe from "stripe";
 
@@ -96,9 +97,8 @@ export const paymentsController = {
                 }
 
                 const sessionParams = {
-                    ui_mode: "embedded",
+                    ...checkoutPresentation(req.body?.client, process.env.FRONTEND_URL),
                     mode: "subscription",
-                    return_url: `${process.env.FRONTEND_URL}/payment/success`,
                     client_reference_id: accountId,
                     customer_email: account.email,
                     line_items: [{ price: process.env.STRIPE_PRICE_ID, quantity: 1 }],
@@ -117,7 +117,7 @@ export const paymentsController = {
 
                 const session = await stripe.checkout.sessions.create(sessionParams);
 
-                return res.json({ clientSecret: session.client_secret });
+                return res.json(req.body?.client === 'native' ? {url: session.url} : { clientSecret: session.client_secret });
             } catch (err) {
                 try {
                     await recordAction(req?.user?.id, ACTION_TYPES.ERROR_PURCHASE_MARATHON);

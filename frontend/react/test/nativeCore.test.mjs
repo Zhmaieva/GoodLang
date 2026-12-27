@@ -216,3 +216,30 @@ test('failed next-sentence loading restores the previous feedback and answer', a
         assert.match(restored.error, /Connection lost/);
     } finally {f.controller.dispose();}
 });
+
+test('word practice stays on the selected sense and preserves the general draft', async () => {
+    const f=await fixture();
+    try {
+        f.controller.setAnswer('My general draft');
+        const original=f.api.practice, targets=[];
+        f.api.practice=params=>{targets.push(params.practice);return original(params);};
+        await f.controller.practiseWord({word:'call off',senseId:'call-off-cancel',definition:'cancel a planned event',level:'B1'});
+        assert.equal(f.controller.getSnapshot().fixedWord.word,'call off');
+        assert.equal(targets[0].focus,'word');assert.equal(targets[0].target.id,'call-off-cancel');
+        await f.controller.continue();
+        assert.equal(targets.at(-1).target.id,'call-off-cancel');
+        await f.controller.practiseAll();
+        assert.equal(f.controller.getSnapshot().answer,'My general draft');
+        assert.equal(f.controller.getSnapshot().fixedWord,null);
+    } finally {f.controller.dispose();}
+});
+test('native subscriptions create authenticated hosted checkout without a web profile redirect', async () => {
+    const calls=[];
+    const api=createApiClient({baseUrl:'https://test.invalid',session:{get:async()=>({token:'test'})},fetchImpl:async(url,options)=>{
+        calls.push({url,options});return response({url:'https://checkout.stripe.com/test'});
+    }});
+    await api.subscribe({promoCode:'PROMO'});
+    assert.equal(calls[0].url,'https://test.invalid/payments/create-checkout-session');
+    assert.equal(calls[0].options.headers.Authorization,'Bearer test');
+    assert.deepEqual(JSON.parse(calls[0].options.body),{client:'native',promoCode:'PROMO'});
+});

@@ -64,7 +64,7 @@ export default function PracticeScreen({state, controller, speech, keyboardOpen 
                         value={state.answer} onChangeText={answer => controller.setAnswer(answer)} editable={!loading && !checking} maxLength={199}
                         placeholder="Translate into English..." placeholderTextColor={c.muted} autoCorrect={false} spellCheck={false} autoCapitalize="sentences"
                         onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-                        style={[styles.answer, keyboardOpen && [styles.compactAnswer, {height: compactHeight}], focused && {borderColor: c.accent}]} />
+                        style={[styles.answer, keyboardOpen && [styles.compactAnswer, {height: compactHeight}], loading && styles.loadingAnswer, focused && {borderColor: c.accent}]} />
                     <ErrorMessage>{state.error}</ErrorMessage>
                     </ScrollView>
                     <View style={styles.footer} accessibilityElementsHidden={checking} importantForAccessibility={checking ? 'no-hide-descendants' : 'auto'}>
@@ -83,6 +83,7 @@ export default function PracticeScreen({state, controller, speech, keyboardOpen 
 const styles = StyleSheet.create({screen: {flex: 1, width: '100%', maxWidth: 740, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16},
     content: {position: 'relative', flex: 1, minHeight: 0, gap: 12}, editor: {flex: 1, minHeight: 0}, editorContent: {flexGrow: 1, gap: 16, paddingBottom: 4},
     footer: {flexShrink: 0, gap: 8}, prompt: {paddingTop: 8, paddingBottom: 8, gap: 18}, sentence: {fontSize: 25, lineHeight: 34},
+    loadingAnswer: {flex: 0, height: 140, minHeight: 140, maxHeight: 140},
     compactAnswer: {flex: 0, minHeight: 72},
     answer: {minHeight: 120, maxHeight: 260, flex: 1, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: 18,
         padding: 16, fontFamily: fonts.medium, fontSize: 18, lineHeight: 28, color: c.text},

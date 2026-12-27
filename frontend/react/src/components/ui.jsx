@@ -44,7 +44,7 @@ const ModalHostContext = createContext(null);
 export function NativeModalHost({visible, onClose, children}) {
     const [dismissible, setDismissible] = useState(true);
     const host = useMemo(() => ({setDismissible}), []);
-    return <Modal visible={visible} transparent animationType="slide" statusBarTranslucent onRequestClose={() => dismissible && onClose()}>
+    return <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={() => dismissible && onClose()}>
         <ModalHostContext.Provider value={host}>{children}</ModalHostContext.Provider>
     </Modal>;
 }
@@ -52,29 +52,42 @@ export function Sheet({title, onClose, children, footer, busy = false, back, tes
     const insets = useSafeAreaInsets();
     const rounded = variant === 'auth' || variant === 'settings';
     const hosted = useContext(ModalHostContext);
+    const entrance = useRef(new Animated.Value(0)).current;
+    useEffect(() => {
+        let active = true, animation;
+        AccessibilityInfo.isReduceMotionEnabled().then(reduced => {
+            if (!active) return;
+            if (reduced) entrance.setValue(1);
+            else {
+                animation = Animated.timing(entrance, {toValue: 1, duration: 220, useNativeDriver: true});
+                animation.start();
+            }
+        });
+        return () => {active = false; animation?.stop();};
+    }, [entrance]);
+
     useEffect(() => {hosted?.setDismissible(!busy); return () => hosted?.setDismissible(true);}, [hosted, busy]);
-    const panel = <View style={s.backdrop} testID={testID}><Pressable accessible={false} importantForAccessibility="no" disabled={busy} onPress={onClose} style={StyleSheet.absoluteFill} />
-            <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={[s.sheetFrame, {paddingTop: insets.top + 12}, rounded && {paddingHorizontal: 16, paddingBottom: 12}]} pointerEvents="box-none">
+    const panel = <View style={s.backdrop} testID={testID}>
+        <Animated.View testID="sheet-backdrop" pointerEvents="none" style={[StyleSheet.absoluteFill, {backgroundColor: '#1c1c1a55', opacity: entrance}]} />
+        <Pressable accessible={false} importantForAccessibility="no" disabled={busy} onPress={onClose} style={StyleSheet.absoluteFill} />
+            <Animated.View testID="sheet-panel" style={[s.sheetFrame, {paddingTop: insets.top + 12, opacity: entrance,
+                transform: [{translateY: entrance.interpolate({inputRange: [0, 1], outputRange: [36, 0]})}]}, rounded && {paddingHorizontal: 16, paddingBottom: 12}]} pointerEvents="box-none">
+            <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{width: '100%', flexShrink: 1}} pointerEvents="box-none">
                 <View accessibilityViewIsModal onAccessibilityEscape={() => !busy && onClose()} style={[s.sheet, {paddingBottom: Math.max(insets.bottom, 16)}, rounded && {borderRadius: 32}]}>
                     {rounded && <View accessible={false} style={{width: 32, height: 4, borderRadius: 2, backgroundColor: '#d1d2ce', alignSelf: 'center', marginTop: 8, marginBottom: 8}} />}
-                    <View style={[s.sheetHeading, rounded && {borderBottomWidth: 0, paddingLeft: 18, paddingRight: 18, paddingTop: 12, paddingBottom: 4}, back && {flexDirection: 'column', alignItems: 'stretch'}]}>
-                        {back ? <>
-                            <View style={{flexDirection: 'row', justifyContent: 'space-between'}}>
-                                <IconButton name="chevron-back-outline" label="Back" onPress={back} />
-                                <IconButton name="close-outline" label="Close dialog" onPress={() => !busy && onClose()} disabled={busy} style={rounded && {backgroundColor: c.background}} />
-                            </View>
-                            <Body weight="bold" accessibilityRole="header" style={[s.sheetTitle, {flex: 0, paddingBottom: 8}]}>{title}</Body>
-                        </> : <>
-                            <Body weight="bold" accessibilityRole="header" style={s.sheetTitle}>{title}</Body>
-                            <IconButton name="close-outline" label="Close dialog" onPress={() => !busy && onClose()} disabled={busy} style={rounded && {backgroundColor: c.background}} />
-                        </>}
+                    <View style={[s.sheetHeading, rounded && {borderBottomWidth: 0, paddingLeft: 18, paddingRight: 18, paddingTop: 12, paddingBottom: 4}, back && {paddingLeft: 10}]}>
+                        {back && <IconButton name="chevron-back-outline" label="Back" onPress={back} />}
+                        <Body weight="bold" accessibilityRole="header" numberOfLines={back ? 1 : undefined}
+                            adjustsFontSizeToFit={Boolean(back)} minimumFontScale={0.7} style={s.sheetTitle}>{title}</Body>
+                        <IconButton name="close-outline" label="Close dialog" onPress={() => !busy && onClose()} disabled={busy} style={rounded && {backgroundColor: c.background}} />
                     </View>
                     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.sheetContent, rounded && {paddingHorizontal: 18, paddingTop: 4, gap: 14}, variant === 'settings' && {paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8, gap: 0}]} showsVerticalScrollIndicator={false}>{children}</ScrollView>
                     {footer && <View style={s.sheetFooter}>{footer}</View>}
                 </View>
             </KeyboardAvoidingView>
+            </Animated.View>
         </View>;
-    return hosted ? panel : <Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={() => !busy && onClose()}>{panel}</Modal>;
+    return hosted ? panel : <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={() => !busy && onClose()}>{panel}</Modal>;
 }
 export function SearchField({value, onChangeText, placeholder = 'Search', style}) {
     return <View style={[s.search, style]}><Icon name="search-outline" size={21} color={c.muted} />
@@ -93,10 +106,13 @@ export function Skeleton() {
         const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', start);
         return () => {alive = false; animation?.stop(); subscription.remove();};
     }, [opacity]);
-    return <Card accessible accessibilityLabel="Loading a sentence" accessibilityLiveRegion="polite" style={{padding: 20, gap: 15}}>
-        <Animated.View style={{opacity, gap: 14}}><View style={[s.skeletonLine, {width: '94%'}]} /><View style={[s.skeletonLine, {width: '66%'}]} />
-            <View style={[s.skeletonLine, {width: '43%', height: 29, marginTop: 4}]} /></Animated.View>
-    </Card>;
+    return <View testID="sentence-skeleton" accessible accessibilityLabel="Loading a sentence" accessibilityLiveRegion="polite" accessibilityState={{busy: true}} style={{paddingVertical: 8}}>
+        <Animated.View style={{opacity, gap: 12}}>
+            <View style={[s.skeletonLine, {width: '94%'}]} />
+            <View style={[s.skeletonLine, {width: '66%'}]} />
+        </Animated.View>
+    </View>;
+
 }
 export function NativeRichText({runs = [], style}) {
     return <Body selectable style={style}>{runs.map((run, index) => <Text key={index} style={{
@@ -111,7 +127,7 @@ export const s = StyleSheet.create({
     secondary: {backgroundColor: c.surface, borderColor: c.border}, card: {backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 20, overflow: 'hidden'},
     divider: {height: 1, backgroundColor: c.border}, row: {minHeight: 80, paddingVertical: 17, paddingHorizontal: 14, flexDirection: 'row', gap: 13, alignItems: 'center'},
     rowBorder: {borderBottomWidth: 1, borderColor: c.border}, empty: {paddingVertical: 44, paddingHorizontal: 24, alignItems: 'center', gap: 16},
-    error: {color: c.error, fontSize: 14, lineHeight: 21, paddingVertical: 8}, backdrop: {flex: 1, backgroundColor: '#1c1c1a55', justifyContent: 'flex-end'},
+    error: {color: c.error, fontSize: 14, lineHeight: 21, paddingVertical: 8}, backdrop: {flex: 1, justifyContent: 'flex-end'},
     sheetFrame: {width: '100%', maxHeight: '94%', maxWidth: 680, alignSelf: 'center', justifyContent: 'flex-end'},
     sheet: {backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, flexShrink: 1, overflow: 'hidden'},
     sheetHeading: {paddingLeft: 22, paddingRight: 10, paddingVertical: 12, flexDirection: 'row', gap: 4, alignItems: 'center', borderBottomWidth: 1, borderColor: c.border},

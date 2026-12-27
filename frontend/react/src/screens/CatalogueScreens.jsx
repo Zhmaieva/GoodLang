@@ -2,24 +2,37 @@ import React, {useMemo, useState} from 'react';
 import {FlatList, Platform, Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {Body, Button, Card, EmptyState, Icon, IconButton, NativeRichText, SearchField, Sheet, StatusDot} from '../components/ui';
 import {colors as c} from '../theme';
-import {getGrammarVariant, getGrammarVariants, inferUserLevel, matchesCatalogueLevel} from '../generated/learning.mjs';
+import {inferUserLevel, matchesCatalogueLevel} from '../generated/learning.mjs';
 import content from '../generated/content.json';
 const bands = [['all','All'],['beginner','A1–A2'],['intermediate','B1–B2'],['advanced','C1–C2']];
 const rulePage = id => content.rules.find(rule => rule.id === id);
 function Filters({band, setBand, weak, setWeak, query, setQuery, search}) {
+    const [levelsOpen, setLevelsOpen] = useState(false);
+    const selectedLevel = bands.find(([value]) => value === band)?.[1];
     return <View style={{gap: 14, marginBottom: 18}}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap: 8, alignItems: 'center', paddingVertical: 4}}>
-            {bands.map(([value, label]) => <Pressable key={value} accessibilityRole="button" accessibilityState={{selected: band === value}} hitSlop={4}
-                onPress={() => setBand(value)} style={[styles.chip, styles.catalogueChip, band === value && styles.activeChip]}>
-                <Body ui weight="semibold" style={{fontSize: 14, color: band === value ? '#fff' : c.text}}>{label}</Body>
-            </Pressable>)}
-            <View style={{width: 1, height: 20, backgroundColor: c.border, marginHorizontal: 2}} />
             <Pressable accessibilityRole="button" accessibilityLabel="Weak only" accessibilityState={{selected: weak}} hitSlop={4} onPress={() => setWeak(!weak)}
                 style={[styles.chip, styles.catalogueChip, weak && {backgroundColor: c.accentSoft, borderColor: c.accent}]}>
                 <View style={{width: 6, height: 6, borderRadius: 3, backgroundColor: c.progress}} />
                 <Body ui weight="semibold" style={{fontSize: 14}}>Weak only</Body>
             </Pressable>
+            <View style={{width: 1, height: 20, backgroundColor: c.border, marginHorizontal: 2}} />
+            <Pressable accessibilityRole="button" accessibilityLabel="All levels" accessibilityState={{selected: band === 'all'}} hitSlop={4}
+                onPress={() => {setBand('all'); setLevelsOpen(false);}} style={[styles.chip, styles.catalogueChip, band === 'all' && styles.activeChip]}>
+                <Body ui weight="semibold" style={{fontSize: 14, color: band === 'all' ? '#fff' : c.text}}>All</Body>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Level" accessibilityState={{expanded: levelsOpen, selected: band !== 'all'}} hitSlop={4}
+                onPress={() => setLevelsOpen(!levelsOpen)} style={[styles.chip, styles.catalogueChip, band !== 'all' && styles.activeChip]}>
+                <Body ui weight="semibold" style={{fontSize: 14, color: band !== 'all' ? '#fff' : c.text}}>{band === 'all' ? 'Level' : `Level: ${selectedLevel}`}</Body>
+                <Icon name={levelsOpen ? 'chevron-up-outline' : 'chevron-down-outline'} size={15} color={band !== 'all' ? '#fff' : c.text} />
+            </Pressable>
         </ScrollView>
+        {levelsOpen && <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
+            {bands.slice(1).map(([value, label]) => <Pressable key={value} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected: band === value}} hitSlop={4}
+                onPress={() => {setBand(value); setLevelsOpen(false);}} style={[styles.chip, styles.catalogueChip, band === value && styles.activeChip]}>
+                <Body ui weight="semibold" style={{fontSize: 14, color: band === value ? '#fff' : c.text}}>{label}</Body>
+            </Pressable>)}
+        </View>}
         {search && <SearchField value={query} onChangeText={setQuery} placeholder="Search" />}
     </View>;
 
@@ -68,25 +81,8 @@ export function CatalogueScreen({kind, state, onRule, onPractise, onWord}) {
         ListFooterComponent={list.length ? <Body ui muted style={{fontSize: 12, textAlign: 'center', marginTop: 16}}>
             {grammar ? 'Your progress is shown by the colored dots.' : 'Your vocabulary grows as you practise.'}</Body> : null} />;
 }
-export function QuickRule({id, state, onClose, onFull, onPractice}) {
-    const [expanded, setExpanded] = useState(false);
-    const data = rulePage(id), stats = state.statistics.find(item => item.rule === id);
-    const variants = stats?.mastery?.variants || getGrammarVariants(id).map(part => ({...part, status: 'not defined'}));
-    const meaning = data?.sections.find(section => section.type === 'meaning');
-    const examples = data?.sections.find(section => section.type === 'examples');
-    return <Sheet title={data?.title || stats?.ruleName || id} onClose={onClose} footer={<>
-        <Button onPress={onFull}>Full explanation</Button><Button secondary onPress={onPractice}>Practise this rule</Button></>}>
-        {meaning?.html && <NativeRichText runs={meaning.html} />}
-        {examples && <View style={{backgroundColor: c.accentSoft, padding: 16, borderRadius: 15, gap: 7}}>
-            {examples.items.slice(0, 2).map((parts, index) => <NativeRichText key={index} runs={parts[0]} />)}</View>}
-        <Pressable accessibilityRole="button" accessibilityState={{expanded}} style={{flexDirection: 'row', gap: 9, alignItems: 'center', minHeight: 44}} onPress={() => setExpanded(!expanded)}>
-            <Icon name={expanded ? 'chevron-up-outline' : 'chevron-down-outline'} size={18} /><Body ui style={{fontSize: 14}}>Tested: {variants.filter(part => part.status !== 'not defined').length} of {variants.length}</Body></Pressable>
-        {expanded && <View style={{gap: 14}}>{variants.map(part => <View key={part.id} style={{flexDirection: 'row', gap: 10, alignItems: 'center'}}>
-            <StatusDot status={part.status} /><Body style={{flex: 1, fontSize: 16}}>{part.en || getGrammarVariant(id, part.id)?.en || part.id}</Body></View>)}</View>}
-    </Sheet>;
-}
 export function WordDetails({word, onClose, onPractise}) {
-    return <Sheet title={word.word} onClose={onClose} footer={<Button onPress={onPractise}>Back to practice</Button>}>
+    return <Sheet title={word.word} onClose={onClose} footer={<Button onPress={onPractise}>Practise this word</Button>}>
         <Body style={{fontSize: 22}}>{word.meaning}</Body>
         {word.definition && word.definition !== word.meaning && <Body muted>{word.definition}</Body>}
         {!!word.level && <Body ui muted style={{fontSize: 13}}>CEFR · {word.level}</Body>}

@@ -68,6 +68,7 @@ export function createApiClient({baseUrl, session, fetchImpl = globalThis.fetch,
         verifyCode: body => request('/accounts/verify-code', {method: 'POST', body}),
         sync: (body, options) => request('/data-sync', {method: 'POST', body, ...options}),
         managePlan: () => request('/payments/manage'),
+        subscribe: body => request('/payments/create-checkout-session', {method: 'POST', body: {...body, client: 'native'}}),
     };
 }
 

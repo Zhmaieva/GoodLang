@@ -23,14 +23,14 @@ export const Keyboard={dismiss(){},addListener(name,callback){keyboardListeners.
 export const Linking={getInitialURL:async()=>null,addEventListener:subscribe,openURL:async()=>{}};
 export const Alert={alert(){}};
 export const AccessibilityInfo={isReduceMotionEnabled:async()=>true,addEventListener:subscribe};
-export const Animated={Value:class {setValue(){}},View:'AnimatedView',loop:()=>({start(){},stop(){}}),sequence:()=>({}),timing:()=>({})};
+export const Animated={Value:class {setValue(){} interpolate(){return 0;}},View:'AnimatedView',loop:()=>({start(){},stop(){}}),sequence:()=>({}),timing:()=>({})};
 export function FlatList({data,renderItem,ListHeaderComponent,ListFooterComponent,ListEmptyComponent,...props}){return React.createElement('FlatList',props,ListHeaderComponent,data.length?data.map((item,index)=>React.createElement(React.Fragment,{key:index},renderItem({item,index}))):ListEmptyComponent,ListFooterComponent);}
 `;
 async function renderNative(platform) {
     await mkdir(path.join(app, 'node_modules/.cache'), {recursive:true});
     const directory = await mkdtemp(path.join(app, 'node_modules/.cache/goodlang-native-'));
     const outfile = path.join(directory,'screens.cjs');
-    await build({stdin:{contents:`export {default} from '${app}/src/GoodLangNative.jsx';export {Keyboard as keyboard} from 'react-native';export {CatalogueScreen} from '${app}/src/screens/CatalogueScreens.jsx';export {default as Feedback} from '${app}/src/components/Feedback.jsx';`,resolveDir:app,loader:'jsx'},outfile,bundle:true,platform:'node',format:'cjs',jsx:'automatic',external:['react','react/jsx-runtime'],loader:{'.png':'dataurl'},
+    await build({stdin:{contents:`export {default} from '${app}/src/GoodLangNative.jsx';export {Keyboard as keyboard} from 'react-native';export {CatalogueScreen} from '${app}/src/screens/CatalogueScreens.jsx';export {default as Feedback} from '${app}/src/components/Feedback.jsx';export {default as RuleScreen} from '${app}/src/screens/RuleScreen.jsx';`,resolveDir:app,loader:'jsx'},outfile,bundle:true,platform:'node',format:'cjs',jsx:'automatic',external:['react','react/jsx-runtime'],loader:{'.png':'dataurl'},
         plugins:[{name:'native-hosts',setup(builder){
             builder.onResolve({filter:/^react-native$/},()=>({path:'native',namespace:'hosts'}));
             builder.onResolve({filter:/^react-native-safe-area-context$/},()=>({path:'safe',namespace:'hosts'}));
@@ -40,7 +40,7 @@ async function renderNative(platform) {
                 ? `export const SafeAreaView='SafeAreaView'; export const useSafeAreaInsets=()=>({top:24,bottom:24,left:0,right:0});`
                 : `export default 'Ionicons';`,loader:'js'}));
         }}]});
-    const {default:Native,keyboard,CatalogueScreen,Feedback} = createRequire(outfile)(outfile);
+    const {default:Native,keyboard,CatalogueScreen,Feedback,RuleScreen} = createRequire(outfile)(outfile);
     await storage.hydrate({read:async()=>JSON.stringify({localization:'uk-UA'}),write:async()=>{}});
     let generation=0, checks=0, finish;
     const api={token:async()=> 'test',account:async()=>({status:'free',email:null}),practice:async params=>{
@@ -55,7 +55,7 @@ async function renderNative(platform) {
     const text = node => typeof node==='string'?node:(node.children||[]).map(text).join('');
     const output = () => JSON.stringify(tree.toJSON());
     const press = async predicate => {const node=nodes().find(node=>node.type==='Pressable'&&predicate(node));assert.ok(node,'Native action exists');await act(async()=>{await node.props.onPress();});};
-    return {tree,controller,api,keyboard,CatalogueScreen,Feedback,scrolls,output,nodes,text,press,directory,counts:()=>({generation,checks}),finish:assessment=>finish({assessment}),cleanup:async()=>{await act(async()=>{tree.unmount();controller.dispose();});await rm(directory,{recursive:true,force:true});}};
+    return {tree,controller,api,keyboard,CatalogueScreen,Feedback,RuleScreen,scrolls,output,nodes,text,press,directory,counts:()=>({generation,checks}),finish:assessment=>finish({assessment}),cleanup:async()=>{await act(async()=>{tree.unmount();controller.dispose();});await rm(directory,{recursive:true,force:true});}};
 }
 for(const platform of ['ios','android'])test(`${platform}: native tabs preserve pending checks and feedback; rule and profile navigation work`,async()=>{
     const ui=await renderNative(platform);
@@ -130,14 +130,32 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         assert.equal(ui.nodes().some(node=>node.props.testID==='frog-evaluation-animation'),false);
         await ui.press(node=>node.props.accessibilityLabel==='Grammar');
         await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node).includes('Be from (nationality)'));
-        assert.match(ui.output(),/Full explanation/);
-        await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node)==='Full explanation');
+        assert.equal(ui.nodes().filter(node=>node.type==='Modal'&&node.props.visible).length,0,'Rule opens directly as a screen');
         assert.match(ui.output(),/Be from/);assert.ok(ui.nodes().some(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Back to Grammar'));
         const general=ui.controller.getSnapshot();
+        const originalPractice=ui.api.practice; let releaseGeneration;
+        ui.api.practice=params=>params.textToTranslate ? originalPractice(params) : new Promise(resolve=>{releaseGeneration=()=>resolve(originalPractice(params));});
         await ui.press(node=>node.type==='Pressable'&&ui.text(node)==='Practise this rule');
         await act(async()=>{await new Promise(resolve=>setImmediate(resolve));});
+        assert.equal(ui.controller.getSnapshot().phase,'loading');
+        const practiceHeader=ui.nodes().find(node=>node.props.testID==='practice-header');
+        assert.match(ui.text(practiceHeader),/Be from/);
+        assert.doesNotMatch(ui.text(practiceHeader),/Back to rule|Rule practice/);
+        const skeleton=ui.nodes().find(node=>node.props.testID==='sentence-skeleton');
+        assert.ok(skeleton);assert.equal(skeleton.props.style.borderWidth,undefined,'Loading has no card border');
+        assert.equal(skeleton.findAll(node=>node.type==='AnimatedView')[0].children.length,2,'Only two animated lines');
+        const loadingInput=ui.nodes().find(node=>node.props.testID==='translation-input');
+        assert.equal(loadingInput.props.editable,false);
+        assert.equal(Object.assign({},...loadingInput.props.style.flat(Infinity)).height,140);
+        assert.equal(ui.nodes().find(node=>node.type==='Pressable'&&node.props.testID==='check-answer').props.disabled,true);
+        await act(async()=>{releaseGeneration();await new Promise(resolve=>setImmediate(resolve));});
+        ui.api.practice=originalPractice;
+        assert.equal(ui.controller.getSnapshot().phase,'answer');
+        assert.equal(ui.nodes().some(node=>node.props.testID==='sentence-skeleton'),false);
+        const readyAnswerStyle=Object.assign({},...ui.nodes().find(node=>node.props.testID==='translation-input').props.style.flat(Infinity));
+        assert.equal(readyAnswerStyle.height,undefined,'Answer size returns to its normal behaviour once loaded');
         const ruleId=ui.controller.getSnapshot().fixedRule;
-        assert.ok(ruleId);assert.match(ui.output(),/Rule practice/);assert.doesNotMatch(ui.output(),/All practice ·/);
+        assert.ok(ruleId);assert.doesNotMatch(ui.output(),/All practice ·/);
         assert.equal(ui.nodes().find(node=>node.props.accessibilityRole==='tab'&&node.props.accessibilityLabel==='Grammar').props.accessibilityState.selected,true);
         await act(async()=>{await ui.controller.continue();});
         assert.equal(ui.controller.getSnapshot().fixedRule,ruleId,'Continue stays within the chosen rule');
@@ -152,17 +170,28 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         assert.equal(ui.nodes().some(node=>node.props.accessibilityLabel==='Profile and settings'),false,'Feedback uses the full height without the main header');
         await ui.press(node=>node.props.accessibilityLabel==='Grammar');
         await ui.press(node=>node.props.accessibilityLabel==='Profile and settings');
-        await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node).includes('Account and subscription'));
-        assert.match(ui.output(),/My profile/);
+        const settingsModal=ui.nodes().find(node=>node.type==='Modal'&&node.props.visible);
+        assert.equal(settingsModal.props.animationType,'none','Native slide must not move the full-screen dimming layer');
+        const backdrop=ui.nodes().find(node=>node.props.testID==='sheet-backdrop');
+        const panel=ui.nodes().find(node=>node.props.testID==='sheet-panel');
+        assert.ok(backdrop);assert.ok(panel);
+        assert.equal(backdrop.parent,panel.parent,'Backdrop and moving panel are separate layers');
+        assert.equal(backdrop.props.style[1].transform,undefined,'The backdrop fades without sliding');
+
+        assert.match(ui.output(),/Settings/);
+        assert.doesNotMatch(ui.output(),/My profile|Account and subscription|Open-source licenses/);
         await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node).startsWith('Language'));
         assert.ok(ui.nodes().some(node=>node.props.accessibilityLabel==='Back from language selection'));
         assert.equal(ui.nodes().filter(node=>node.type==='Modal'&&node.props.visible).length,0,'Language is a screen, not a popup');
         assert.equal(ui.nodes().filter(node=>node.props.accessibilityRole==='tab').length,0);
         assert.ok(ui.nodes().some(node=>node.props.accessibilityRole==='radio'));
         await ui.press(node=>node.props.accessibilityLabel==='Back from language selection');
-        assert.match(ui.output(),/My profile/);
+        assert.match(ui.output(),/Settings/);
         await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node).includes('Current plan'));
-        assert.match(ui.output(),/Free plan/);assert.equal(ui.nodes().filter(node=>node.type==='Modal'&&node.props.visible).length,1);await ui.press(node=>node.props.accessibilityLabel==='Close dialog');
+        assert.match(ui.output(),/Free plan/);
+        assert.equal(ui.nodes().filter(node=>node.type==='Modal'&&node.props.visible).length,0,'Current plan is a screen');
+        assert.equal(ui.nodes().filter(node=>node.props.accessibilityRole==='tab').length,0);
+        await ui.press(node=>node.props.accessibilityLabel==='Back to Settings');
         await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node).startsWith('Email'));
         assert.ok(ui.nodes().some(node=>node.type==='TextInput'&&node.props.testID==='email-address'));
         const sendButton=()=>ui.nodes().find(node=>node.type==='Pressable'&&ui.text(node)==='Send code');
@@ -171,7 +200,30 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         await act(async()=>{emailInput.props.onChangeText('test@example.com');emailInput.props.onFocus();});
         assert.equal(sendButton().props.disabled,false);
         assert.match(ui.output(),/By continuing you agree/);
+        const termsLink=ui.nodes().find(node=>node.type==='Text'&&node.props.accessibilityRole==='link'&&ui.text(node)==='Terms');
+        await act(async()=>termsLink.props.onPress());
+        assert.equal(ui.nodes().filter(node=>node.type==='Modal'&&node.props.visible).length,0,'Terms from sign-in use a real screen');
+        await ui.press(node=>node.props.accessibilityLabel==='Back to sign-in');
+        assert.equal(ui.nodes().find(node=>node.type==='TextInput'&&node.props.testID==='email-address').props.value,'test@example.com','Reading terms preserves the sign-in draft');
 
+
+        await ui.press(node=>node.props.accessibilityLabel==='Close dialog');
+        assert.match(ui.output(),/Settings/);
+        await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node)==='Legal');
+        assert.equal(ui.nodes().filter(node=>node.type==='Modal'&&node.props.visible).length,0,'Legal is a screen');
+        await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node)==='Privacy Policy');
+        assert.match(ui.output(),/Personal Data/);
+        assert.equal(ui.nodes().filter(node=>node.type==='Modal'&&node.props.visible).length,0);
+        await ui.press(node=>node.props.accessibilityLabel==='Back to Legal');
+        await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node)==='Terms of Service');
+        assert.equal(ui.nodes().filter(node=>node.type==='Modal'&&node.props.visible).length,0);
+        await ui.press(node=>node.props.accessibilityLabel==='Back to Legal');
+        await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node)==='Open-source licenses');
+        assert.match(ui.output(),/Source Serif 4/);
+        assert.equal(ui.nodes().filter(node=>node.type==='Modal'&&node.props.visible).length,0,'Licenses is a screen');
+        await ui.press(node=>node.props.accessibilityLabel==='Back to Legal');
+        await ui.press(node=>node.props.accessibilityLabel==='Back to Settings');
+        assert.match(ui.output(),/Settings/);
         await ui.press(node=>node.props.accessibilityLabel==='Close dialog');
         await ui.press(node=>node.props.accessibilityLabel==='Practice');
         const prepared=ui.counts().generation;await ui.press(node=>node.props.testID==='continue');
@@ -219,4 +271,46 @@ test('Feedback groups corrections beside outlined categories, pins actions, and 
         assert.match(output(),/Translation accepted/);
         assert.doesNotMatch(output(),/PRAISE MUST BE HIDDEN|OPTIONAL SUGGESTION MUST BE HIDDEN|MORE NATURAL/);
     } finally {if(feedback)await act(async()=>feedback.unmount());await ui.cleanup();}
+});
+
+test('Level reveals three choices, filters the catalogue, and All resets it', async()=>{
+    const ui=await renderNative('ios');let list;
+    try {
+        const words=[{word:'window',meaning:'вікно',status:'learned',level:'A1'},{word:'nevertheless',meaning:'однак',status:'learned',level:'C1'}];
+        const state={...ui.controller.getSnapshot(),words,statistics:words.map((word,index)=>({...word,rule:`RULE_${index}`,ruleName:word.word}))};
+        for(const kind of ['Vocabulary','Grammar']) {
+            await act(async()=>{list=renderer.create(React.createElement(ui.CatalogueScreen,{kind,state,onRule(){},onPractise(){},onWord(){}}));});
+            const button=label=>list.root.findAll(node=>node.type==='Pressable'&&node.props.accessibilityLabel===label)[0];
+            const data=()=>list.root.findAll(node=>Array.isArray(node.props.data))[0].props.data;
+            assert.equal(button('C1–C2'),undefined);
+            await act(async()=>button('Level').props.onPress());
+            assert.ok(button('A1–A2'));assert.ok(button('B1–B2'));assert.ok(button('C1–C2'));
+            await act(async()=>button('C1–C2').props.onPress());
+            assert.equal(data().length,1);assert.equal(data()[0].level,'C1');
+            assert.equal(button('Level').props.accessibilityState.expanded,false);
+            await act(async()=>button('All levels').props.onPress());
+            assert.equal(data().length,2);
+            await act(async()=>list.unmount());list=null;
+        }
+    } finally {if(list)await act(async()=>list.unmount());await ui.cleanup();}
+});
+
+test('rule coverage shows every subtopic immediately and counts practised rather than mastered',async()=>{
+    const ui=await renderNative('ios');let rule;
+    try {
+        let state={...ui.controller.getSnapshot(),statistics:[]};
+        const screen=()=>React.createElement(ui.RuleScreen,{id:'FIRST_CONDITIONAL',state,onBack(){},onPractice(){}});
+        await act(async()=>{rule=renderer.create(screen());});
+        const coverage=()=>rule.root.findAll(node=>node.type==='View'&&node.props.testID==='rule-practice-coverage')[0];
+        assert.match(ui.text(coverage()),/In this rule.*0\/3 practised/);
+        assert.match(ui.text(coverage()),/Real future condition/);assert.match(ui.text(coverage()),/Negative first conditional/);assert.match(ui.text(coverage()),/Unless/);
+        assert.equal(coverage().findAll(node=>node.type==='Pressable').length,0,'The list has no accordion');
+        state={...state,statistics:[{rule:'FIRST_CONDITIONAL',mastery:{variants:[
+            {id:'positive',status:'learned',tested:true},{id:'negative',status:'needs practice',tested:true},{id:'unless',status:'not defined',tested:false}
+        ]}}]};
+        await act(async()=>{rule.update(screen());});
+        assert.match(ui.text(coverage()),/2\/3 practised/);
+        const dots=coverage().findAll(node=>node.type==='View'&&node.props.accessible);
+        assert.deepEqual(dots.map(node=>node.props.style.backgroundColor),['#597942','#c04834','#c9ccc3']);
+    } finally {if(rule)await act(async()=>rule.unmount());await ui.cleanup();}
 });

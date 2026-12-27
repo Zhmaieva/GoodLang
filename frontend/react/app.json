@@ -89,7 +89,7 @@
       "expo-secure-store"
     ],
     "extra": {
-      "apiBaseUrl": "http://192.168.18.9:3000"
+      "apiBaseUrl": "http://192.168.0.15:3000"
     },
     "platforms": [
       "ios",
