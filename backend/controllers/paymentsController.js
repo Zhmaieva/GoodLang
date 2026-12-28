@@ -34,7 +34,7 @@ export const paymentsController = {
                 const customerId = account.stripe_customer_id;
 
                 if (!customerId) {
-                    return res.status(400).json({ error: "Missing Stripe customer ID" });
+                    return res.status(400).json({ code: "BILLING_PORTAL_UNAVAILABLE", error: "Online billing management is not available for this account. Contact GoodLang support for help." });
                 }
 
                 const portalSession = await stripe.billingPortal.sessions.create({

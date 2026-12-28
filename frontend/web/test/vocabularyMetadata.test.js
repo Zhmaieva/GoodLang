@@ -37,7 +37,7 @@ test("opening vocabulary reclassifies legacy words, even with existing translati
     await refreshVocabularyMetadata(updated, {locale: "uk-UA", request: () => assert.fail("Already classified words must not be re-requested")});
 });
 
-test("metadata refresh covers every 24-item batch and does not repeatedly classify an explicitly unclassified word", async () => {
+test("metadata refresh covers every batch and retries unknown levels on the next visit", async () => {
     const records = Array.from({length: 49}, (_, index) => ({word: `sample${String.fromCharCode(97 + Math.floor(index / 26))}${String.fromCharCode(97 + index % 26)}`,
         definition: "a sample meaning", translations: {"uk-UA": "приклад"}}));
     records.push({word: "quokka", definition: "a small Australian marsupial"});
@@ -50,7 +50,15 @@ test("metadata refresh covers every 24-item batch and does not repeatedly classi
     }});
     assert.deepEqual(sizes, [24, 24, 2]);
     assert.equal(updated.find(({word}) => word === "quokka").level, null);
-    await refreshVocabularyMetadata(updated, {locale: "uk-UA", request: () => assert.fail("Explicitly unclassified names must not trigger a loop")});
+    const requested = new Set();let retries = 0;
+    const retry = await refreshVocabularyMetadata(updated, {locale: "uk-UA", requested, request: async ({senses}) => {
+        retries++;assert.deepEqual(senses.map(item=>item.word),['quokka']);
+        return {isSuccess:true,senseTranslations:{[senses[0].senseId]:{word:'quokka',translation:'квока',level:null}}};
+    }});
+    assert.equal(retries,1);
+    await refreshVocabularyMetadata(retry, {locale:'uk-UA',requested,request:()=>assert.fail('Do not re-request an uncertain word on every refresh in the same visit')});
+    const resolved = await refreshVocabularyMetadata(retry,{locale:'uk-UA',request:async({senses})=>({isSuccess:true,senseTranslations:{[senses[0].senseId]:{word:'quokka',translation:'квока',...vocabularyLevelMetadata('B2')}}})});
+    assert.equal(resolved.find(item=>item.word==='quokka').level,'B2');
 });
 
 test("failed and cancelled refreshes release pending keys for a later retry", async () => {

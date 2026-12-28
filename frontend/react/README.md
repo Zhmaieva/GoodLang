@@ -81,3 +81,7 @@ npm run export:android
 The tests stub network requests and use native host components for UI interactions on both platform paths. They cover storage ordering/recovery, session initialization, POST payloads, cancellation/timeouts, result/draft restoration, duplicate submissions, stale responses, tab navigation, rule/profile dialogs, and accepted-feedback suppression. Tests do not call AI or modify production accounts.
 
 Platform exports validate Metro resolution, native JS/Hermes bundles, and font assets. They do not replace testing an installed app on iOS and Android, especially keyboard behavior, SecureStore, email authentication, billing redirects, deep links, and upgrades from the previous wrapper.
+
+### Native frog animation
+
+The checking overlay uses one transparent atlas with native-driver transforms. It retains the original 69-frame timing at 22 fps, starts after image loading, and stops in the background or with Reduce Motion enabled. Rebuild the atlas after changing the shared source PNGs with `npm run generate:frog`. The generated PNG and metadata are committed; startup does not regenerate them. The web animation still uses its existing source assets.

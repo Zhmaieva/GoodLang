@@ -164,18 +164,20 @@ async function buildRuntimeTask({
         vocabularyWord,
         practice,
     };
-    // The personalized client retries without advancing the exercise focus.
-    const maxAttempts = practice ? 1 : 3;
-    const sample = await getCachedTranslationSample(generationOptions, async () => {
-        const selectedModel = model || await getModel?.() || OPENAI_RUNTIME_MODEL;
-        for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-            try {
-                return await generateTranslationSample({...generationOptions, model: selectedModel});
-            } catch (error) {
-                if (error.code !== "AI_PRACTICE_PAIR" || attempt === maxAttempts) throw error;
-            }
+    // Clients issue one generation request. Retry rejected samples here without
+    // changing the requested rule, variant or word sense, or relaxing validation.
+    let sample, selectedModel = model;
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+        try {
+            sample = await getCachedTranslationSample(generationOptions, async () => {
+                selectedModel ||= await getModel?.() || OPENAI_RUNTIME_MODEL;
+                return generateTranslationSample({...generationOptions, model: selectedModel});
+            });
+            break;
+        } catch (error) {
+            if (error.code !== "AI_PRACTICE_PAIR" || attempt === 3) throw error;
         }
-    });
+    }
 
     const exercise = practice ? {
         id: randomUUID(), focus: practice.focus, rule: sample.rules[0] ?? null, target: sample.target ?? practice.target,

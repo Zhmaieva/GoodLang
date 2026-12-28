@@ -34,7 +34,7 @@
 .grammar-filter-primary > * { flex-shrink: 0; }
 .grammar-filter-divider { width: 1px; height: 22px; background: var(--grammar-line); margin: 0 4px; }
 .grammar-level-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-.grammar-level-options { flex-wrap: wrap; margin-top: 12px; }
+.grammar-level-options { flex-wrap: nowrap; margin: 0; }
 .grammar-search-toggle, .grammar-weak-toggle { display: inline-flex; align-items: center; justify-content: center; min-height: var(--grammar-control-height); color: var(--grammar-text); cursor: pointer; }
 .grammar-search-toggle { width: var(--grammar-control-height); padding: 0; flex-shrink: 0; border: 1px solid var(--grammar-line); border-radius: 50%; background: #fff; }
 .grammar-search-toggle[aria-expanded="true"] { color: var(--grammar-accent); background: var(--accent-soft); border-color: var(--accent-border); }

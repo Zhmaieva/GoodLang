@@ -1,3 +1,4 @@
+import GetAppButton from "../AppDownloads.jsx";
 import ioniconsLicense from "../../assets/ionicons/LICENSE.txt?raw";
 import sourceSerifLicense from "../../assets/fonts/source-serif-4/LICENSE.txt?raw";
 import { useState } from "react";
@@ -35,6 +36,7 @@ export default function MobileHeader({ theme, account, hideNavigation }) {
                 aria-label={t("Назад", "Back")}><CaretLeft size="navigation" /></button>}
             <h1 className="gl-mobile-page-title">{title}</h1>
             <button type="button" className="gl-mobile-logo" onClick={() => navigate("/trainer")} aria-label="Go to GoodLang practice">GoodLang</button>
+            <GetAppButton />
             <button type="button" className="gl-avatar" onClick={() => setSettingsOpen(true)} aria-label={t("Профіль і налаштування", "Profile and settings")}>{initial}</button>
         </header>
         <div className="gl-mobile-header-spacer" aria-hidden="true" /></>}

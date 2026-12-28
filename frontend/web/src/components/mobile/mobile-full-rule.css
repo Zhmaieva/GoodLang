@@ -22,7 +22,7 @@
 .gl-full-rule-note { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: start; gap: 8px; margin-top: 14px; padding: 12px; border-radius: 12px; background: var(--gl-soft); }
 .gl-full-rule-note > svg { margin-top: 3px; color: var(--accent); }
 .gl-full-rule-note .gl-full-rule-prose { font-size: 15px; line-height: 1.55; }
-.gl-full-rule-practice { min-width: 0; padding-top: 26px; scroll-margin-top: calc(var(--gl-header-height, 52px) + 16px); }
+.gl-full-rule-practice { min-width: 0; margin-top: 26px; padding-top: 0; scroll-margin-top: calc(8px + var(--native-safe-top, env(safe-area-inset-top, 0px))); }
 .gl-full-rule-practice .gl-exercise-task { min-height: 0; }
 .gl-full-rule-practice .gl-exercise-prompt { padding-top: 12px; }
 .gl-full-rule-practice .gl-exercise-answer { flex: 0 0 auto; }

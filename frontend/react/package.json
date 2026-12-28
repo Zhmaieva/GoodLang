@@ -17,7 +17,8 @@
     "export:ios": "expo export --platform ios",
     "export:android": "expo export --platform android",
     "preexport:ios": "npm run generate",
-    "preexport:android": "npm run generate"
+    "preexport:android": "npm run generate",
+    "generate:frog": "node scripts/generate-frog-atlas.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",
@@ -43,6 +44,7 @@
     "babel-preset-expo": "~57.0.0",
     "esbuild": "^0.27.2",
     "htmlparser2": "^10.0.0",
+    "pngjs": "^3.4.0",
     "react-test-renderer": "19.2.3"
   },
   "engines": {

@@ -1,3 +1,4 @@
+import {AppDownloadRoute} from "./components/AppDownloads.jsx";
 import React, {useEffect, useMemo} from "react";
 import {Routes, Route, useNavigate} from "react-router-dom";
 import HomePage from "./components/pages/HomePage";
@@ -186,6 +187,7 @@ export default function App() {
             <GaRouteTracker />
             <SyncOnRouteChange />
             <Routes>
+                <Route path="/download" element={<AppDownloadRoute />} />
                 {/* Landing pages */}
                 <Route path="/welcome" element={<GoodLangSchoolsLanding2 theme={legacyGlobalStyling} />} />
                 <Route path="/greetings" element={<HomePage theme={legacyGlobalStyling} />} />

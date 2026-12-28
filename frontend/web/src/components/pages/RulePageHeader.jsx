@@ -1,3 +1,6 @@
+import RuleBackHeader from "../mobile/RuleBackHeader.jsx";
+import useMobileLayout from "../mobile/useMobileLayout.js";
+import GetAppButton from "../AppDownloads.jsx";
 import {useEffect, useState} from "react";
 import {Link} from "react-router-dom";
 import {CaretLeft} from "../IonicIcons.jsx";
@@ -7,6 +10,7 @@ import {on, off} from "../../services/events.js";
 import "./rule-page-header.css";
 
 export default function RulePageHeader({data}) {
+    const isMobile = useMobileLayout();
     const readStatistics = () => getAllStatistics().find(({rule}) => rule === data.id) || {rule: data.id};
     const [statistics, setStatistics] = useState(readStatistics);
     useEffect(() => {
@@ -23,7 +27,7 @@ export default function RulePageHeader({data}) {
     }, [data.id]);
     const current = statistics.rule === data.id ? statistics : readStatistics();
     return <header className="gl-rule-page-header">
-        <Link to="/analytics" className="gl-rule-page-back"><CaretLeft size="inline" aria-hidden="true" />Grammar</Link>
+        <>{isMobile ? <RuleBackHeader label="Grammar" to="/analytics" accessibilityLabel="Back to Grammar" /> : <div className="gl-rule-download-row"><Link to="/analytics" className="gl-rule-page-back"><CaretLeft size="inline" aria-hidden="true" />Grammar</Link><GetAppButton /></div>}</>
         <h1 id="gl-rule-page-title">{data.title}</h1>
         <div className="gl-rule-page-metadata">
             <RuleStatus row={current} />

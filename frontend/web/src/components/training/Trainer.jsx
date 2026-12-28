@@ -1,3 +1,5 @@
+import {flushSync} from "react-dom";
+import useFreeCheckCountdown from "../../hooks/useFreeCheckCountdown.js";
 import TaskCard from "./TaskCard.jsx";
 import {createInitialTranslationTask} from "../../../../../shared/initialTranslationTask.mjs";
 import ResultCard from "./ResultCard.jsx";
@@ -240,7 +242,15 @@ export default function Trainer({
     }, []);
 
     const [limitModalOpen, setLimitModalOpen] = useState(false);
-    const [waitTimeSeconds, setWaitTimeSeconds] = useState(false);
+    const [waitTimeSeconds, setWaitSeconds] = useState(0);
+    const [freeCheckAvailableAt, setFreeCheckAvailableAt] = useState(null);
+    const freeCheckSecondsLeft = useFreeCheckCountdown(freeCheckAvailableAt);
+    const isQuotaLocked = locked && (!freeCheckAvailableAt || freeCheckSecondsLeft > 0);
+    function setWaitTimeSeconds(seconds) {
+        const duration = Math.max(0, Number(seconds) || 0);
+        setWaitSeconds(duration);
+        setFreeCheckAvailableAt(duration > 0 ? Date.now() + duration * 1000 : null);
+    }
 
     const [cookieOpen, setCookieOpen] = useState(false);
     const [termsOpen, setTermsOpen] = useState(false);
@@ -644,9 +654,9 @@ export default function Trainer({
         return result;
     }
 
-    function prefetchUpcomingTask(data, {afterEvaluation = false} = {}) {
+    function prefetchUpcomingTask(data, {afterEvaluation = false, onCheck = false} = {}) {
         if (!data.exercise?.id || data.allowed === false || Number(data.taskType ?? 0) !== 0
-            || getRequestedTaskType() !== 0 || (isCalibrationNow() && !afterEvaluation)) {
+            || getRequestedTaskType() !== 0 || (isCalibrationNow() && !afterEvaluation && !onCheck)) {
             upcomingTask.current.clear();
             return;
         }
@@ -803,6 +813,7 @@ export default function Trainer({
     // Evaluate current task
     // -----------------------------
     async function evaluateCurrentTask() {
+        if (isQuotaLocked) return;
         const userAns =
             taskType === "gap" ? String(gapSelected ?? "").trim() : answer.trim();
 
@@ -817,7 +828,6 @@ export default function Trainer({
 
         let evaluationAbortController = null;
         let limitResponse = null;
-        const evaluationWasCalibration = isCalibrationNow();
 
         try {
             setLoadError("");
@@ -871,6 +881,9 @@ export default function Trainer({
                 throw error;
             };
             if (exercise) {
+                // Start alongside checking, including calibration. Keep this prepared task
+                // through feedback; updated progress applies to the following selection.
+                prefetchUpcomingTask({exercise, textToTranslate, taskType: 0}, {onCheck: true});
                 const data = await withMinimumEvaluationDuration(() => callTranslateAPI(evaluationParams, { signal })).then(stopOnLimit);
                 if (evaluationRunRef.current !== evaluationRun) return;
                 if (!data.allowed || !data.assessment) throw new Error("Missing translation assessment.");
@@ -916,12 +929,6 @@ export default function Trainer({
                 setIsDetailedFeedbackLoading(false);
                 setMode("next");
                 saveSeed({ seed, skip: data.skip ?? skip + 1 });
-                if (evaluationWasCalibration) {
-                    // Calibration needs this answer's updated progress before selecting the next target.
-                    Promise.resolve().then(() => {
-                        if (mountedRef.current) prefetchUpcomingTask({exercise, textToTranslate, taskType: 0}, {afterEvaluation: true});
-                    }).catch(error => console.error("Next exercise preparation failed", error));
-                }
                 onAnswerEvaluated();
                 return;
             }
@@ -979,14 +986,7 @@ export default function Trainer({
             textareaRef.current.blur();
         }
 
-        if (locked) {
-            // try {
-            //     callAccountVerifyApi(ACTION_TYPES.BUTTON_CLICK_MARATHON_BEFORE_START).then();
-            // } catch {}
-
-            setLimitModalOpen(true);
-            return;
-        }
+        if (isQuotaLocked) return;
 
         if (!getCookieConsent()) {
             setCookieOpen(true);
@@ -1003,6 +1003,7 @@ export default function Trainer({
     }
 
     async function advanceTranslation() {
+        if (isQuotaLocked) return;
         activeTrainerAnimationRef.current?.animation.emit(TRAINER_ANIMATION_EVENTS.NEXT_SENTENCE);
         const previousSentence = textToTranslate;
         if (exercise) clearCurrentTaskCache();
@@ -1020,6 +1021,7 @@ export default function Trainer({
     }
 
     function showTranslationExample() {
+        if (isQuotaLocked) return;
         if (!exercise?.examples?.length) return;
         assistanceRef.current = "revealed";
         recordTranslationHelp(exercise.id, "revealed");
@@ -1048,7 +1050,8 @@ export default function Trainer({
         setIsQuickFeedbackPending(false);
         setIsDetailedFeedbackLoading(false);
         setNaturalAnswer("");
-        setHint("Continue learning with a subscription, or wait");
+        setHint("");
+        setLoadError("");
         setWaitTimeSeconds(seconds || 0);
         setLimitModalOpen(true);
         setLocked(true);
@@ -1056,23 +1059,25 @@ export default function Trainer({
     }
 
     function retryCurrentTask() {
-        if (assessment) rememberFeedback(assessment, "check");
-        evaluationRunRef.current += 1;
-        setMode("check");
-        setCorrectAnswer("");
-        setNaturalAnswer("");
-        setWeakRules([]);
-        setQuickVerdict(null);
-        setIsQuickFeedbackPending(false);
-        setHint("");
-        setIsDetailedFeedbackLoading(false);
-        setIsEvaluating(false);
+        if (assessment) rememberFeedback(assessment, "check", exercise, "");
+        flushSync(() => {
+            setAnswer("");
+            setAssessment(null);
+            setLoadError("");
+            evaluationRunRef.current += 1;
+            setMode("check");
+            setCorrectAnswer("");
+            setNaturalAnswer("");
+            setWeakRules([]);
+            setQuickVerdict(null);
+            setIsQuickFeedbackPending(false);
+            setHint("");
+            setIsDetailedFeedbackLoading(false);
+            setIsEvaluating(false);
 
-        window.setTimeout(() => {
-            if (taskType !== "gap" && shouldAutoFocusTrainerInput && textareaRef.current) {
-                textareaRef.current.focus({ preventScroll: true });
-            }
-        }, 0);
+        });
+        // Focus during the tap event so mobile browsers can open the keyboard.
+        if (taskType !== "gap") textareaRef.current?.focus({preventScroll: true});
     }
 
     // -----------------------------
@@ -1236,7 +1241,7 @@ export default function Trainer({
             <FrogEvaluationAnimation active={isEvaluating} />
             {((isMobileAnimation && !assessment) || mode === "check" || loading) && (
                 <TaskCard
-                    waitTimeSeconds={waitTimeSeconds}
+                    waitTimeSeconds={freeCheckSecondsLeft}
                     hint={
                         taskType === "gap" || exercise?.focus === "word"
                             ? null
@@ -1254,8 +1259,8 @@ export default function Trainer({
                         assistanceRef.current = "grammarHint";
                         recordTranslationHelp(exercise.id, "grammarHint");
                     } : undefined}
-                    onShowExample={exercise && !loading && !locked && !isEvaluating && mode === "check" ? showTranslationExample : undefined}
-                    onReplaceExercise={exercise && !loading && !locked && !isEvaluating && mode === "check" ? advanceTranslation : undefined}
+                    onShowExample={exercise && !loading && !isEvaluating && mode === "check" ? showTranslationExample : undefined}
+                    onReplaceExercise={exercise && !loading && !isEvaluating && mode === "check" ? advanceTranslation : undefined}
                     answer={answer}
                     setAnswer={updateAnswer}
                     isInputDisabled={loading || isEvaluating || mode === "next"}
@@ -1270,7 +1275,7 @@ export default function Trainer({
                     actionDisabled={isEvaluating}
                     textareaRef={textareaRef}
                     onKeyDown={handleKeyDown}
-                    locked={locked}
+                    locked={isQuotaLocked}
                     account={account}
 
                     taskType={taskType}
@@ -1291,11 +1296,7 @@ export default function Trainer({
                     isMobile={isMobileAnimation}
                     assessment={assessment} exercise={exercise} source={textToTranslate} answer={answer}
                     onContinue={advanceTranslation}
-                    onRetry={!assessment.revealed ? () => {
-                        setLoadError("");
-                        setAssessment(null);
-                        retryCurrentTask();
-                    } : undefined}
+                    onRetry={!assessment.revealed ? retryCurrentTask : undefined}
                 />
             )}
 

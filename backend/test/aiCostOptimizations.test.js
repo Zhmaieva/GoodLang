@@ -222,17 +222,27 @@ test("generated pairs reuse exact approval from the sentence bank within the sam
     assert.equal(requests.length, 7, 'changed English answers must receive a fresh review');
 });
 
-test("a repeated rejected pair is reviewed again without storing the quality verdict", async () => {
+test("rejected pairs retry three times and remain uncached", async () => {
     const pair = {text: "Він купив ручка.", en: ["He bought a pen."]};
     const practice = {focus: "grammar", rule: "ARTICLES", variantId: "indefinite"};
-    replies.push(pair, {verdict: "reject", reason: "Unnatural source."});
-    assert.equal((await reply({rules: ["ARTICLES"], level: "B1", practice})).status, 422);
-    assert.equal(requests.length, 2);
-    replies.push(pair, {verdict: "reject", reason: "Unnatural source."});
-    assert.equal((await reply({rules: ["ARTICLES"], level: "B1", practice})).status, 422);
-    assert.equal(requests.length, 4);
+    for (let request = 0; request < 2; request++) {
+        for (let attempt = 0; attempt < 3; attempt++) replies.push(pair, {verdict: "reject", reason: "Unnatural source."});
+        assert.equal((await reply({rules: ["ARTICLES"], level: "B1", practice})).status, 422);
+        assert.equal(requests.length, (request + 1) * 6);
+    }
     const {readdir} = await import("node:fs/promises");
     assert.equal((await readdir(directory)).some(name => name.startsWith("translation_quality")), false);
+});
+
+test("a rejected sample is regenerated for the same target and returned only after approval", async () => {
+    const practice = {focus: "grammar", rule: "ARTICLES", variantId: "indefinite"};
+    replies.push({text: "Вона взяла зошит.", en: ["She took notebook."]}, {verdict: "reject", reason: "Missing article."},
+        {text: "Вона взяла новий зошит.", en: ["She took a new notebook."]}, {verdict: "ok"});
+    const task = await reply({rules: ["ARTICLES"], level: "B2", practice});
+    assert.equal(task.status, 200);assert.equal(task.textToTranslate, "Вона взяла новий зошит.");
+    assert.equal(task.exercise.rule, practice.rule);assert.equal(task.exercise.variantId, practice.variantId);
+    assert.equal(requests.length, 4);assert.equal(replies.length, 0);
+    for (const index of [0,2]) assert.match(JSON.stringify(requests[index].input), /TARGET_GRAMMAR: ARTICLES/);
 });
 
 test("the bundled first task is checked with no generation, quality review or evaluation model call", async () => {
@@ -248,4 +258,14 @@ test("the bundled first task is checked with no generation, quality review or ev
     assert.equal(readTranslationPractice().grammar.PAST_SIMPLE.variants.find(part=>part.id==="regular").status,"not defined");
     const invalid = await reply({rules:task.rules,practice:{...task.exercise,initialVersion:0},textToTranslate:task.textToTranslate,translation:"I went to the shop yesterday."});
     assert.equal(invalid.status,409);assert.equal(requests.length,0);
+});
+
+test("provider errors propagate without repeating generation or changing targets", async t => {
+    const {getOpenAIClient} = await import('../core/openaiClient.js');
+    const failure = Object.assign(Error('Provider authentication failed'), {code:'invalid_api_key'});
+    let calls = 0;
+    t.mock.method(getOpenAIClient().responses, 'create', async () => {calls++;throw failure;});
+    await assert.rejects(reply({rules:['WAS_WERE'],level:'A1',userLocale:'fr-FR',
+        practice:{focus:'grammar',rule:'WAS_WERE'}}), error=>error===failure);
+    assert.equal(calls,1);assert.equal(requests.length,0);
 });

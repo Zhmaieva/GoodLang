@@ -1,3 +1,4 @@
+import GetAppButton from "./AppDownloads.jsx";
 import {FONT_WEIGHTS} from "../../../../shared/fontFamily.js";
 import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -372,7 +373,7 @@ export default function SiteHeader({
                     </div>
 
                     {!isMobile && !isInMarathonView && (
-                        <nav style={centerGroupStyle} aria-label="Main navigation">
+                        <nav className="gl-site-header-nav" style={centerGroupStyle} aria-label="Main navigation">
                             <Button
                                 variant="header"
                                 compact
@@ -408,7 +409,8 @@ export default function SiteHeader({
                         </nav>
                     )}
 
-                    <div style={rightGroupStyle}>
+                    <div className="gl-site-header-actions" style={rightGroupStyle}>
+                        {!isNativeApp && <GetAppButton />}
                         {accountLoaded && (
                             <Button
                                 variant="secondary"

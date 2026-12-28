@@ -12,6 +12,7 @@ const entry = `
 export * from '${web}/services/translationPractice.js';
 export * from '${web}/services/dataService.js';
 export * from '${web}/services/vocabularyService.js';
+export * from '${web}/services/vocabularyMetadata.js';
 export * from '${web}/services/grammarService.js';
 export * from '${web}/services/phrasalVerbPractice.js';
 export * from '${web}/utils/rules.js';

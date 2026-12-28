@@ -1,5 +1,5 @@
 import SEED from "../../shared/vocabularyDictionary.json" with {type: "json"};
-import {hasVocabularyLevelAssessment, vocabularyLevelMetadata} from "../../shared/vocabularyLevels.mjs";
+import {getVocabularyLevelMetadata, hasVocabularyLevelAssessment, vocabularyLevelMetadata} from "../../shared/vocabularyLevels.mjs";
 import {createPersistentValueCache, cacheDigest} from "./persistentValueCache.js";
 import {isVocabularyExcluded} from "../../shared/vocabularyWords.mjs";
 
@@ -33,7 +33,7 @@ export function createVocabularyDictionary({cache = createPersistentValueCache({
             if (existing) Object.assign(existing, item, {translations: {...existing.translations, ...item.translations}});
             else result.push(item);
         }
-        return result;
+        return result.map(entry => ({...entry, ...getVocabularyLevelMetadata({...entry, word})}));
     }
     async function entries(word) {
         return mergeEntries(word, await cache.get(wordKey(word)));

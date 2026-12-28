@@ -52,10 +52,10 @@ test("different senses and an explicit unknown level remain distinct", async () 
         reading: {translation: "книжка", level: "A1"}, reserve: {translation: "бронювати", level: null},
     })});
     const result = await dictionary.resolve([sense("r", "a work you read"), sense("b")], {includeLevels: true,
-        load: () => assert.fail("known senses, including explicitly unclassified ones, are cached")});
+        load: async items => {assert.deepEqual(items.map(item=>item.senseId),['b']);return {b:{translation:'бронювати',level:'A2'}};}});
     assert.equal(result.r.translation, "книжка");
     assert.equal(result.b.translation, "бронювати");
-    assert.equal(result.b.level, null);
+    assert.equal(result.b.level, "A2");
     assert.equal(result.b.levelVersion, 1);
 });
 

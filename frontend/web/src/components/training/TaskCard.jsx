@@ -1,7 +1,6 @@
 import SentenceSkeleton from "./SentenceSkeleton.jsx";
 import IonicText from "../IonicText.jsx";
 import {FONT_WEIGHTS} from "../../../../../shared/fontFamily.js";
-import {reloadApp} from "../../services/reloadApp.js";
 import { useEffect, useMemo, useState } from "react";
 import TaskModeSwitch from "./TaskModeSwitch.jsx";
 import { marathonService } from "../../services/marathonService.js";
@@ -104,9 +103,10 @@ export default function TaskCard({
     // const loading = true;
     // ✅ card hover is styling-only
     const [cardHovered, setCardHovered] = useState(false);
+    const [openHintKey, setOpenHintKey] = useState(null);
 
     // countdown state
-    const [secondsLeft, setSecondsLeft] = useState(0);
+    const secondsLeft = Math.max(0, Number(waitTimeSeconds) || 0);
 
     // ✅ simple responsive flags (keeps behavior stable during resize)
     const [isCompact, setIsCompact] = useState(() => window.innerWidth < 915);
@@ -138,27 +138,6 @@ export default function TaskCard({
 
     const isDesktop = !isCompact;
 
-    useEffect(() => {
-        if (locked && waitTimeSeconds > 0) {
-            setSecondsLeft(waitTimeSeconds);
-
-            const interval = setInterval(() => {
-                setSecondsLeft((prev) => {
-                    if (prev <= 1) {
-                        clearInterval(interval);
-                        reloadApp();
-                        return 0;
-                    }
-                    return prev - 1;
-                });
-            }, 1000);
-
-            return () => clearInterval(interval);
-        }
-
-        setSecondsLeft(0);
-    }, [locked, waitTimeSeconds]);
-
     const formatTime = (s) => {
         const hours = Math.floor(s / 3600);
         const minutes = Math.floor((s % 3600) / 60);
@@ -168,14 +147,14 @@ export default function TaskCard({
         const mm = String(minutes).padStart(2, "0");
         const ss = String(seconds).padStart(2, "0");
 
-        return hours > 0 ? `${hh}:${mm}:${ss}` : `${mm}:${ss}`;
+        return `${hh}:${mm}:${ss}`;
     };
 
-    const isLockedNow = locked && secondsLeft > 0;
+    const isLockedNow = locked;
     const isActionBusy = loading || actionDisabled;
     const isCheckingAnswer = actionDisabled && !loading && !isLockedNow;
-    const buttonText = isLockedNow
-        ? `Subscribe or wait ${formatTime(secondsLeft)}`
+    const buttonText = isLockedNow && secondsLeft > 0
+        ? `Try again in ${formatTime(secondsLeft)}`
         : mainBtnText;
     const cleanHint = exerciseFocus === "word" ? "" : String(hint ?? "").replace(/^hint:\s*/i, "").trim();
     const grammarHint = taskType !== "gap" && exerciseFocus !== "word"
@@ -192,19 +171,27 @@ export default function TaskCard({
             {grammarInstruction && <div className="gl-task-cue">
                 <span>{typeof grammarInstruction === "string" ? grammarInstruction.replace(/\.$/, "") : grammarInstruction}</span>
             </div>}
-            {hintDescription && <ExerciseHint key={hintResetKey} onReveal={onHint}>
+            {hintDescription && <ExerciseHint key={hintResetKey} open={isCompact ? openHintKey === hintResetKey : undefined}
+                onOpenChange={isCompact ? open => setOpenHintKey(open ? hintResetKey : null) : undefined}
+                onReveal={() => {
+                    if (isCompact) {
+                        const field = textareaRef?.current || document.activeElement;
+                        if (field?.matches('input,textarea')) field.blur();
+                    }
+                    onHint?.();
+                }}>
                 {renderHintContent(hintDescription)}
             </ExerciseHint>}
         </div>
     );
     const exerciseActions = !loading && onShowExample && (
         <div className="gl-exercise-secondary-links">
-            <button type="button" className="gl-text-button" onClick={onShowExample}>
+            <button type="button" className="gl-text-button" disabled={isLockedNow || isActionBusy} onClick={onShowExample}>
                 {t("Показати відповідь", "Show answer")}
             </button>
             {onReplaceExercise && <>
                 <span className="gl-exercise-secondary-divider" aria-hidden="true">·</span>
-                <button type="button" className="gl-text-button" onClick={onReplaceExercise}>
+                <button type="button" className="gl-text-button" disabled={isLockedNow || isActionBusy} onClick={onReplaceExercise}>
                     {t("Інше речення", "Try another sentence")}
                 </button>
             </>}
@@ -353,10 +340,10 @@ export default function TaskCard({
         return <MobileExerciseTask taskText={taskText} answer={answer} setAnswer={setAnswer}
             exerciseHints={exerciseHints}
             exerciseContext={exerciseContext} exerciseActions={exerciseActions}
-            textareaRef={textareaRef} onKeyDown={onKeyDown} isInputDisabled={isInputDisabled}
+            textareaRef={textareaRef} onKeyDown={onKeyDown} onAnswerFocus={() => setOpenHintKey(null)} isInputDisabled={isInputDisabled}
             taskType={taskType} gapOptions={gapOptions} gapSelected={gapSelected} setGapSelected={setGapSelected}
             loading={loading} checking={isCheckingAnswer} buttonText={buttonText} onMainButtonClick={onMainButtonClick}
-            actionDisabled={isActionBusy || (!reviewing && !locked && noAnswer)} />;
+            actionDisabled={isActionBusy || isLockedNow || (!reviewing && noAnswer)} />;
     }
 
     return (
@@ -439,7 +426,7 @@ export default function TaskCard({
                         shadowOffset={0}
                         aria-label="Check the translation"
                         onClick={onMainButtonClick}
-                        disabled={isActionBusy}
+                        disabled={isActionBusy || isLockedNow}
                         style={{
                             width: isCompact ? "100%" : 260,
                             minHeight: 58,

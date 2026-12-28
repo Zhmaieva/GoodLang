@@ -118,7 +118,8 @@
     font: var(--font-weight-medium) 15px/1.4 var(--gl-font-label);
 }
 
-.gl-task-actions .gl-text-button:hover { color: var(--accent); }
+.gl-task-actions .gl-text-button:hover:not(:disabled) { color: var(--accent); }
+.gl-exercise-secondary-links .gl-text-button:disabled { opacity: 0.45; cursor: default; }
 .gl-exercise-secondary-links .gl-exercise-secondary-divider {
     display: inline;
     color: var(--muted-text);

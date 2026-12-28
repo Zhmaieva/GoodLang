@@ -102,7 +102,7 @@ function mergeRecords(records) {
     return {
         ...Object.assign({}, ...ordered.slice().reverse()),
         word: String(base.word).trim().toLowerCase(), senseId: base.senseId || null,
-        ...getVocabularyLevelMetadata(assessed),
+        ...getVocabularyLevelMetadata({...base, ...assessed, word: base.word}),
         definition: base.definition || base.meaning || "",
         translations: Object.assign({}, ...ordered.slice().reverse()
             .filter((record) => normalized(record.word) === normalized(base.word)).map((record) => record.translations)),

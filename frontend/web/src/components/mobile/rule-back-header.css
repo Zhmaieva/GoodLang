@@ -1,0 +1,7 @@
+.gl-rule-back-header{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;height:56px;min-height:56px;margin:0 -6px;width:calc(100% + 12px);background:var(--gl-bg,#f7f7f5);}
+.gl-rule-back-control{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box;min-height:44px;min-width:44px;padding:0;max-width:100%;overflow:hidden;border-radius:12px;color:var(--gl-text,#1c1c1a);text-decoration:none;font:700 22px/30px "GoodLang Source Serif 4",Georgia,serif;}
+.gl-rule-back-control svg{width:22px;height:22px;flex-shrink:0;}
+.gl-rule-back-control span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.gl-rule-back-control:active{background:var(--gl-soft,#ebf2e1);}
+.gl-rule-back-control:focus-visible{outline:2px solid var(--gl-accent,#597942);outline-offset:2px;}
+.gl-rule-back-header>.get-app-trigger{flex-shrink:0;margin-left:auto;}

@@ -77,6 +77,7 @@ export async function getAccountInfo(accountId, promoCode) {
         `
             SELECT
                 email,
+                stripe_customer_id,
                 status,
                 is_trial,
                 trial_ended_at,
@@ -92,6 +93,7 @@ export async function getAccountInfo(accountId, promoCode) {
     if (!rows[0]) {
         return {
             email: null,
+            canManageSubscription: false,
             status: "free",
             isTrial: false,
             trialEndsOn: null,
@@ -305,6 +307,7 @@ export async function getAccountInfo(accountId, promoCode) {
 
     return {
         email: rows[0].email,
+        canManageSubscription: ['paid', 'attention'].includes(rows[0].status) && Boolean(rows[0].stripe_customer_id),
         status: rows[0].status || "free",
         isTrial: rows[0].is_trial || false,
         trialEndsOn: rows[0].trial_ended_at,

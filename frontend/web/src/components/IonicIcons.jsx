@@ -1,3 +1,4 @@
+import phoneSvg from "../assets/ionicons/phone-portrait-outline.svg?raw";
 import {resolveIconSize, iconStrokeWidth, prepareIonicSvg} from "./ionicSvg.js";
 import svg0 from "../assets/ionicons/albums-outline.svg?raw";
 import svg1 from "../assets/ionicons/arrow-back-outline.svg?raw";
@@ -107,3 +108,5 @@ export const X = icon("close-outline", svg10);
 export const InformationCircle = icon("information-circle-outline", infoSvg);
 export const Warning = icon("warning-outline", warningSvg);
 export const Trophy = icon("trophy-outline", trophySvg);
+
+export const DeviceMobile = icon("phone-portrait-outline", phoneSvg);

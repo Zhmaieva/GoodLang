@@ -54,7 +54,7 @@ test('API clients reject absolute request paths', async () => {
     let calls = 0; const api = createApiClient({baseUrl: 'https://test.invalid', session: credentials(), fetchImpl: async () => {calls++;}});
     await assert.rejects(api.request('//other.invalid/accounts')); assert.equal(calls, 0);
 });
-async function fixture(saved = {}, savedState = new Map()) {
+async function fixture(saved = {}, savedState = new Map(), configureApi = () => {}) {
     const session = credentials(); await session.set({token: 'test', owner: 'guest-test', anonymous: true});
     await storage.hydrate({read: async () => JSON.stringify({localization: 'uk-UA', ...saved}), write: async value => savedState.set('guest-test', value)});
     let generations = 0, checks = 0, resolveCheck;
@@ -65,14 +65,16 @@ async function fixture(saved = {}, savedState = new Map()) {
         },
     };
     const persistence = {open: async owner => storage.hydrate({read: async () => savedState.get(owner) || JSON.stringify({localization: 'uk-UA', ...saved}), write: async value => savedState.set(owner, value)})};
+    configureApi(api);
     const controller = createAppController({api, session, persistence}); await controller.boot(); await tick();
     return {controller, api, session, savedState, counts: () => ({generations, checks}), finish: assessment => resolveCheck({assessment})};
 }
 const correct = {meaning: 'correct', grammar: 'correct', word: 'untested', feedback: 'Praise that should not be displayed.',
     grammarChecks: [{rule: 'PAST_SIMPLE', variantId: 'irregular', outcome: 'correct', fragment: 'went'}], usedWords: []};
 test('first native exercise is immediate and subsequent generation does not get stuck', async () => {
-    const f = await fixture(); assert.equal(f.controller.getSnapshot().phase, 'answer'); assert.equal(f.counts().generations, 0);
-    await f.controller.continue(); assert.equal(f.counts().generations, 1); assert.equal(f.controller.getSnapshot().phase, 'answer');
+    const f = await fixture(); assert.equal(f.controller.getSnapshot().phase, 'answer'); assert.equal(f.counts().generations, 1, 'Preparation starts before typing or checking');
+    await f.controller.continue(); assert.equal(f.controller.getSnapshot().task.exercise.id, 'next-1');
+    assert.equal(f.counts().generations, 2, 'Showing the prepared task starts only one following request'); assert.equal(f.controller.getSnapshot().phase, 'answer');
     f.controller.dispose();
 });
 test('checking survives screen subscribers unmounting and duplicate taps', async () => {
@@ -80,10 +82,12 @@ test('checking survives screen subscribers unmounting and duplicate taps', async
     f.controller.setAnswer('I went to the shop yesterday.');
     const unsubscribe = f.controller.subscribe(() => {}), pending = f.controller.check(); f.controller.check(); unsubscribe(); await tick();
     assert.equal(f.controller.getSnapshot().phase, 'checking'); assert.equal(f.counts().checks, 1);
+    assert.equal(f.counts().generations, 1, 'Next sentence starts before the assessment resolves and duplicate taps reuse it');
     f.finish(correct); await pending; assert.equal(f.controller.getSnapshot().phase, 'feedback');
     assert.equal(f.controller.getSnapshot().task.exercise.id, id); assert.equal(learning.getAnswers().filter(answer => answer.practiceId === id).length, 1);
     await tick(); const before = f.counts().generations; await f.controller.continue();
-    assert.equal(f.counts().generations, before); assert.equal(f.controller.getSnapshot().phase, 'answer'); f.controller.dispose();
+    assert.equal(f.controller.getSnapshot().task.exercise.id, 'next-1');
+    assert.equal(f.counts().generations, before + 1, 'Continue consumes the buffer then prepares the following sentence'); assert.equal(f.controller.getSnapshot().phase, 'answer'); f.controller.dispose();
 });
 test('an accepted result and draft survive app restarts without a new generation', async () => {
     const savedState = new Map(), f = await fixture({}, savedState);
@@ -93,9 +97,12 @@ test('an accepted result and draft survive app restarts without a new generation
     assert.equal(restored.controller.getSnapshot().phase, 'feedback'); assert.equal(restored.controller.getSnapshot().answer, 'I went to the shop yesterday.');
     assert.equal(restored.counts().generations, 0); restored.controller.dispose();
 });
-test('retry retains the answer and never records a duplicate score', async () => {
+test('retry clears the answer, keeps the sentence, and never records a duplicate score', async () => {
     const f = await fixture(); f.controller.setAnswer('I went to the shop yesterday.'); let pending = f.controller.check(); await tick(); f.finish(correct); await pending;
-    const count = learning.getAnswers().length; f.controller.retry(); assert.equal(f.controller.getSnapshot().answer, 'I went to the shop yesterday.');
+    const count = learning.getAnswers().length, task = f.controller.getSnapshot().task; f.controller.retry();
+    assert.equal(f.controller.getSnapshot().answer, ''); assert.equal(f.controller.getSnapshot().task, task);
+    await f.controller.check(); assert.equal(f.counts().checks, 1, 'An empty retry cannot be submitted');
+    f.controller.setAnswer('Yesterday I went to the shop.');
     pending = f.controller.check(); await tick(); f.finish(correct); await pending; assert.equal(learning.getAnswers().length, count); f.controller.dispose();
 });
 test('a locale change discards stale results and does not score a different session', async () => {
@@ -183,11 +190,13 @@ test('signed-in authentication failures never silently replace the account', asy
 });
 
 test('loading another sentence clears the previous translation immediately', async () => {
-    const f = await fixture();
+    let release;
+    const f = await fixture({}, new Map(), api => {
+        const original = api.practice;
+        api.practice = params => new Promise(resolve => {release = () => resolve(original(params));});
+    });
     try {
         f.controller.setAnswer('We are going to the movies tonight.');
-        const original = f.api.practice; let release;
-        f.api.practice = params => new Promise(resolve => {release = () => resolve(original(params));});
         const pending = f.controller.another(); await tick();
         const loading = f.controller.getSnapshot();
         assert.equal(loading.phase, 'loading'); assert.equal(loading.answer, '');
@@ -199,16 +208,18 @@ test('loading another sentence clears the previous translation immediately', asy
     } finally {f.controller.dispose();}
 });
 test('failed next-sentence loading restores the previous feedback and answer', async () => {
-    const f = await fixture();
+    let rejectNext;
+    const f = await fixture({}, new Map(), api => {
+        const original = api.practice;
+        api.practice = params => params.textToTranslate ? original(params) : new Promise((_resolve,reject) => {rejectNext=reject;});
+    });
     try {
-        let rejectNext;
-        const original = f.api.practice;
-        f.api.practice = params => params.textToTranslate ? original(params) : new Promise((_resolve,reject) => {rejectNext=reject;});
         f.controller.setAnswer('I went to the shop yesterday.');
         const checking = f.controller.check(); await tick(); f.finish(correct); await checking; await tick();
         const before = f.controller.getSnapshot();
         const pending = f.controller.continue(); await tick();
         assert.equal(f.controller.getSnapshot().answer, '');
+        rejectNext(Error('Connection lost')); await tick();
         rejectNext(Error('Connection lost')); await pending;
         const restored = f.controller.getSnapshot();
         assert.equal(restored.phase, 'feedback'); assert.equal(restored.answer, before.answer);
@@ -242,4 +253,92 @@ test('native subscriptions create authenticated hosted checkout without a web pr
     assert.equal(calls[0].url,'https://test.invalid/payments/create-checkout-session');
     assert.equal(calls[0].options.headers.Authorization,'Bearer test');
     assert.deepEqual(JSON.parse(calls[0].options.body),{client:'native',promoCode:'PROMO'});
+});
+
+test('native unknown levels retry on a new catalogue visit and preserve practice history',async()=>{
+    const f=await fixture();
+    try {
+        learning.mergeVocabularyWords([{word:'quokka',definition:'a small Australian marsupial',translations:{'uk-UA':'квока'},level:null,levelSource:'lexical',levelVersion:1,attempts:2,mistakeCount:1}]);
+        f.controller.refreshLearning();let calls=0;
+        f.api.vocabularyTranslations=async({senses})=>{calls++;return {isSuccess:true,senseTranslations:{[senses[0].senseId]:{word:'quokka',translation:'квока',...learning.vocabularyLevelMetadata(calls===1?null:'B2')}}};};
+        await f.controller.refreshVocabularyLevels();
+        await f.controller.refreshVocabularyLevels();assert.equal(calls,1);
+        await f.controller.refreshVocabularyLevels({newVisit:true});assert.equal(calls,2);
+        const word=f.controller.getSnapshot().words.find(item=>item.word==='quokka');
+        assert.equal(word.level,'B2');assert.equal(word.attempts,2);
+    } finally {f.controller.dispose();}
+});
+
+test('Continue recovers from a rejected background generation without losing feedback', async () => {
+    let generationAttempts = 0;
+    const f = await fixture({}, new Map(), api => {
+        const original = api.practice;
+        api.practice = async params => {
+            if (!params.textToTranslate && ++generationAttempts === 1) throw Object.assign(Error('Rejected generated pair'), {code:'AI_PRACTICE_PAIR'});
+            return original(params);
+        };
+    });
+    try {
+        f.controller.setAnswer('I went to the shop yesterday.');
+        const pending = f.controller.check();await tick();
+        assert.equal(generationAttempts,1);f.finish(correct);await pending;
+        assert.equal(f.controller.getSnapshot().phase,'feedback');
+        await f.controller.continue();
+        assert.equal(generationAttempts,3,'Recovery supplies the visible task and starts its next prefetch');assert.equal(f.controller.getSnapshot().phase,'answer');
+        assert.equal(f.controller.getSnapshot().error,'');
+    } finally {f.controller.dispose();}
+});
+
+test('paid sign-in clears inherited limits and never exposes a provisional free plan',async()=>{
+    const savedState=new Map(),f=await fixture({},savedState);
+    try {
+        f.api.practice=async()=>{throw Object.assign(Error('Free translation limit reached.'),{status:429,data:{waitTimeSeconds:3600}});};
+        f.controller.setAnswer('My saved draft.');await f.controller.check();
+        const old=f.controller.getSnapshot();assert.ok(old.limit);
+        const practice={task:old.task,answer:old.answer,phase:'answer',limit:old.limit,assessment:null};
+        savedState.set('account:42',JSON.stringify({localization:'uk-UA',goodlang_native_practice_v1:JSON.stringify({all:practice})}));
+        f.api.verifyCode=async()=>({token:'header.'+Buffer.from(JSON.stringify({id:'42'})).toString('base64url')+'.signature'});
+        let release;
+        f.api.account=()=>new Promise(resolve=>{release=resolve;});
+        const login=f.controller.signIn({email:'member@example.com',code:'123456'});
+        for(let i=0;i<30&&!release;i++)await tick();
+        assert.ok(release);assert.equal(f.controller.getSnapshot().accountRefreshing,true);
+        assert.notEqual(f.controller.getSnapshot().account.status,'free');
+        assert.equal(f.controller.getSnapshot().limit,null);
+        release({email:'member@example.com',status:'paid',canManageSubscription:true});await login;
+        const current=f.controller.getSnapshot();
+        assert.equal(current.account.status,'paid');assert.equal(current.accountRefreshing,false);
+        assert.equal(current.limit,null);assert.equal(current.freeCheckAvailableAt,null);
+        assert.equal(current.answer,'My saved draft.');
+        const sessions=JSON.parse(storage.getItem('goodlang_native_practice_v1'));
+        assert.equal(sessions.all.limit,null);
+    }finally{f.controller.dispose();}
+});
+
+test('a sentence prepares while typing and Continue joins the same in-flight request',async()=>{
+    let release,requests=0;
+    const f=await fixture({},new Map(),api=>{
+        const original=api.practice;
+        api.practice=params=>{
+            if(params.textToTranslate)return original(params);
+            requests++;
+            if(requests===1)return new Promise(resolve=>{release=()=>resolve(original(params));});
+            return original(params);
+        };
+    });
+    try{
+        const visible=f.controller.getSnapshot().task;
+        assert.equal(requests,1);assert.equal(f.controller.getSnapshot().answer,'');
+        assert.equal(f.controller.getSnapshot().phase,'answer','A pending prefetch never blocks the current sentence');
+        f.controller.setAnswer('I went to the shop yesterday.');
+        const check=f.controller.check();await tick();
+        assert.equal(requests,1,'Check answer reuses the typing-time request');
+        f.finish(correct);await check;
+        assert.equal(f.controller.getSnapshot().task,visible);
+        const next=f.controller.continue();await tick();
+        assert.equal(requests,1,'Continue waits for the existing request instead of issuing a duplicate');
+        release();await next;
+        assert.equal(f.controller.getSnapshot().task.exercise.id,'next-1');
+        assert.equal(requests,2,'Only showing the next task starts its one following request');
+    }finally{f.controller.dispose();}
 });

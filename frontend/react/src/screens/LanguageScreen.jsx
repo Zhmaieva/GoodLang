@@ -1,9 +1,9 @@
 import React, {useMemo, useState} from 'react';
 import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
-import {Body, Button, Icon, IconButton, SearchField} from '../components/ui';
+import {Body, Button, Icon, SearchField} from '../components/ui';
 import {colors as c} from '../theme';
 import {languages, resolveLocale} from '../services/languages.mjs';
-export default function LanguageScreen({locale, onSelect, onClose, onboarding = false, fullScreen = false}) {
+export default function LanguageScreen({locale, onSelect, onboarding = false}) {
     const preferred = resolveLocale(Intl.DateTimeFormat().resolvedOptions().locale);
     const [selected, setSelected] = useState(locale || preferred || 'uk-UA'), [query, setQuery] = useState('');
     const suggested = [...new Set([preferred, 'uk-UA', 'pl-PL'].filter(Boolean))].map(id => languages.find(item => item.locale === id));
@@ -13,10 +13,10 @@ export default function LanguageScreen({locale, onSelect, onClose, onboarding = 
         onPress={() => setSelected(item.locale)} style={[styles.option, bordered && styles.bordered, selected === item.locale && styles.selected]}>
         <Body style={{flex: 1, fontSize: 18}}>{item.nativeName}<Body muted style={{fontSize: 15}}> · {item.name}</Body></Body>
         {selected === item.locale && <View style={styles.check}><Icon name="checkmark-outline" size={17} color="#fff" /></View>}</Pressable>;
-    return <View style={[styles.page, fullScreen && styles.fullPage]}>
-        <View style={[styles.panel, !onboarding && {borderWidth: 0}, fullScreen && styles.fullPanel]}>{!fullScreen && <View style={styles.heading}>
+    return <View style={styles.page}>
+        <View style={styles.panel}>{onboarding && <View style={styles.heading}>
             <Body weight="bold" accessibilityRole="header" style={styles.title}>{onboarding ? "What's your native language?" : 'Language'}</Body>
-            {onClose && <IconButton name="close-outline" label="Close language selection" onPress={onClose} />}</View>}
+            </View>}
             <Body ui muted style={{fontSize: 14, lineHeight: 22, marginBottom: 20}}>You'll translate sentences from it into English.</Body>
             <SearchField value={query} onChangeText={setQuery} placeholder="Search language..." />
             <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={{marginTop: 18}} contentContainerStyle={{gap: 10, paddingBottom: 20}}>
@@ -28,9 +28,8 @@ export default function LanguageScreen({locale, onSelect, onClose, onboarding = 
         </View>
     </View>;
 }
-const styles = StyleSheet.create({page: {flex: 1, padding: 20, width: '100%', maxWidth: 680, alignSelf: 'center'},
-    fullPage: {maxWidth: undefined, backgroundColor: c.surface}, fullPanel: {borderRadius: 0, padding: 0},
-    panel: {flex: 1, backgroundColor: c.surface, borderRadius: 22, borderWidth: 1, borderColor: c.border, padding: 22},
+const styles = StyleSheet.create({page: {flex: 1, padding: 20, width: '100%', maxWidth: 680, alignSelf: 'center', backgroundColor: c.surface},
+    panel: {flex: 1},
     heading: {flexDirection: 'row', gap: 6, alignItems: 'center', marginBottom: 12}, title: {fontSize: 28, lineHeight: 36, flex: 1},
     eyebrow: {fontSize: 11, letterSpacing: 1.4, lineHeight: 18}, option: {minHeight: 55, paddingVertical: 13, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', gap: 8,
         borderBottomWidth: 1, borderColor: c.border, borderRadius: 8}, bordered: {borderWidth: 1, borderRadius: 13},

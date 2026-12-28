@@ -1,44 +1,43 @@
-import React, {useMemo, useState} from 'react';
+import React, {useMemo, useRef, useState} from 'react';
 import {FlatList, Platform, Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {Body, Button, Card, EmptyState, Icon, IconButton, NativeRichText, SearchField, Sheet, StatusDot} from '../components/ui';
 import {colors as c} from '../theme';
-import {inferUserLevel, matchesCatalogueLevel} from '../generated/learning.mjs';
+import {getGrammarVariants, inferUserLevel, matchesCatalogueLevel} from '../generated/learning.mjs';
 import content from '../generated/content.json';
-const bands = [['all','All'],['beginner','A1–A2'],['intermediate','B1–B2'],['advanced','C1–C2']];
+const bands = [['all','All levels'],['beginner','A1–A2'],['intermediate','B1–B2'],['advanced','C1–C2']];
 const rulePage = id => content.rules.find(rule => rule.id === id);
 function Filters({band, setBand, weak, setWeak, query, setQuery, search}) {
     const [levelsOpen, setLevelsOpen] = useState(false);
+    const filtersRef = useRef(null), levelOffset = useRef(0);
     const selectedLevel = bands.find(([value]) => value === band)?.[1];
     return <View style={{gap: 14, marginBottom: 18}}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap: 8, alignItems: 'center', paddingVertical: 4}}>
+        <ScrollView ref={filtersRef} testID="catalogue-filter-row" horizontal showsHorizontalScrollIndicator={false}
+            onContentSizeChange={() => filtersRef.current?.scrollTo({x: levelsOpen ? levelOffset.current : 0, animated: true})}
+            contentContainerStyle={{flexDirection: 'row', flexWrap: 'nowrap', gap: 8, alignItems: 'center', paddingVertical: 4}}>
             <Pressable accessibilityRole="button" accessibilityLabel="Weak only" accessibilityState={{selected: weak}} hitSlop={4} onPress={() => setWeak(!weak)}
                 style={[styles.chip, styles.catalogueChip, weak && {backgroundColor: c.accentSoft, borderColor: c.accent}]}>
                 <View style={{width: 6, height: 6, borderRadius: 3, backgroundColor: c.progress}} />
                 <Body ui weight="semibold" style={{fontSize: 14}}>Weak only</Body>
             </Pressable>
             <View style={{width: 1, height: 20, backgroundColor: c.border, marginHorizontal: 2}} />
-            <Pressable accessibilityRole="button" accessibilityLabel="All levels" accessibilityState={{selected: band === 'all'}} hitSlop={4}
-                onPress={() => {setBand('all'); setLevelsOpen(false);}} style={[styles.chip, styles.catalogueChip, band === 'all' && styles.activeChip]}>
-                <Body ui weight="semibold" style={{fontSize: 14, color: band === 'all' ? '#fff' : c.text}}>All</Body>
-            </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Level" accessibilityState={{expanded: levelsOpen, selected: band !== 'all'}} hitSlop={4}
+                onLayout={({nativeEvent}) => {levelOffset.current = nativeEvent.layout.x;}}
                 onPress={() => setLevelsOpen(!levelsOpen)} style={[styles.chip, styles.catalogueChip, band !== 'all' && styles.activeChip]}>
                 <Body ui weight="semibold" style={{fontSize: 14, color: band !== 'all' ? '#fff' : c.text}}>{band === 'all' ? 'Level' : `Level: ${selectedLevel}`}</Body>
-                <Icon name={levelsOpen ? 'chevron-up-outline' : 'chevron-down-outline'} size={15} color={band !== 'all' ? '#fff' : c.text} />
+                <Icon name={levelsOpen ? 'chevron-back-outline' : 'chevron-forward-outline'} size={15} color={band !== 'all' ? '#fff' : c.text} />
             </Pressable>
-        </ScrollView>
-        {levelsOpen && <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
-            {bands.slice(1).map(([value, label]) => <Pressable key={value} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected: band === value}} hitSlop={4}
+            {levelsOpen && bands.map(([value, label]) => <Pressable key={value} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected: band === value}} hitSlop={4}
                 onPress={() => {setBand(value); setLevelsOpen(false);}} style={[styles.chip, styles.catalogueChip, band === value && styles.activeChip]}>
                 <Body ui weight="semibold" style={{fontSize: 14, color: band === value ? '#fff' : c.text}}>{label}</Body>
             </Pressable>)}
-        </View>}
+        </ScrollView>
         {search && <SearchField value={query} onChangeText={setQuery} placeholder="Search" />}
     </View>;
 
 }
-export function CatalogueScreen({kind, state, onRule, onPractise, onWord}) {
+export function CatalogueScreen({kind, state, onRule, onPractise, onPractiseRule, onWord}) {
     const grammar = kind === 'Grammar';
+    const [expandedRule, setExpandedRule] = useState(null);
     const [band, setBand] = useState('all'), [weakChoice, setWeak] = useState(null), [query, setQuery] = useState(''), [search, setSearch] = useState(false);
     const hasWeakWords = state.words.some(item => ['needs practice','needsPractice'].includes(item.displayStatus || item.status));
     const weak = grammar ? (weakChoice ?? false) : hasWeakWords && (weakChoice ?? true);
@@ -64,20 +63,37 @@ export function CatalogueScreen({kind, state, onRule, onPractise, onWord}) {
                     ? state.attemptsLeft > 0 ? `Level: still assessing · ${state.attemptsLeft} sentences left for evaluation` : `Level: ${level}`
                     : `Level: ${level === 'Still assessing' ? 'still assessing' : level} · ${state.words.length} ${state.words.length === 1 ? 'word' : 'words'}`}
             </Body>
-            <Filters {...{band, setBand, weak, setWeak, query, setQuery, search}} /></>}
+            <Filters {...{band, weak, query, search}} setBand={value => {setExpandedRule(null); setBand(value);}} setWeak={value => {setExpandedRule(null); setWeak(value);}} setQuery={value => {setExpandedRule(null); setQuery(value);}} /></>}
         ListEmptyComponent={<EmptyState icon={filtered ? 'search-outline' : 'albums-outline'} title={filtered ? `No ${grammar ? 'rules' : 'words'} found` : 'Your vocabulary starts here'}
             description={filtered ? 'Try another search or adjust your filters.' : 'Words you use correctly or need to practise will appear here.'}
             action={filtered ? 'Clear filters' : 'Start practising'} onAction={filtered ? clear : onPractise} />}
-        renderItem={({item, index}) => <Pressable accessibilityRole="button" accessibilityLabel={grammar ? `${item.ruleName}, ${item.level}` : `${item.word}, ${item.meaning}`}
-            onPress={() => grammar ? onRule(item.rule) : onWord(item)}
-            style={({pressed}) => [styles.listRow, !grammar && {minHeight: 54, paddingVertical: 14, gap: 12}, index === 0 && styles.firstRow, index === list.length - 1 && styles.lastRow, pressed && {backgroundColor: c.accentSoft}]}>
-            <StatusDot status={item.status} />
-            {grammar ? <Body weight="semibold" style={{flex: 1, fontSize: 18}}>{item.ruleName}</Body>
-                : <View style={{flex: 1, flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 12, rowGap: 2}}>
-                    <Body weight="medium" style={{fontSize: 18, flexShrink: 1}}>{item.word}</Body>
-                    <Body ui muted style={{fontSize: 14, lineHeight: 23, flexShrink: 1}}>{item.meaning || item.definition}</Body>
+        renderItem={({item, index}) => {
+            const expanded = grammar && expandedRule === item.rule;
+            const variants = grammar ? getGrammarVariants(item.rule).map(part => ({...part, status: 'not defined', ...item.mastery?.variants?.find(saved => saved.id === part.id)})) : [];
+            return <View style={[styles.rowGroup, index === 0 && styles.firstRow, index === list.length - 1 && styles.lastRow]}>
+                <Pressable accessibilityRole="button" accessibilityLabel={grammar ? `${item.ruleName}, ${item.level}` : `${item.word}, ${item.meaning}`}
+                    accessibilityState={grammar ? {expanded} : undefined}
+                    onPress={() => grammar ? setExpandedRule(expanded ? null : item.rule) : onWord(item)}
+                    style={({pressed}) => [styles.listRow, index === 0 && styles.firstRowContent, index === list.length - 1 && !expanded && styles.lastRowContent, !grammar && {minHeight: 54, paddingVertical: 14, gap: 12}, pressed && {backgroundColor: c.accentSoft}]}>
+                    <StatusDot status={item.status} />
+                    {grammar ? <Body weight="semibold" style={{flex: 1, fontSize: 18}}>{item.ruleName}</Body>
+                        : <View style={{flex: 1, flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 12, rowGap: 2}}>
+                            <Body weight="medium" style={{fontSize: 18, flexShrink: 1}}>{item.word}</Body>
+                            <Body ui muted style={{fontSize: 14, lineHeight: 23, flexShrink: 1}}>{item.meaning || item.definition}</Body>
+                        </View>}
+                    <Icon name={grammar ? expanded ? 'chevron-up-outline' : 'chevron-down-outline' : 'chevron-forward-outline'} size={19} color={c.muted} />
+                </Pressable>
+                {expanded && <View style={styles.ruleParts} testID={`rule-parts-${item.rule}`}>
+                    {variants.map(part => <View key={part.id} style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+                        <StatusDot status={part.status} /><Body ui style={{flex: 1, fontSize: 14, lineHeight: 22}}>{part.en}</Body>
+                    </View>)}
+                    <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 12}}>
+                        <Button secondary onPress={() => onRule(item.rule)} style={{flexGrow: 1, paddingHorizontal: 10}}>Read the rule</Button>
+                        {onPractiseRule && <Button onPress={() => onPractiseRule(item.rule)} style={{flexGrow: 1, paddingHorizontal: 10}}>Practise</Button>}
+                    </View>
                 </View>}
-            <Icon name="chevron-forward-outline" size={19} color={c.muted} /></Pressable>}
+            </View>;
+        }}
         ListFooterComponent={list.length ? <Body ui muted style={{fontSize: 12, textAlign: 'center', marginTop: 16}}>
             {grammar ? 'Your progress is shown by the colored dots.' : 'Your vocabulary grows as you practise.'}</Body> : null} />;
 }
@@ -94,6 +110,9 @@ const styles = StyleSheet.create({catalogue: {padding: 20, paddingTop: 26, paddi
     catalogueChip: {minHeight: 36, paddingHorizontal: 15, paddingVertical: 5},
     chip: {minHeight: 43, borderWidth: 1, borderColor: c.border, borderRadius: 24, paddingHorizontal: 17, paddingVertical: 8,
         alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface, flexDirection: 'row', gap: 9}, activeChip: {backgroundColor: c.text, borderColor: c.text},
-    listRow: {backgroundColor: c.surface, paddingHorizontal: 17, paddingVertical: 20, minHeight: 76, flexDirection: 'row', gap: 12, alignItems: 'center', borderWidth: 1, borderTopWidth: 0, borderColor: c.border},
+    rowGroup: {borderWidth: 1, borderTopWidth: 0, borderColor: c.border, backgroundColor: c.surface},
+    ruleParts: {paddingHorizontal: 20, paddingTop: 2, paddingBottom: 20, gap: 14},
+    listRow: {backgroundColor: 'transparent', paddingHorizontal: 17, paddingVertical: 20, minHeight: 76, flexDirection: 'row', gap: 12, alignItems: 'center'},
+    firstRowContent: {borderTopLeftRadius: 18, borderTopRightRadius: 18}, lastRowContent: {borderBottomLeftRadius: 18, borderBottomRightRadius: 18},
     firstRow: {borderTopLeftRadius: 19, borderTopRightRadius: 19, borderTopWidth: 1}, lastRow: {borderBottomLeftRadius: 19, borderBottomRightRadius: 19}});
 export {rulePage};

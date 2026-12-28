@@ -23,12 +23,16 @@ export async function refreshVocabularyMetadata(items, {locale = "uk-UA", reques
                     .map((other) => ({recordId: other.senseId || other.word, meaning: other.definition || other.meaning,
                         translation: getVocabularyTranslation(other, locale)})),
             }))});
-            if (!response.isSuccess || !response.senseTranslations) break;
+            if (isCancelled() || !response.isSuccess || !response.senseTranslations) break;
             const updated = saveVocabularySenseTranslations(response.senseTranslations, locale);
             for (const item of batch) {
                 const record = updated.find((word) => key(word) === key(item)
                     || word.identityAliases?.includes(item.senseId || item.word));
-                if (record && !needsMetadata(record)) completed.add(key(item));
+                const result = response.senseTranslations[item.senseId || item.word];
+                // A successful but uncertain assessment is retried next time the
+                // catalogue opens, not on every refresh while this page is mounted.
+                const assessedThisVisit = result && typeof result === 'object' && Object.hasOwn(result, 'level');
+                if (record && (!needsMetadata(record) || (assessedThisVisit && getVocabularyTranslation(record, locale)))) completed.add(key(item));
             }
             if (!isCancelled()) onUpdate(updated);
         }

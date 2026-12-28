@@ -2,8 +2,10 @@ import {useId, useRef, useState} from "react";
 import {CaretDown, Lightbulb, X} from "../IonicIcons.jsx";
 
 // Shared by the desktop trainer and the embedded mobile app.
-export default function ExerciseHint({children, onReveal}) {
-    const [open, setOpen] = useState(false);
+export default function ExerciseHint({children, onReveal, open: controlledOpen, onOpenChange}) {
+    const [internalOpen, setInternalOpen] = useState(false);
+    const open = controlledOpen ?? internalOpen;
+    const setOpen = value => {setInternalOpen(value); onOpenChange?.(value);};
     const panelId = useId();
     const triggerRef = useRef(null);
 

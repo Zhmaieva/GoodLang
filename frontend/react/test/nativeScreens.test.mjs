@@ -17,30 +17,33 @@ export const View='View',Text='Text',TextInput='TextInput',Pressable='Pressable'
 export const StyleSheet={create:x=>x,absoluteFill:{position:'absolute'}};
 export const Platform={OS:'PLATFORM'};export const useWindowDimensions=()=>({width:390,height:844});
 const subscribe=()=>({remove(){}});
-export const AppState={currentState:'active',addEventListener:subscribe};
+const appStateListeners=new Set();
+export const AppState={currentState:'active',addEventListener:(_name,callback)=>{appStateListeners.add(callback);return {remove(){appStateListeners.delete(callback);}};},emit(state){this.currentState=state;for(const listener of appStateListeners)listener(state);}};
 const keyboardListeners=new Map();
-export const Keyboard={dismiss(){},addListener(name,callback){keyboardListeners.set(name,callback);return {remove(){keyboardListeners.delete(name);}};},emit(name){keyboardListeners.get(name)?.();}},BackHandler={addEventListener:subscribe};
+export const Keyboard={dismissCount:0,dismiss(){this.dismissCount++;},addListener(name,callback){keyboardListeners.set(name,callback);return {remove(){keyboardListeners.delete(name);}};},emit(name){keyboardListeners.get(name)?.();}},BackHandler={addEventListener:subscribe};
 export const Linking={getInitialURL:async()=>null,addEventListener:subscribe,openURL:async()=>{}};
 export const Alert={alert(){}};
-export const AccessibilityInfo={isReduceMotionEnabled:async()=>true,addEventListener:subscribe};
-export const Animated={Value:class {setValue(){} interpolate(){return 0;}},View:'AnimatedView',loop:()=>({start(){},stop(){}}),sequence:()=>({}),timing:()=>({})};
+const motionListeners=new Set();
+export const AccessibilityInfo={isReduceMotionEnabled:async()=>MOCK_REDUCED_MOTION,addEventListener:(_name,callback)=>{motionListeners.add(callback);return {remove(){motionListeners.delete(callback);}};},emit(value){for(const listener of motionListeners)listener(value);}};
+export const nativeAnimationCalls=[];export const Easing={linear:value=>value};
+export const Animated={Value:class {setValue(){} interpolate(){return 0;}},View:'AnimatedView',Image:'AnimatedImage',loop:animation=>({start(){nativeAnimationCalls.push({event:'start',config:animation.config});},stop(){nativeAnimationCalls.push({event:'stop'});}}),sequence:()=>({}),timing:(_value,config)=>({config,start(){},stop(){}})};
 export function FlatList({data,renderItem,ListHeaderComponent,ListFooterComponent,ListEmptyComponent,...props}){return React.createElement('FlatList',props,ListHeaderComponent,data.length?data.map((item,index)=>React.createElement(React.Fragment,{key:index},renderItem({item,index}))):ListEmptyComponent,ListFooterComponent);}
 `;
-async function renderNative(platform) {
+async function renderNative(platform, {reducedMotion = true} = {}) {
     await mkdir(path.join(app, 'node_modules/.cache'), {recursive:true});
     const directory = await mkdtemp(path.join(app, 'node_modules/.cache/goodlang-native-'));
     const outfile = path.join(directory,'screens.cjs');
-    await build({stdin:{contents:`export {default} from '${app}/src/GoodLangNative.jsx';export {Keyboard as keyboard} from 'react-native';export {CatalogueScreen} from '${app}/src/screens/CatalogueScreens.jsx';export {default as Feedback} from '${app}/src/components/Feedback.jsx';export {default as RuleScreen} from '${app}/src/screens/RuleScreen.jsx';`,resolveDir:app,loader:'jsx'},outfile,bundle:true,platform:'node',format:'cjs',jsx:'automatic',external:['react','react/jsx-runtime'],loader:{'.png':'dataurl'},
+    await build({stdin:{contents:`export {default} from '${app}/src/GoodLangNative.jsx';export {Keyboard as keyboard, AppState as appState, AccessibilityInfo as motion, nativeAnimationCalls} from 'react-native';export {default as Frog} from '${app}/src/components/FrogEvaluationAnimation.jsx';export {CatalogueScreen} from '${app}/src/screens/CatalogueScreens.jsx';export {default as Feedback} from '${app}/src/components/Feedback.jsx';export {default as RuleScreen} from '${app}/src/screens/RuleScreen.jsx';export {default as LanguageScreen} from '${app}/src/screens/LanguageScreen.jsx';export {Sheet} from '${app}/src/components/ui.jsx';export {EmailSheet,PlanScreen} from '${app}/src/screens/ProfileScreen.jsx';`,resolveDir:app,loader:'jsx'},outfile,bundle:true,platform:'node',format:'cjs',jsx:'automatic',external:['react','react/jsx-runtime'],loader:{'.png':'dataurl'},
         plugins:[{name:'native-hosts',setup(builder){
             builder.onResolve({filter:/^react-native$/},()=>({path:'native',namespace:'hosts'}));
             builder.onResolve({filter:/^react-native-safe-area-context$/},()=>({path:'safe',namespace:'hosts'}));
             builder.onResolve({filter:/^@expo\/vector-icons\/Ionicons$/},()=>({path:'icons',namespace:'hosts'}));
             builder.onResolve({filter:/(?:generated\/learning|services\/storage)\.mjs$/},args=>({path:path.resolve(path.dirname(args.importer),args.path),external:true}));
-            builder.onLoad({filter:/.*/,namespace:'hosts'},({path:file})=>({contents:file==='native'?nativeMock.replace('PLATFORM',platform):file==='safe'
+            builder.onLoad({filter:/.*/,namespace:'hosts'},({path:file})=>({contents:file==='native'?nativeMock.replace('PLATFORM',platform).replace('MOCK_REDUCED_MOTION',String(reducedMotion)):file==='safe'
                 ? `export const SafeAreaView='SafeAreaView'; export const useSafeAreaInsets=()=>({top:24,bottom:24,left:0,right:0});`
                 : `export default 'Ionicons';`,loader:'js'}));
         }}]});
-    const {default:Native,keyboard,CatalogueScreen,Feedback,RuleScreen} = createRequire(outfile)(outfile);
+    const {default:Native,keyboard,CatalogueScreen,Feedback,RuleScreen,LanguageScreen,Sheet,EmailSheet,PlanScreen,Frog,appState,motion,nativeAnimationCalls} = createRequire(outfile)(outfile);
     await storage.hydrate({read:async()=>JSON.stringify({localization:'uk-UA'}),write:async()=>{}});
     let generation=0, checks=0, finish;
     const api={token:async()=> 'test',account:async()=>({status:'free',email:null}),practice:async params=>{
@@ -55,7 +58,7 @@ async function renderNative(platform) {
     const text = node => typeof node==='string'?node:(node.children||[]).map(text).join('');
     const output = () => JSON.stringify(tree.toJSON());
     const press = async predicate => {const node=nodes().find(node=>node.type==='Pressable'&&predicate(node));assert.ok(node,'Native action exists');await act(async()=>{await node.props.onPress();});};
-    return {tree,controller,api,keyboard,CatalogueScreen,Feedback,RuleScreen,scrolls,output,nodes,text,press,directory,counts:()=>({generation,checks}),finish:assessment=>finish({assessment}),cleanup:async()=>{await act(async()=>{tree.unmount();controller.dispose();});await rm(directory,{recursive:true,force:true});}};
+    return {tree,controller,api,LanguageScreen,Sheet,EmailSheet,PlanScreen,Frog,appState,motion,nativeAnimationCalls,keyboard,CatalogueScreen,Feedback,RuleScreen,scrolls,output,nodes,text,press,directory,counts:()=>({generation,checks}),finish:assessment=>finish({assessment}),cleanup:async()=>{await act(async()=>{tree.unmount();controller.dispose();});await rm(directory,{recursive:true,force:true});}};
 }
 for(const platform of ['ios','android'])test(`${platform}: native tabs preserve pending checks and feedback; rule and profile navigation work`,async()=>{
     const ui=await renderNative(platform);
@@ -71,7 +74,9 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         await ui.press(node=>node.props.accessibilityLabel==='Show hint');
         const hint=ui.nodes().find(node=>node.props.testID==='hint-panel');assert.ok(hint);
         assert.match(ui.text(hint),/Past Simple: go/);
-        const editor=ui.nodes().find(node=>node.type==='ScrollView'&&node.props.contentContainerStyle?.flexGrow===1);
+        await act(async()=>ui.nodes().find(node=>node.props.testID==='translation-input').props.onFocus());
+        assert.equal(ui.controller.getSnapshot().hintOpen,false,'Returning to the answer closes the hint');
+        const editor=ui.nodes().find(node=>node.type==='ScrollView'&&node.props.testID==='practice-editor');
         assert.ok(editor,'Long prompt, full hint and answer share a scrollable editor');
         assert.equal(editor.props.style.maxHeight,undefined,'The editor has no percentage height cap');
         const translationInput=()=>ui.nodes().find(node=>node.props.testID==='translation-input');
@@ -87,13 +92,8 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         assert.equal(translationInput().props.scrollEnabled,true,'Native text scrolling keeps a long-answer caret visible');
         await act(async()=>{translationInput().props.onLayout({nativeEvent:{layout:{y:210,height:196}}});});
         assert.equal(ui.scrolls.at(-1).y,210);
-        // Opening a larger hint must leave it available to read rather than
-        // immediately scrolling it out of view again.
-        const scrollCount=ui.scrolls.length;
         await act(async()=>{translationInput().props.onLayout({nativeEvent:{layout:{y:280,height:196}}});});
-        assert.equal(ui.scrolls.length,scrollCount);
-        await act(async()=>{translationInput().props.onSelectionChange();});
-        assert.equal(ui.scrolls.at(-1).y,280,'Returning to typing reveals the answer after reading a hint');
+        assert.equal(ui.scrolls.at(-1).y,280,'Late layout updates keep the focused answer visible');
 
         assert.equal(ui.controller.getSnapshot().answer,'I went to the shop yesterday.');
         const checkButton=ui.nodes().find(node=>node.props.testID==='check-answer');
@@ -123,23 +123,28 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         }
         assert.match(ui.output(),/Your vocabulary starts here/);
         await ui.press(node=>node.props.accessibilityLabel==='Practice');
-        assert.equal(ui.controller.getSnapshot().phase,'checking');assert.equal(ui.counts().generation,0);
+        assert.equal(ui.controller.getSnapshot().phase,'checking');assert.equal(ui.counts().generation,1);
         assert.match(ui.output(),/I went to the shop yesterday/);
         await act(async()=>{ui.finish({meaning:'correct',grammar:'correct',word:'untested',feedback:'PRAISE MUST BE HIDDEN',grammarChecks:[{rule:'PAST_SIMPLE',variantId:'irregular',outcome:'correct',fragment:'went'}]});await pending;});
-        assert.match(ui.output(),/Translation accepted/);assert.doesNotMatch(ui.output(),/PRAISE MUST BE HIDDEN/);
+        assert.match(ui.output(),/Accepted/);assert.doesNotMatch(ui.output(),/PRAISE MUST BE HIDDEN/);
         assert.equal(ui.nodes().some(node=>node.props.testID==='frog-evaluation-animation'),false);
         await ui.press(node=>node.props.accessibilityLabel==='Grammar');
         await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node).includes('Be from (nationality)'));
+        assert.ok(ui.nodes().some(node=>node.props.testID==='rule-parts-BE_FROM_NATIONALITY') || ui.output().includes('Read the rule'));
+        assert.equal(ui.nodes().some(node=>node.props.accessibilityLabel==='Back to Grammar'),false,'First tap expands the rule inline');
+        await ui.press(node=>ui.text(node)==='Read the rule');
         assert.equal(ui.nodes().filter(node=>node.type==='Modal'&&node.props.visible).length,0,'Rule opens directly as a screen');
         assert.match(ui.output(),/Be from/);assert.ok(ui.nodes().some(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Back to Grammar'));
+        const ruleHeaderStyle=ui.nodes().find(node=>node.props.testID==='rule-header').props.style;
         const general=ui.controller.getSnapshot();
         const originalPractice=ui.api.practice; let releaseGeneration;
-        ui.api.practice=params=>params.textToTranslate ? originalPractice(params) : new Promise(resolve=>{releaseGeneration=()=>resolve(originalPractice(params));});
+        ui.api.practice=params=>params.textToTranslate ? originalPractice(params) : new Promise(resolve=>{releaseGeneration=()=>{ui.api.practice=originalPractice;resolve(originalPractice(params));};});
         await ui.press(node=>node.type==='Pressable'&&ui.text(node)==='Practise this rule');
         await act(async()=>{await new Promise(resolve=>setImmediate(resolve));});
         assert.equal(ui.controller.getSnapshot().phase,'loading');
         const practiceHeader=ui.nodes().find(node=>node.props.testID==='practice-header');
         assert.match(ui.text(practiceHeader),/Be from/);
+        assert.deepEqual(practiceHeader.props.style,ruleHeaderStyle,'Rule and practice share the same navigation header geometry');
         assert.doesNotMatch(ui.text(practiceHeader),/Back to rule|Rule practice/);
         const skeleton=ui.nodes().find(node=>node.props.testID==='sentence-skeleton');
         assert.ok(skeleton);assert.equal(skeleton.props.style.borderWidth,undefined,'Loading has no card border');
@@ -159,10 +164,10 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         assert.equal(ui.nodes().find(node=>node.props.accessibilityRole==='tab'&&node.props.accessibilityLabel==='Grammar').props.accessibilityState.selected,true);
         await act(async()=>{await ui.controller.continue();});
         assert.equal(ui.controller.getSnapshot().fixedRule,ruleId,'Continue stays within the chosen rule');
-        await ui.press(node=>node.props.accessibilityLabel==='Back to rule');
-        assert.ok(ui.nodes().some(node=>node.props.accessibilityLabel==='Back to Grammar'));
         await ui.press(node=>node.props.accessibilityLabel==='Back to Grammar');
-        await ui.press(node=>node.props.accessibilityLabel==='Practice');assert.match(ui.output(),/Translation accepted/);
+        assert.ok(ui.nodes().some(node=>node.props.accessibilityLabel==='Search'));
+        assert.equal(ui.nodes().some(node=>node.props.testID==='rule-header'||node.props.testID==='practice-header'),false,'Practice returns directly to the Grammar catalogue');
+        await ui.press(node=>node.props.accessibilityLabel==='Practice');assert.match(ui.output(),/Accepted/);
         assert.equal(ui.controller.getSnapshot().fixedRule,null);
         assert.equal(ui.controller.getSnapshot().answer,general.answer);
         assert.deepEqual(ui.controller.getSnapshot().assessment,general.assessment);
@@ -175,7 +180,15 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         const backdrop=ui.nodes().find(node=>node.props.testID==='sheet-backdrop');
         const panel=ui.nodes().find(node=>node.props.testID==='sheet-panel');
         assert.ok(backdrop);assert.ok(panel);
-        assert.equal(backdrop.parent,panel.parent,'Backdrop and moving panel are separate layers');
+        const panelStyle=Object.assign({},...panel.props.style.filter(Boolean));
+        assert.equal(panelStyle.paddingHorizontal??0,0,'Settings reaches both screen edges');
+        assert.equal(panelStyle.paddingBottom??0,0,'Settings attaches to the bottom edge');
+        assert.equal(panelStyle.maxWidth,'100%');
+        const surface=ui.nodes().find(node=>node.props.accessibilityViewIsModal);
+        const surfaceStyle=Object.assign({},...surface.props.style.filter(Boolean));
+        assert.equal(surfaceStyle.borderRadius??0,0,'Settings has no floating bottom corners');
+        assert.ok(surfaceStyle.borderTopLeftRadius>0);
+        assert.equal(backdrop.parent,panel.parent.parent,'Backdrop stays outside the keyboard-adjusted sheet');
         assert.equal(backdrop.props.style[1].transform,undefined,'The backdrop fades without sliding');
 
         assert.match(ui.output(),/Settings/);
@@ -227,7 +240,7 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         await ui.press(node=>node.props.accessibilityLabel==='Close dialog');
         await ui.press(node=>node.props.accessibilityLabel==='Practice');
         const prepared=ui.counts().generation;await ui.press(node=>node.props.testID==='continue');
-        assert.equal(ui.counts().generation,prepared+1,'Changing practice context discards its pending prefetch');assert.equal(ui.controller.getSnapshot().phase,'answer');
+        assert.equal(ui.counts().generation,prepared+2,'Returning from a changed context loads a task and prepares one following task');assert.equal(ui.controller.getSnapshot().phase,'answer');
         assert.doesNotMatch(ui.output(),/WebView|iframe/);
     }finally{await ui.cleanup();}
 });
@@ -267,13 +280,28 @@ test('Feedback groups corrections beside outlined categories, pins actions, and 
         assert.equal(feedback.root.findAll(node=>node.props.testID==='feedback-your-answer').length,1);
         const button=feedback.root.findAll(node=>node.type==='Pressable'&&node.props.testID==='continue')[0];
         for(let node=button.parent;node;node=node.parent)assert.notEqual(node.type,'ScrollView','Actions stay outside scrolling feedback');
-        await act(async()=>{feedback.update(React.createElement(ui.Feedback,{state:{...state,assessment:{meaning:'correct',grammar:'correct',feedback:'PRAISE MUST BE HIDDEN',naturalAnswer:'OPTIONAL SUGGESTION MUST BE HIDDEN'}},controller:ui.controller}));});
-        assert.match(output(),/Translation accepted/);
-        assert.doesNotMatch(output(),/PRAISE MUST BE HIDDEN|OPTIONAL SUGGESTION MUST BE HIDDEN|MORE NATURAL/);
+        const naturalAnswer='We missed our train because of heavy traffic.';
+        const acceptedState={...state,answer:'We missed the train because there were huge traffic jams.',assessment:{
+            meaning:'correct',grammar:'correct',feedback:'PRAISE MUST BE HIDDEN',correctAnswer:naturalAnswer,naturalAnswer}};
+        await act(async()=>{feedback.update(React.createElement(ui.Feedback,{state:acceptedState,controller:ui.controller}));});
+        assert.match(output(),/Accepted/);
+        assert.doesNotMatch(output(),/Translation accepted|Your answer/);
+        const card=feedback.root.findAll(node=>node.type==='View'&&node.props.testID==='feedback-card')[0];
+        assert.equal(card.props.style.flat().some(style=>style?.flex===1),false,'Feedback card follows its content height');
+        assert.equal(card.parent.parent.type,'ScrollView','Card scrolls within the available space');
+        const acceptedBox=feedback.root.findAll(node=>node.type==='View'&&node.props.testID==='feedback-your-answer')[0];
+        assert.ok(acceptedBox.props.style.some(style=>style?.backgroundColor==='#ebf2e1'));
+        assert.doesNotMatch(output(),/PRAISE MUST BE HIDDEN/);
+        assert.match(output(),/MORE NATURAL/);assert.match(ui.text(feedback.root),/We missed our train because of heavy traffic/);
+        for(const candidate of ['', '   ', acceptedState.answer, `  ${acceptedState.answer}  `]) {
+            await act(async()=>feedback.update(React.createElement(ui.Feedback,{state:{...acceptedState,assessment:{...acceptedState.assessment,naturalAnswer:candidate}},controller:ui.controller})));
+            assert.doesNotMatch(output(),/MORE NATURAL|PRAISE MUST BE HIDDEN/);
+            assert.match(output(),/Accepted/);
+        }
     } finally {if(feedback)await act(async()=>feedback.unmount());await ui.cleanup();}
 });
 
-test('Level reveals three choices, filters the catalogue, and All resets it', async()=>{
+test('Level contains All levels and three choices, filters the catalogue, and resets without changing Weak only', async()=>{
     const ui=await renderNative('ios');let list;
     try {
         const words=[{word:'window',meaning:'вікно',status:'learned',level:'A1'},{word:'nevertheless',meaning:'однак',status:'learned',level:'C1'}];
@@ -282,13 +310,26 @@ test('Level reveals three choices, filters the catalogue, and All resets it', as
             await act(async()=>{list=renderer.create(React.createElement(ui.CatalogueScreen,{kind,state,onRule(){},onPractise(){},onWord(){}}));});
             const button=label=>list.root.findAll(node=>node.type==='Pressable'&&node.props.accessibilityLabel===label)[0];
             const data=()=>list.root.findAll(node=>Array.isArray(node.props.data))[0].props.data;
-            assert.equal(button('C1–C2'),undefined);
+            assert.equal(button('C1–C2'),undefined);assert.equal(button('All levels'),undefined,'There is no standalone All button');
             await act(async()=>button('Level').props.onPress());
             assert.ok(button('A1–A2'));assert.ok(button('B1–B2'));assert.ok(button('C1–C2'));
+            const row=list.root.findAll(node=>node.type==='ScrollView'&&node.props.testID==='catalogue-filter-row')[0];
+            assert.equal(row.props.horizontal,true);assert.equal(row.props.contentContainerStyle.flexWrap,'nowrap');
+            for(const label of ['Weak only','Level','All levels','A1–A2','B1–B2','C1–C2']) {
+                let parent=button(label).parent;
+                while(parent&&parent.type!=='ScrollView')parent=parent.parent;
+                assert.equal(parent,row,'Level choices stay in the same horizontal row as the controls');
+            }
+            assert.equal(button('Level').findAll(node=>node.type==='Ionicons')[0].props.name,'chevron-back-outline');
             await act(async()=>button('C1–C2').props.onPress());
             assert.equal(data().length,1);assert.equal(data()[0].level,'C1');
             assert.equal(button('Level').props.accessibilityState.expanded,false);
+            await act(async()=>button('Level').props.onPress());
+            assert.ok(button('All levels'));
+            const previousWeak=button('Weak only').props.accessibilityState.selected;
             await act(async()=>button('All levels').props.onPress());
+            assert.equal(button('Weak only').props.accessibilityState.selected,previousWeak);
+            assert.equal(button('All levels'),undefined);
             assert.equal(data().length,2);
             await act(async()=>list.unmount());list=null;
         }
@@ -313,4 +354,323 @@ test('rule coverage shows every subtopic immediately and counts practised rather
         const dots=coverage().findAll(node=>node.type==='View'&&node.props.accessible);
         assert.deepEqual(dots.map(node=>node.props.style.backgroundColor),['#597942','#c04834','#c9ccc3']);
     } finally {if(rule)await act(async()=>rule.unmount());await ui.cleanup();}
+});
+
+for(const platform of ['ios','android'])test(`${platform}: frog loads once and uses native looping; background and reduced motion stop it`,async()=>{
+    const ui=await renderNative(platform,{reducedMotion:false});let frog;
+    try {
+        await act(async()=>{frog=renderer.create(React.createElement(ui.Frog));});
+        const viewport=frog.root.findAll(node=>node.type==='View'&&node.props.testID==='frog-viewport')[0];
+        await act(async()=>{viewport.props.onLayout({nativeEvent:{layout:{width:335,height:174}}});});
+        const sprite=()=>frog.root.findAll(node=>node.type==='AnimatedImage')[0];
+        assert.ok(sprite());const source=sprite().props.source;
+        assert.equal(ui.nativeAnimationCalls.length,0,'Wait for the atlas to decode before starting');
+        await act(async()=>{sprite().props.onLoad();});
+        const start=ui.nativeAnimationCalls.at(-1);
+        assert.equal(start.event,'start');assert.equal(start.config.useNativeDriver,true);
+        assert.equal(start.config.isInteraction,false);assert.equal(start.config.toValue,69);
+        assert.ok(Math.abs(start.config.duration-69/22*1000)<0.001);
+        await act(async()=>{ui.appState.emit('background');});
+        assert.equal(ui.nativeAnimationCalls.at(-1).event,'stop');
+        await act(async()=>{ui.appState.emit('active');});
+        assert.equal(ui.nativeAnimationCalls.at(-1).event,'start');assert.equal(sprite().props.source,source);
+        await act(async()=>{ui.motion.emit(true);});
+        assert.equal(ui.nativeAnimationCalls.at(-1).event,'stop');
+    } finally {if(frog)await act(async()=>frog.unmount());await ui.cleanup();}
+});
+
+test('language onboarding keeps its heading, search and selection as a native screen',async()=>{
+    const ui=await renderNative('ios');let language,selected;
+    try {
+        await act(async()=>{language=renderer.create(React.createElement(ui.LanguageScreen,{onboarding:true,onSelect:locale=>{selected=locale;}}));});
+        assert.match(JSON.stringify(language.toJSON()),/What's your native language/);
+        assert.equal(language.root.findAll(node=>node.type==='Modal').length,0);
+        const search=language.root.findAll(node=>node.type==='TextInput')[0];
+        await act(async()=>search.props.onChangeText('Polski'));
+        const option=language.root.findAll(node=>node.type==='Pressable'&&node.props.accessibilityRole==='radio')[0];
+        await act(async()=>option.props.onPress());
+        const button=language.root.findAll(node=>node.type==='Pressable'&&ui.text(node)==='Continue')[0];
+        await act(async()=>button.props.onPress());assert.equal(selected,'pl-PL');
+        await act(async()=>{language.update(React.createElement(ui.LanguageScreen,{locale:'uk-UA',onSelect(){}}));});
+        assert.doesNotMatch(JSON.stringify(language.toJSON()),/What's your native language/);
+    } finally {if(language)await act(async()=>language.unmount());await ui.cleanup();}
+});
+
+for(const platform of ['ios','android'])test(`${platform}: Try again clears the answer and autofocuses the new input`,async()=>{
+    const ui=await renderNative(platform);
+    try {
+        await act(async()=>ui.controller.setAnswer('I go yesterday.'));
+        let pending; await act(async()=>{pending=ui.controller.check();});
+        await act(async()=>{ui.finish({meaning:'incorrect',grammar:'incorrect',correctAnswer:'I went yesterday.'});await pending;});
+        await ui.press(node=>ui.text(node)==='Try again');
+        let input=ui.nodes().find(node=>node.props.testID==='translation-input');
+        assert.equal(input.props.value,'');assert.equal(input.props.autoFocus,true);
+        await act(async()=>input.props.onFocus());
+        input=ui.nodes().find(node=>node.props.testID==='translation-input');
+        assert.equal(input.props.autoFocus,false,'Retry focus is consumed instead of reopening the keyboard on navigation');
+    } finally {await ui.cleanup();}
+});
+
+for(const platform of ['ios','android'])test(`${platform}: every bottom sheet attaches to the screen edges`,async()=>{
+    const ui=await renderNative(platform);let sheet;
+    const flat=style=>Object.assign({},...[style].flat(Infinity).filter(Boolean));
+    const verify=root=>{
+        const frame=root.findAll(node=>node.type==='AnimatedView'&&node.props.testID==='sheet-panel')[0];
+        const frameStyle=flat(frame.props.style);
+        assert.equal(frameStyle.width,'100%');assert.equal(frameStyle.maxWidth,'100%');
+        assert.equal(frameStyle.paddingHorizontal,0);assert.equal(frameStyle.paddingBottom,0);
+        const surface=root.findAll(node=>node.type==='View'&&node.props.accessibilityViewIsModal)[0];
+        const style=flat(surface.props.style);
+        assert.equal(style.borderRadius??0,0);
+        assert.equal(style.borderBottomLeftRadius,0);assert.equal(style.borderBottomRightRadius,0);
+        assert.ok(style.borderTopLeftRadius>0);assert.ok(style.borderTopRightRadius>0);
+        assert.ok(style.paddingBottom>=24,'Bottom safe area belongs inside the surface');
+        const avoiding=root.findAll(node=>node.type==='KeyboardAvoidingView'&&node.props.testID==='sheet-keyboard-avoidance')[0];
+        assert.equal(frame.parent,avoiding,'The keyboard lifts the entire panel instead of compressing its contents in place');
+        assert.equal(avoiding.props.style.flex,1,'Keyboard avoidance measures the full modal viewport');
+        assert.equal(avoiding.props.style.justifyContent,'flex-end');
+        assert.equal(avoiding.props.keyboardVerticalOffset,0);
+        assert.equal(avoiding.props.behavior,platform==='ios'?'padding':'height');
+        const backdrop=root.findAll(node=>node.type==='AnimatedView'&&node.props.testID==='sheet-backdrop')[0];
+        assert.equal(backdrop.parent,avoiding.parent,'Backdrop keeps covering the complete screen');
+        const scroll=root.findAll(node=>node.type==='ScrollView'&&node.props.testID==='sheet-content')[0];
+        assert.equal(scroll.props.style.flexShrink,1,'Long forms can scroll within the keyboard-constrained panel');
+        assert.equal(scroll.props.automaticallyAdjustKeyboardInsets,false,'Only the outer container applies keyboard compensation');
+    };
+    try {
+        // All call sites share this component: Settings, sign-in/email/code,
+        // Vocabulary details and the practice limit panel.
+        for(const variant of ['settings','auth',undefined]) {
+            await act(async()=>{sheet=renderer.create(React.createElement(ui.Sheet,{variant,title:'Panel',onClose(){}},'Content'));});
+            verify(sheet.root);
+            await act(async()=>sheet.unmount());sheet=null;
+        }
+        await ui.press(node=>node.props.accessibilityLabel==='Profile and settings');
+        verify(ui.tree.root);
+        await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node).startsWith('Email'));
+        verify(ui.tree.root);
+        const email=ui.nodes().find(node=>node.props.testID==='email-address');
+        await act(async()=>{email.props.onFocus();ui.keyboard.emit(platform==='ios'?'keyboardWillShow':'keyboardDidShow');});
+        verify(ui.tree.root);
+        ui.api.sendCode=async()=>({isSuccess:true});
+        await act(async()=>email.props.onChangeText('keyboard@example.com'));
+        await ui.press(node=>ui.text(node)==='Send code');
+        const code=ui.nodes().find(node=>node.props.testID==='email-code');
+        assert.ok(code,'Email code entry uses the same keyboard-safe sheet');
+        await act(async()=>{code.props.onFocus();ui.keyboard.emit(platform==='ios'?'keyboardWillChangeFrame':'keyboardDidShow');});
+        verify(ui.tree.root);
+        await act(async()=>ui.keyboard.emit(platform==='ios'?'keyboardWillHide':'keyboardDidHide'));
+        verify(ui.tree.root);
+    } finally {if(sheet)await act(async()=>sheet.unmount());await ui.cleanup();}
+});
+
+for(const platform of ['ios','android'])test(`${platform}: free-check countdown survives dismissal and catches up after backgrounding`,async t=>{
+    let clock=Date.now(),requests=0;
+    t.mock.method(Date,'now',()=>clock);
+    const ui=await renderNative(platform);
+    const limitError=Object.assign(Error('Free translation limit reached.'),{status:429,data:{waitTimeSeconds:3661}});
+    ui.api.practice=async()=>{requests++;throw limitError;};
+    try {
+        await act(async()=>ui.controller.setAnswer('I went to the shop yesterday.'));
+        await act(async()=>{await ui.controller.check();});
+        const deadline=ui.controller.getSnapshot().freeCheckAvailableAt;
+        assert.equal(deadline,clock+3661000);
+        assert.match(ui.output(),/Next free check in 01:01:01/);
+        const snapshot=ui.controller.getSnapshot();
+        await ui.press(node=>node.props.accessibilityLabel==='Close dialog');
+        assert.equal(ui.controller.getSnapshot().limit,null);
+        assert.equal(ui.controller.getSnapshot().freeCheckAvailableAt,deadline);
+        assert.equal(ui.controller.getSnapshot().answer,snapshot.answer);
+        assert.equal(ui.controller.getSnapshot().task,snapshot.task);
+        const checkButton=()=>ui.nodes().find(node=>node.type==='Pressable'&&node.props.testID==='check-answer');
+        assert.equal(ui.text(checkButton()),'Try again in 01:01:01');
+        assert.equal(checkButton().props.disabled,true);
+        assert.equal(checkButton().props.accessibilityState.disabled,true);
+        const secondary=label=>ui.nodes().find(node=>node.type==='Pressable'&&ui.text(node)===label);
+        for(const label of ['Show answer','Try another sentence']) {
+            assert.equal(secondary(label).props.disabled,true);
+            assert.equal(secondary(label).props.accessibilityState.disabled,true);
+        }
+        const phaseBefore=ui.controller.getSnapshot().phase;
+        await act(async()=>{ui.controller.reveal();await ui.controller.another();});
+        assert.equal(ui.controller.getSnapshot().phase,phaseBefore);
+        assert.equal(ui.controller.getSnapshot().task,snapshot.task);
+        assert.doesNotMatch(ui.output(),/Next free check in/,'There is no duplicate countdown above the button');
+        const beforeBlockedCheck=requests;
+        await act(async()=>ui.controller.check());
+        assert.equal(requests,beforeBlockedCheck,'Checking is also guarded in the controller during the limit');
+        clock+=1000;
+        await act(async()=>{await new Promise(resolve=>setTimeout(resolve,1050));});
+        assert.equal(ui.text(checkButton()),'Try again in 01:01:00');
+        await act(async()=>ui.appState.emit('background'));
+        clock+=60000;
+        await act(async()=>ui.appState.emit('active'));
+        assert.equal(ui.text(checkButton()),'Try again in 01:00:00');
+        const previousRequests=requests;
+        clock=deadline;
+        await act(async()=>ui.appState.emit('active'));
+        assert.equal(ui.text(checkButton()),'Check answer');
+        assert.equal(checkButton().props.disabled,false);
+        for(const label of ['Show answer','Try another sentence']) assert.equal(secondary(label).props.disabled,false);
+        assert.equal(requests,previousRequests,'Countdown never submits the saved answer or polls the API');
+    } finally {await ui.cleanup();}
+});
+
+test('email code auto-verifies once, stays editable after failure, and pins its action outside scrolling content',async()=>{
+    const ui=await renderNative('ios');let form,calls=0,closed=0;
+    try {
+        const props={state:{account:null},draft:{stage:'code',email:'learner@example.com'},api:{},
+            controller:{signIn:async()=>{calls++;throw Error('Incorrect code. Try again.');}},onClose(){closed++;},onDocument(){}};
+        await act(async()=>{form=renderer.create(React.createElement(ui.EmailSheet,props));});
+        const input=()=>form.root.findAll(node=>node.type==='TextInput')[0];
+        assert.equal(input().props.autoFocus,true);assert.equal(input().props.placeholder,'••••••');
+        assert.equal(input().props.returnKeyType,'default');
+        await act(async()=>input().props.onChangeText('123 456'));
+        assert.equal(calls,1);assert.equal(input().props.value,'123456');assert.equal(input().props.editable,true);
+        await act(async()=>form.update(React.createElement(ui.EmailSheet,props)));
+        assert.equal(calls,1,'A failed code must not retry automatically forever');
+        const button=form.root.findAll(node=>node.type==='Pressable'&&ui.text(node)==='Sign in')[0];
+        for(let parent=button.parent;parent;parent=parent.parent)assert.notEqual(parent.type,'ScrollView');
+        await act(async()=>input().props.onChangeText('12345'));
+        await act(async()=>input().props.onChangeText('123456'));
+        assert.equal(calls,2,'Editing the code permits another automatic check');
+        let finish;
+        props.controller.signIn=()=>{calls++;return new Promise(resolve=>{finish=resolve;});};
+        await act(async()=>input().props.onChangeText('654321'));
+        assert.equal(calls,3);assert.equal(input().props.editable,false);
+        await act(async()=>input().props.onSubmitEditing());
+        assert.equal(calls,3,'Submit cannot duplicate an automatic verification already in flight');
+        await act(async()=>finish({}));assert.equal(closed,1);
+    }finally{if(form)await act(async()=>form.unmount());await ui.cleanup();}
+});
+
+test('plan screen waits for account refresh and offers billing management only when the server supports it',async()=>{
+    const ui=await renderNative('ios');let plan,calls=0;
+    try {
+        const api={managePlan:async()=>{calls++;throw Error('Missing Stripe customer ID');}};
+        const screen=state=>React.createElement(ui.PlanScreen,{state,api,onRefresh(){}});
+        await act(async()=>{plan=renderer.create(screen({accountRefreshing:true,account:{status:'free'}}));});
+        assert.doesNotMatch(JSON.stringify(plan.toJSON()),/Free plan|Subscribe monthly/);
+        await act(async()=>plan.update(screen({account:{status:'paid',canManageSubscription:false}})));
+        assert.match(JSON.stringify(plan.toJSON()),/Paid access|Contact support/);
+        assert.doesNotMatch(JSON.stringify(plan.toJSON()),/Manage subscription|Monthly subscription/);assert.equal(calls,0);
+        await act(async()=>plan.update(screen({account:{status:'paid',canManageSubscription:true}})));
+        const button=plan.root.findAll(node=>node.type==='Pressable'&&ui.text(node)==='Manage subscription')[0];
+        await act(async()=>button.props.onPress());
+        assert.equal(calls,1);assert.doesNotMatch(JSON.stringify(plan.toJSON()),/Missing Stripe customer ID/);
+        assert.match(JSON.stringify(plan.toJSON()),/couldn’t open billing management/);
+    }finally{if(plan)await act(async()=>plan.unmount());await ui.cleanup();}
+});
+
+test('changing email explains each step and confirms the current address before accepting a new one',async()=>{
+    const ui=await renderNative('ios');let form,closed=0;const sent=[],verified=[];
+    try {
+        const props={state:{account:{email:'old@example.com'}},api:{sendCode:async body=>{sent.push(body);}},
+            controller:{signIn:async body=>{verified.push(body);return body.emailChangeStep==='current'?{currentEmailVerified:true,changeToken:'change-grant'}:{};}},onClose(){closed++;},onDocument(){}};
+        await act(async()=>{form=renderer.create(React.createElement(ui.EmailSheet,props));});
+        const output=()=>JSON.stringify(form.toJSON());
+        const input=()=>form.root.findAll(node=>node.type==='TextInput')[0];
+        assert.match(output(),/Change email/);assert.match(output(),/Step /);assert.match(output(),/Confirm current email/);
+        assert.match(output(),/Then you can enter your new address/);assert.doesNotMatch(output(),/Verify email/);
+        await act(async()=>input().props.onChangeText('123456'));
+        assert.match(output(),/Enter new email/);assert.match(output(),/Your current email is confirmed/);
+        assert.equal(input().props.autoFocus,true);assert.equal(input().props.style.letterSpacing,0);assert.equal(input().props.style.textAlign,'left');
+        await act(async()=>input().props.onChangeText('new@example.com'));
+        const send=form.root.findAll(node=>node.type==='Pressable'&&ui.text(node)==='Send code to new email')[0];
+        await act(async()=>send.props.onPress());
+        assert.deepEqual(sent.at(-1),{email:'new@example.com',changeToken:'change-grant'});
+        assert.match(output(),/Confirm new email/);assert.match(output(),/Your email will change after confirmation/);
+        assert.equal(closed,0);
+        await act(async()=>input().props.onChangeText('123456'));
+        assert.equal(verified.length,2,'The same digits can be verified at distinct confirmation steps');
+        assert.equal(verified[0].email,'old@example.com');assert.equal(verified[0].emailChangeStep,'current');
+        assert.equal(verified[1].email,'new@example.com');assert.equal(closed,1);
+    }finally{if(form)await act(async()=>form.unmount());await ui.cleanup();}
+});
+
+for(const platform of ['ios','android'])test(`${platform}: keyboard layout reveals the entire answer before typing and restores the prompt when it fits`,async()=>{
+    const ui=await renderNative(platform);
+    try {
+        const input=()=>ui.nodes().find(node=>node.props.testID==='translation-input');
+        await act(async()=>{input().props.onFocus();ui.keyboard.emit(platform==='ios'?'keyboardWillShow':'keyboardDidShow');});
+        const sentence=ui.nodes().find(node=>node.type==='Text'&&node.props.accessibilityRole==='header'&&ui.text(node)===ui.controller.getSnapshot().task.textToTranslate);
+        assert.equal(Object.assign({},...[sentence.props.style].flat(Infinity)).fontSize,25,'Keyboard keeps the original sentence size');
+        const editor=ui.nodes().find(node=>node.type==='ScrollView'&&node.props.testID==='practice-editor');
+        await act(async()=>editor.props.onLayout({nativeEvent:{layout:{height:240}}}));
+        await act(async()=>input().props.onLayout({nativeEvent:{layout:{y:200,height:96}}}));
+        assert.equal(ui.scrolls.at(-1).y,60,'Field is revealed without waiting for the first character');
+        const fontSize=()=>{
+            const prompt=ui.nodes().find(node=>node.type==='Text'&&node.props.accessibilityRole==='header'&&ui.text(node)===ui.controller.getSnapshot().task.textToTranslate);
+            return Object.assign({},...[prompt.props.style].flat(Infinity)).fontSize;
+        };
+        assert.equal(fontSize(),20,'Long prompts shrink when the full-size prompt leaves too little room for an answer');
+        await act(async()=>input().props.onLayout({nativeEvent:{layout:{y:220,height:96}}}));
+        assert.equal(ui.scrolls.at(-1).y,80,'Late prompt layout changes also reveal the complete field');
+        await act(async()=>input().props.onLayout({nativeEvent:{layout:{y:130,height:96}}}));
+        assert.equal(ui.scrolls.at(-1).y,0,'Compact prompt and field return to the top once they fit together');
+        assert.equal(fontSize(),20,'The smaller layout does not flip the font size back and forth');
+        await act(async()=>editor.props.onLayout({nativeEvent:{layout:{height:400}}}));
+        assert.equal(fontSize(),25,'The original font returns when the viewport has enough space');
+        await act(async()=>input().props.onLayout({nativeEvent:{layout:{y:180,height:96}}}));
+        const fieldStyle=Object.assign({},...input().props.style.flat(Infinity));
+        assert.equal(fieldStyle.height,216,'Answer consumes the remaining viewport rather than leaving a blank band above Check answer');
+        assert.equal(180+fieldStyle.height,400-4);
+        assert.equal(ui.controller.getSnapshot().answer,'');
+        await act(async()=>ui.keyboard.emit(platform==='ios'?'keyboardWillHide':'keyboardDidHide'));
+        assert.equal(ui.scrolls.at(-1).y,0);
+        const restored=ui.nodes().find(node=>node.type==='Text'&&node.props.accessibilityRole==='header'&&ui.text(node)===ui.controller.getSnapshot().task.textToTranslate);
+        assert.equal(Object.assign({},...[restored.props.style].flat(Infinity)).fontSize,25);
+    }finally{await ui.cleanup();}
+});
+
+for(const platform of ['ios','android'])test(`${platform}: hint reading and answer typing are mutually exclusive without losing the draft or assisted status`,async()=>{
+    const ui=await renderNative(platform);
+    try {
+        const original=ui.api.practice;
+        const long='Я б не пішов на вечірку, якби був дуже втомлений після довгого робочого дня.';
+        ui.api.practice=async params=>{const task=await original(params);return {...task,textToTranslate:long,hint:'Use would + verb with if + Past Simple.',exercise:{...task.exercise,focus:'grammar',rule:'SECOND_CONDITIONAL'}};};
+        await act(async()=>ui.controller.practiseRule('SECOND_CONDITIONAL'));
+        assert.equal(ui.controller.getSnapshot().task.exercise.focus,'grammar',JSON.stringify(ui.controller.getSnapshot().task));
+        assert.ok(ui.controller.getSnapshot().task.hint);
+        const input=()=>ui.nodes().find(node=>node.props.testID==='translation-input');
+        await act(async()=>{input().props.onChangeText('My unfinished translation');input().props.onFocus();ui.keyboard.emit(platform==='ios'?'keyboardWillShow':'keyboardDidShow');});
+        const dismissals=ui.keyboard.dismissCount;
+        await ui.press(node=>node.props.accessibilityLabel==='Show hint');
+        assert.equal(ui.keyboard.dismissCount,dismissals+1,'Opening a hint requests native keyboard dismissal');
+        await act(async()=>ui.keyboard.emit(platform==='ios'?'keyboardWillHide':'keyboardDidHide'));
+        assert.equal(ui.controller.getSnapshot().hintOpen,true);
+        assert.ok(ui.nodes().some(node=>node.props.testID==='hint-panel'));
+        assert.equal(ui.controller.getSnapshot().answer,'My unfinished translation');
+        await act(async()=>{input().props.onFocus();ui.keyboard.emit(platform==='ios'?'keyboardWillShow':'keyboardDidShow');});
+        assert.equal(ui.controller.getSnapshot().hintOpen,false);
+        assert.equal(ui.nodes().some(node=>node.props.testID==='hint-panel'),false);
+        assert.equal(ui.controller.getSnapshot().answer,'My unfinished translation');
+        assert.equal(ui.controller.getSnapshot().helped,true,'Closing the hint does not erase its use for scoring');
+        assert.match(ui.output(),/Show hint/);
+    }finally{await ui.cleanup();}
+});
+
+for(const platform of ['ios','android'])test(`${platform}: Grammar expands subtopics before explicit reading or practice navigation`,async()=>{
+    const ui=await renderNative(platform);let catalogue;const read=[],practised=[];
+    try {
+        const state={...ui.controller.getSnapshot(),statistics:[
+            {rule:'FIRST_CONDITIONAL',ruleName:'1st Conditional',level:'A2',mastery:{variants:[{id:'unless',status:'learned'}]}},
+            {rule:'ZERO_CONDITIONAL',ruleName:'Zero Conditional',level:'A2'},
+        ]};
+        await act(async()=>{catalogue=renderer.create(React.createElement(ui.CatalogueScreen,{kind:'Grammar',state,onRule:id=>read.push(id),onPractiseRule:id=>practised.push(id),onPractise(){},onWord(){}}));});
+        const row=label=>catalogue.root.findAll(node=>node.type==='Pressable'&&node.props.accessibilityLabel===label)[0];
+        const action=label=>catalogue.root.findAll(node=>node.type==='Pressable'&&ui.text(node)===label)[0];
+        await act(async()=>row('1st Conditional, A2').props.onPress());
+        assert.equal(row('1st Conditional, A2').props.accessibilityState.expanded,true);
+        assert.equal(read.length,0);assert.equal(practised.length,0);
+        assert.match(ui.text(catalogue.root),/Unless/);
+        await act(async()=>action('Read the rule').props.onPress());assert.deepEqual(read,['FIRST_CONDITIONAL']);
+        await act(async()=>action('Practise').props.onPress());assert.deepEqual(practised,['FIRST_CONDITIONAL']);
+        await act(async()=>row('Zero Conditional, A2').props.onPress());
+        assert.equal(row('1st Conditional, A2').props.accessibilityState.expanded,false);
+        assert.equal(row('Zero Conditional, A2').props.accessibilityState.expanded,true);
+        await act(async()=>row('Zero Conditional, A2').props.onPress());
+        assert.equal(row('Zero Conditional, A2').props.accessibilityState.expanded,false);
+        assert.equal(action('Read the rule'),undefined);
+    }finally{if(catalogue)await act(async()=>catalogue.unmount());await ui.cleanup();}
 });

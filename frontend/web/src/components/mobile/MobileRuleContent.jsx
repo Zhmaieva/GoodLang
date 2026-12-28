@@ -1,3 +1,4 @@
+import RuleBackHeader from "./RuleBackHeader.jsx";
 import {withIonicSymbols} from "../ionicSymbols.js";
 import {Lightbulb} from "../IonicIcons.jsx";
 import RulePageHeader from "../pages/RulePageHeader.jsx";
@@ -80,6 +81,7 @@ export default function MobileRuleContent({data, theme, formatMistake}) {
             </section>)}
         </article>
         {hasPractice && <section id="practice" className="gl-full-rule-practice" aria-label="Rule practice">
+            <RuleBackHeader label={data.title} to="/analytics" accessibilityLabel="Back to Grammar" />
             <Trainer notFocused nextRule={data.id} theme={theme} />
         </section>}
     </main>;

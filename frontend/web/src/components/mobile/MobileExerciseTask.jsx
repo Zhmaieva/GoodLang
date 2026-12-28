@@ -2,7 +2,7 @@ import SentenceSkeleton from "../training/SentenceSkeleton.jsx";
 import { useEffect, useId, useRef } from "react";
 import { mobileCopy as t } from "./mobileCopy.js";
 
-export default function MobileExerciseTask({ taskText, answer, setAnswer, textareaRef, onKeyDown,
+export default function MobileExerciseTask({ taskText, answer, setAnswer, textareaRef, onKeyDown, onAnswerFocus,
     exerciseHints, exerciseContext, exerciseActions,
     isInputDisabled, taskType, gapOptions, gapSelected, setGapSelected, loading,
     checking, buttonText, onMainButtonClick, actionDisabled }) {
@@ -36,7 +36,7 @@ export default function MobileExerciseTask({ taskText, answer, setAnswer, textar
                 placeholder="Translate into English..."
                 autoComplete="off" autoCorrect="off" autoCapitalize="sentences" spellCheck={false}
                 value={answer} onChange={(event) => setAnswer(event.target.value)}
-                onKeyDown={onKeyDown} readOnly={loading || isInputDisabled} />}
+                onKeyDown={onKeyDown} onFocus={onAnswerFocus} readOnly={loading || isInputDisabled} />}
         </section>
 
         <div className="gl-exercise-actions">

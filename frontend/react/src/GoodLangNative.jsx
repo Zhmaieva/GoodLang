@@ -1,7 +1,8 @@
 import React, {useCallback, useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {ActivityIndicator, BackHandler, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
-import {Body, Button, EmptyState, Icon, IconButton, NativeModalHost, Sheet} from './components/ui';
+import {BackHeader, Body, Button, EmptyState, Icon, IconButton, NativeModalHost, Sheet} from './components/ui';
+import FreeCheckCountdown from './components/FreeCheckCountdown';
 import PracticeScreen from './screens/PracticeScreen';
 import {CatalogueScreen, WordDetails} from './screens/CatalogueScreens';
 import RuleScreen from './screens/RuleScreen';
@@ -21,6 +22,7 @@ export default function GoodLangNative({controller, api, speech, browser, initia
     const insets = useSafeAreaInsets();
     const selectTab = useCallback(next => {
         Keyboard.dismiss(); setPage(null); setModal(null); setTab(next);
+        if (next === 'Vocabulary') void controller.refreshVocabularyLevels({newVisit: true});
         if (next === 'Practice' && (controller.getSnapshot().fixedRule || controller.getSnapshot().fixedWord)) void controller.practiseAll();
     }, [controller]);
     const openModal = type => {
@@ -35,7 +37,7 @@ export default function GoodLangNative({controller, api, speech, browser, initia
         Keyboard.dismiss(); setModal(null); setTab('Grammar'); setPage({type: 'rulePractice', id: rule});
         void controller.practiseRule(rule);
     };
-    const backToRule = () => {Keyboard.dismiss(); if (page.type === 'wordPractice') {setPage(null); setTab('Vocabulary');} else {setPage({type: 'rule', id: page.id}); setTab('Grammar');}};
+    const backFromPractice = () => {Keyboard.dismiss(); setPage(null); setTab(page.type === 'wordPractice' ? 'Vocabulary' : 'Grammar');};
     const practiseWord = word => {Keyboard.dismiss(); setModal(null); setTab('Vocabulary'); setPage({type: 'wordPractice', word}); void controller.practiseWord(word);};
     const close = () => {Keyboard.dismiss(); setModal(modal?.type === 'email' && !page ? {type: 'settings'} : null);};
     useEffect(() => {
@@ -48,7 +50,7 @@ export default function GoodLangNative({controller, api, speech, browser, initia
         const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
             if (modal) {close(); return true;}
             if (page && Object.hasOwn(settingsPageTitles, page.type)) {backFromSettingsPage(); return true;}
-            if (page) {Keyboard.dismiss(); setPage(page.type === 'rulePractice' ? {type: 'rule', id: page.id} : page.type === 'language' ? page.returnPage || null : null); return true;}
+            if (page) {Keyboard.dismiss(); setPage(null); return true;}
             if (tab !== 'Practice') {selectTab('Practice'); return true;}
             return false;
         });
@@ -72,7 +74,7 @@ export default function GoodLangNative({controller, api, speech, browser, initia
     if (!state.ready) return <SafeAreaView style={styles.root}>{state.bootError ? <View style={{padding: 22, flex: 1, justifyContent: 'center'}}>
         <EmptyState icon="cloud-offline-outline" title="GoodLang could not connect" description={state.bootError} action="Try again" onAction={() => controller.boot()} />
     </View> : <View style={styles.loading}><Body weight="bold" style={{fontSize: 30}}>GoodLang</Body><ActivityIndicator color={c.accent} /></View>}</SafeAreaView>;
-    if (!state.locale) return <SafeAreaView style={styles.root}><KeyboardAvoidingView style={{flex: 1}} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    if (!state.locale) return <SafeAreaView style={[styles.root, {backgroundColor: c.surface}]}><KeyboardAvoidingView style={{flex: 1}} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <LanguageScreen onboarding onSelect={locale => controller.setLocale(locale)} /></KeyboardAvoidingView></SafeAreaView>;
     const settingsPage = page && Object.hasOwn(settingsPageTitles, page.type);
     const rulePage = page?.type === 'rule';
@@ -88,24 +90,20 @@ export default function GoodLangNative({controller, api, speech, browser, initia
             {!page && <Pressable accessibilityRole="button" accessibilityLabel="Profile and settings" onPress={() => openModal('settings')} style={styles.avatar}>
                 <Icon name="person-circle-outline" size={30} color="#fff" /></Pressable>}
         </View>}
-        {rulePractice && <View style={styles.practiceHeader} testID="practice-header">
-            <Pressable accessibilityRole="button" accessibilityLabel={page.type === 'wordPractice' ? 'Back to Vocabulary' : 'Back to rule'} onPress={backToRule} style={styles.practiceBack}>
-                <Icon name="chevron-back-outline" size={22} color={c.text} />
-                <Body weight="bold" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
-                    style={{fontSize: 22, lineHeight: 30, flex: 1}}>{page.type === 'wordPractice' ? page.word.word : RULE_LABELS[page.id] || page.id}</Body>
-            </Pressable>
-        </View>}
+        {rulePractice && <BackHeader testID="practice-header"
+            label={page.type === 'wordPractice' ? page.word.word : RULE_LABELS[page.id] || page.id}
+            accessibilityLabel={page.type === 'wordPractice' ? 'Back to Vocabulary' : 'Back to Grammar'} onPress={backFromPractice} />}
         {storageError && <Pressable accessibilityRole="button" onPress={() => storage.retry()} style={{paddingHorizontal: 20, paddingVertical: 8, backgroundColor: '#fbece7'}}>
             <Body ui style={{fontSize: 12, color: c.error}}>Progress hasn’t saved to this device. Tap to retry.</Body></Pressable>}
         <KeyboardAvoidingView style={{flex: 1, backgroundColor: c.background}} enabled={Platform.OS !== 'ios' || Boolean(page) || tab === 'Practice'} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={0}>
             {rulePage ? <RuleScreen id={page.id} state={state} onBack={() => {setPage(null); setTab('Grammar');}} onPractice={() => practise(page.id)} />
                 : settingsPage ? <SafeAreaView edges={['bottom']} style={{flex: 1, backgroundColor: c.surface}}>
-                    {page.type === 'language' ? <LanguageScreen fullScreen locale={state.locale} onSelect={locale => {backFromSettingsPage(); void controller.setLocale(locale);}} />
+                    {page.type === 'language' ? <LanguageScreen locale={state.locale} onSelect={locale => {backFromSettingsPage(); void controller.setLocale(locale);}} />
                         : page.type === 'plan' ? <PlanScreen state={state} api={api} browser={browser} onRefresh={() => controller.refreshAccount()} onSignIn={() => openModal('email')} />
                             : <LegalScreen key={page.type} document={page.type} onDocument={openModal} />}
                 </SafeAreaView>
                     : (rulePractice || tab === 'Practice') ? <PracticeScreen state={state} controller={controller} speech={speech} keyboardOpen={keyboardOpen} />
-                        : <CatalogueScreen key={tab} kind={tab} state={state} onRule={id => {Keyboard.dismiss(); setPage({type: 'rule', id});}} onPractise={() => practise()}
+                        : <CatalogueScreen key={tab} kind={tab} state={state} onRule={id => {Keyboard.dismiss(); setPage({type: 'rule', id});}} onPractise={() => practise()} onPractiseRule={id => practise(id)}
                             onWord={word => openModal({type: 'word', word})} />}
         </KeyboardAvoidingView>
         {!keyboardOpen && !settingsPage && <View style={[styles.tabs, {paddingBottom: Math.max(insets.bottom, 4)}, activeModal && {opacity: 0}]}
@@ -122,14 +120,13 @@ export default function GoodLangNative({controller, api, speech, browser, initia
         {activeModal?.type === 'email' && <EmailSheet draft={emailDraft.current} onDocument={(document, draft) => {emailDraft.current = draft; Keyboard.dismiss(); setModal(null); setPage({type: document, returnPage: page, returnEmail: true});}} state={state} controller={controller} api={api} onClose={close} />}
         {activeModal?.type === 'limit' && <Sheet title="Time for a short break" onClose={() => controller.clearLimit()} footer={<Button onPress={() => {controller.clearLimit(); openModal('plan');}}>Current plan</Button>}>
             <Body>You’ve reached the free practice limit. Your answer is saved, so you can return to it later.</Body>
+            <FreeCheckCountdown availableAt={state.freeCheckAvailableAt} />
         </Sheet>}
         </NativeModalHost>
     </SafeAreaView>;
 }
 const styles = StyleSheet.create({root: {flex: 1, backgroundColor: c.background}, loading: {flex: 1, justifyContent: 'center', alignItems: 'center', gap: 22},
     header: {height: 56, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, borderBottomWidth: 1, borderColor: c.border, backgroundColor: c.surface, gap: 8},
-    practiceHeader: {paddingHorizontal: 16, paddingVertical: 6, backgroundColor: c.background},
-    practiceBack: {minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8},
     logo: {fontSize: 29, lineHeight: 40}, avatar: {backgroundColor: c.text, width: 40, height: 40, borderRadius: 22, alignItems: 'center', justifyContent: 'center'},
     tabs: {backgroundColor: c.surface, flexDirection: 'row', borderTopWidth: 1, borderColor: c.border},
     tab: {flex: 1, minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 3, paddingTop: 6, paddingBottom: 4}});

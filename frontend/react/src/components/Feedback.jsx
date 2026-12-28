@@ -1,6 +1,6 @@
 import React from 'react';
 import {ScrollView, StyleSheet, Text, View} from 'react-native';
-import {Body, Button, Card, Divider, IconButton} from './ui';
+import {Body, Button, Card, Divider, Icon, IconButton} from './ui';
 import {colors as c, fonts} from '../theme';
 import {feedbackPresentation, highlightedRuns} from '../services/presentation.mjs';
 function CorrectedText({text, answer, notes}) {
@@ -11,16 +11,21 @@ function CorrectedText({text, answer, notes}) {
     }));
     return <Body selectable style={styles.correctSentence}>{runs.map((run, index) => <Text key={index} style={run.kind && {fontFamily: fonts.bold}}>{run.text}</Text>)}</Body>;
 }
-export default function Feedback({state, controller, speech}) {
+export default function Feedback({state, controller, speech, onRetry}) {
     const {assessment, task, answer} = state;
     const {accepted, notes, feedback, title} = feedbackPresentation(assessment, task.exercise);
-    const natural = !accepted && assessment.naturalAnswer && assessment.naturalAnswer !== assessment.correctAnswer && assessment.naturalAnswer !== answer;
+    const naturalAnswer = assessment.naturalAnswer?.trim();
+    const natural = naturalAnswer && naturalAnswer !== answer.trim()
+        && (accepted || naturalAnswer !== assessment.correctAnswer?.trim());
     return <View style={{flex: 1}} testID="answer-feedback">
-        <Card style={{flex: 1}}><ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView style={{flex: 1}} showsVerticalScrollIndicator={false}><Card style={styles.content} testID="feedback-card">
             {!!task.exercise.context && <Body ui muted style={styles.original}>{task.exercise.context}</Body>}
             <Body ui selectable muted style={styles.original}>{task.textToTranslate}</Body>
-            {!assessment.revealed && <View style={styles.answerBox} testID="feedback-your-answer">
-                <Body ui muted weight="semibold" style={styles.answerLabel}>Your answer</Body>
+            {!assessment.revealed && <View style={[styles.answerBox, accepted && styles.acceptedBox]} testID="feedback-your-answer">
+                {accepted ? <View style={styles.acceptedHeading} accessibilityRole="header" accessibilityLiveRegion="polite">
+                    <Icon name="checkmark-outline" size={18} color={c.accent} />
+                    <Body ui weight="semibold" style={[styles.answerLabel, {color: c.accent}]}>Accepted</Body>
+                </View> : <Body ui muted weight="semibold" style={styles.answerLabel}>Your answer</Body>}
                 <Body selectable style={styles.sentence}>{highlightedRuns(answer, notes).map((run, index) => <Text key={index} style={run.kind && {
                     textDecorationColor: run.kind === 'grammar' ? c.error : c.vocabulary,
                     textDecorationLine: 'underline', textDecorationStyle: run.kind === 'grammar' ? 'wavy' : 'dotted',
@@ -34,12 +39,12 @@ export default function Feedback({state, controller, speech}) {
                 <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
                     <Body ui weight="semibold" style={styles.correctLabel}>MORE NATURAL</Body>
                     {speech && <IconButton name="volume-medium-outline" size={20} label="Listen to a more natural translation" onPress={() => {
-                        speech.stop(); speech.speak(assessment.naturalAnswer, {language: 'en-US', rate: 0.9});
+                        speech.stop(); speech.speak(naturalAnswer, {language: 'en-US', rate: 0.9});
                     }} />}
                 </View>
-                <CorrectedText text={assessment.naturalAnswer} answer={answer} notes={[]} />
+                <CorrectedText text={naturalAnswer} answer={answer} notes={[]} />
             </View>}
-            {!assessment.revealed && (accepted || assessment.meaning === 'uncertain') && <Body ui muted accessibilityRole="header" accessibilityLiveRegion="polite" style={{fontSize: 15}}>{title}</Body>}
+            {!assessment.revealed && (!accepted && assessment.meaning === 'uncertain') && <Body ui muted accessibilityRole="header" accessibilityLiveRegion="polite" style={{fontSize: 15}}>{title}</Body>}
             {(notes.length > 0 || feedback) && <><Divider />{notes.map((note, index) => <View key={index} style={styles.noteRow}>
                 <View style={[styles.category, {borderColor: note.kind === 'grammar' ? c.error : c.vocabulary}]}>
                     <Body ui weight="semibold" style={{fontSize: 10, lineHeight: 16, color: note.kind === 'grammar' ? c.error : c.vocabulary}}>{note.kind === 'grammar' ? '{ }  Grammar' : 'Aa  Vocabulary'}</Body>
@@ -49,14 +54,15 @@ export default function Feedback({state, controller, speech}) {
                     {note.explanation ? `${note.fragment || note.correction ? ' — ' : ''}${note.explanation}` : ''}</Body>
             </View>)}{!!feedback && <Body ui muted style={styles.note}>{feedback}</Body>}</>}
             {!accepted && assessment.queuedPhrasalVerb && <Body ui muted style={styles.note}>The phrasal verb “{task.exercise.target?.word}” was added to Vocabulary → Needs practice.</Body>}
-        </ScrollView></Card>
-        <View style={styles.actions}>{!accepted && !assessment.revealed && <Button secondary onPress={() => controller.retry()} style={{flex: 1, paddingHorizontal: 10}}>Try again</Button>}
+        </Card></ScrollView>
+        <View style={styles.actions}>{!accepted && !assessment.revealed && <Button secondary onPress={onRetry || (() => controller.retry())} style={{flex: 1, paddingHorizontal: 10}}>Try again</Button>}
             <Button testID="continue" onPress={() => controller.continue()} style={{flex: 1, paddingHorizontal: 10}}>Continue</Button>
         </View>
     </View>;
 }
 const styles = StyleSheet.create({content: {padding: 18, gap: 16, paddingBottom: 22}, original: {fontSize: 14, lineHeight: 21},
-    answerBox: {padding: 15, borderRadius: 9, backgroundColor: '#f1f2ee', gap: 10}, answerLabel: {fontSize: 11, lineHeight: 17},
+    answerBox: {padding: 15, borderRadius: 9, backgroundColor: '#f1f2ee', gap: 10}, answerLabel: {fontSize: 12, lineHeight: 18},
+    acceptedBox: {backgroundColor: c.accentSoft}, acceptedHeading: {flexDirection: 'row', alignItems: 'center', gap: 8},
     block: {gap: 8, paddingHorizontal: 3}, correctLabel: {color: c.accent, fontSize: 10, lineHeight: 16, letterSpacing: 0.8},
     sentence: {fontSize: 22, lineHeight: 30}, correctSentence: {fontSize: 18, lineHeight: 26},
     category: {alignSelf: 'flex-start', paddingHorizontal: 7, paddingVertical: 2, borderWidth: 1, borderRadius: 20},

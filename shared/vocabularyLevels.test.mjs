@@ -10,7 +10,7 @@ test("only lexical CEFR assessments are trusted, and missing levels have no defa
         assert.equal(hasVocabularyLevelAssessment(vocabularyLevelMetadata(value)), false);
     }
     assert.equal(hasVocabularyLevelAssessment(vocabularyLevelMetadata("A1")), true);
-    assert.equal(hasVocabularyLevelAssessment(vocabularyLevelMetadata(null)), true);
+    assert.equal(hasVocabularyLevelAssessment(vocabularyLevelMetadata(null)), false);
     assert.equal(vocabularyLevelMetadata(null).level, null);
     assert.equal(getVocabularyLevelMetadata({level: "B2", levelSource: "evaluation"}).level, null);
 });
@@ -40,5 +40,12 @@ test("levels stay attached to individual senses, including an explicitly unclass
     assert.equal(records.find(({senseId}) => senseId === "mean:express").level, "A2");
     assert.equal(records.find(({senseId}) => senseId === "mean:intend").level, "B1");
     assert.equal(records.find(({word}) => word === "marina").level, null);
-    assert.equal(hasVocabularyLevelAssessment(records.find(({word}) => word === "marina")), true);
+    assert.equal(hasVocabularyLevelAssessment(records.find(({word}) => word === "marina")), false);
+});
+
+test('early is repaired to A1 without losing vocabulary history or counters', () => {
+    for (const level of [null, undefined, 'C1']) {
+        const [word] = mergeVocabularyRecords([{word:'early', definition:'задосвіта/рано', level, levelSource:'lexical', levelVersion:1, attempts:4,mistakeCount:2}]);
+        assert.equal(word.level,'A1');assert.equal(word.attempts,4);assert.equal(word.mistakeCount,2);
+    }
 });

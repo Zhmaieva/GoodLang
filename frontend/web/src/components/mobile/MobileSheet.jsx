@@ -11,7 +11,7 @@ function keepFieldVisible(content, field) {
     else if (fieldRect.top < contentRect.top + 6) content.scrollTop -= contentRect.top - fieldRect.top + 6;
 }
 
-export default function MobileSheet({ open = true, title, children, footer, onClose, className = "", dismissible = true }) {
+export default function MobileSheet({ open = true, title, children, footer, onClose, className = "", backdropClassName = "", dismissible = true }) {
     const titleId = useId();
     const panelRef = useRef(null);
     const closeRef = useRef(onClose);
@@ -75,7 +75,7 @@ export default function MobileSheet({ open = true, title, children, footer, onCl
     }, [open]);
     if (!open) return null;
     return createPortal(
-        <div className="gl-sheet-backdrop" onClick={dismissible ? onClose : undefined}
+        <div className={`gl-sheet-backdrop ${backdropClassName}`} onClick={dismissible ? onClose : undefined}
             style={viewport ? { top: viewport.top, left: viewport.left, width: viewport.width, height: viewport.height,
                 bottom: "auto", right: "auto", "--gl-sheet-viewport-height": `${viewport.height}px` } : undefined}>
             <section className={`gl-sheet ${className}`} role="dialog" aria-modal="true" aria-labelledby={titleId}
