@@ -720,12 +720,13 @@ for(const platform of ['ios','android'])test(`${platform}: a required grammar co
     }finally{await ui.cleanup();}
 });
 
-for(const platform of ['ios','android'])test(`${platform}: free-check counter updates and the last check offers registration without losing feedback`,async()=>{
+for(const platform of ['ios','android'])test(`${platform}: remaining-check counts stay hidden and the last check offers registration without losing feedback`,async()=>{
     const ui=await renderNative(platform);
     try{
         ui.api.account=async()=>({status:'free',email:null,freeChecksLimit:5,freeChecksRemaining:5,freeCheckAvailableAt:null});
         await act(async()=>ui.controller.refreshAccount());
-        assert.match(ui.output(),/5 free checks left/);
+        assert.doesNotMatch(ui.output(),/\d+ free checks? left/);
+        assert.equal(ui.nodes().some(node=>node.props.testID==='free-checks-remaining'),false);
         ui.controller.setAnswer('I went to the shop yesterday.');
         let checking;await act(async()=>{checking=ui.controller.check();await Promise.resolve();});
         await act(async()=>{ui.finish({meaning:'correct',grammar:'correct',word:'untested'}, {freeChecksLimit:5,freeChecksRemaining:0,freeCheckAvailableAt:Date.now()+3600000});await checking;});

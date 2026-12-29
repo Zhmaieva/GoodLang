@@ -1,4 +1,4 @@
-import {freeChecksLabel, canUnlockRegistrationChecks, REGISTRATION_CHECKS_LABEL} from '../../../resources/freePracticeQuota.mjs';
+import {canUnlockRegistrationChecks, REGISTRATION_CHECKS_LABEL} from '../../../resources/freePracticeQuota.mjs';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Keyboard, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View} from 'react-native';
 import {Body, Button, EmptyState, ErrorMessage, Icon, IconButton, Skeleton} from '../components/ui';
@@ -35,7 +35,6 @@ export default function PracticeScreen({state, controller, rulePractice = false,
     useEffect(() => {
         if (state.freeCheckAvailableAt > 0 && secondsUntilFreeCheck === 0 && state.freeCheckAvailableAt <= Date.now()) void controller.refreshAccount();
     }, [state.freeCheckAvailableAt, secondsUntilFreeCheck, controller]);
-    const quotaLabel = freeChecksLabel(state.account);
     const registrationBonus = canUnlockRegistrationChecks(state.account);
     const exercise = task?.exercise;
     const promptLayoutKey = `${exercise?.id}:${state.hintOpen}:${width}:${fontScale || 1}`;
@@ -106,7 +105,6 @@ export default function PracticeScreen({state, controller, rulePractice = false,
                     <View style={styles.footer} accessibilityElementsHidden={checking} importantForAccessibility={checking ? 'no-hide-descendants' : 'auto'}>
                     <Button testID="check-answer" onPress={() => {Keyboard.dismiss(); void controller.check();}} disabled={loading || limited} busy={checking}>
                         {checking ? 'Checking…' : limited ? `Try again in ${formatCountdownTime(secondsUntilFreeCheck)}` : 'Check answer'}</Button>
-                    {!loading && !checking && !limited && !!quotaLabel && <Body ui muted testID="free-checks-remaining" style={{fontSize: 12, lineHeight: 18, textAlign: 'center'}}>{quotaLabel}</Body>}
                     {!loading && !checking && registrationBonus && onSignIn && <Pressable accessibilityRole="button" onPress={onSignIn} style={{minHeight: 44, justifyContent: 'center', alignItems: 'center'}}>
                         <Body ui weight="semibold" style={{fontSize: 13, lineHeight: 20, color: c.accent}}>{REGISTRATION_CHECKS_LABEL}</Body></Pressable>}
                     {!loading && !checking && !keyboardOpen && <View style={styles.secondary}>

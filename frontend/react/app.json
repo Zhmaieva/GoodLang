@@ -20,7 +20,7 @@
     "android": {
       "package": "com.beampie.goodlang",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.png",
+        "foregroundImage": "./assets/froggo-adaptive.png",
         "backgroundColor": "#ffffff"
       },
       "softwareKeyboardLayoutMode": "resize",
@@ -80,7 +80,7 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#ffffff",
-          "image": "./assets/icon.png",
+          "image": "./assets/froggo.png",
           "imageWidth": 200,
           "resizeMode": "contain"
         }

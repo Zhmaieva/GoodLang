@@ -1,10 +1,11 @@
 import {REGISTRATION_CHECKS_LABEL} from '../../resources/freePracticeQuota.mjs';
 import React, {useCallback, useEffect, useRef, useState, useSyncExternalStore} from 'react';
-import {ActivityIndicator, BackHandler, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, View} from 'react-native';
+import {BackHandler, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {BackHeader, Body, Button, EmptyState, Icon, IconButton, NativeModalHost, Sheet} from './components/ui';
 import FreeCheckCountdown from './components/FreeCheckCountdown';
 import PracticeScreen from './screens/PracticeScreen';
+import AppLoading from './components/AppLoading';
 import {CatalogueScreen, WordDetails} from './screens/CatalogueScreens';
 import RuleScreen from './screens/RuleScreen';
 import LanguageScreen from './screens/LanguageScreen';
@@ -72,7 +73,7 @@ export default function GoodLangNative({controller, api, browser, initialTab = '
     useEffect(() => {if (state.phase === 'feedback') Keyboard.dismiss();}, [state.phase]);
     if (!state.ready) return <SafeAreaView style={styles.root}>{state.bootError ? <View style={{padding: 22, flex: 1, justifyContent: 'center'}}>
         <EmptyState icon="cloud-offline-outline" title="GoodLang could not connect" description={state.bootError} action="Try again" onAction={() => controller.boot()} />
-    </View> : <View style={styles.loading}><Body weight="bold" style={{fontSize: 30}}>GoodLang</Body><ActivityIndicator color={c.accent} /></View>}</SafeAreaView>;
+    </View> : <AppLoading />}</SafeAreaView>;
     if (!state.locale) return <SafeAreaView style={[styles.root, {backgroundColor: c.surface}]}><KeyboardAvoidingView style={{flex: 1}} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <LanguageScreen onboarding onSelect={locale => controller.setLocale(locale)} /></KeyboardAvoidingView></SafeAreaView>;
     const settingsPage = page && Object.hasOwn(settingsPageTitles, page.type);

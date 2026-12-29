@@ -1,5 +1,5 @@
-import React, {useEffect} from 'react';
-import {ActivityIndicator, AppState, Text, View} from 'react-native';
+import React, {useEffect, useSyncExternalStore} from 'react';
+import {AppState, Text, View} from 'react-native';
 import {StatusBar} from 'expo-status-bar';
 import {useFonts} from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
@@ -7,10 +7,14 @@ import {openBrowserAsync} from 'expo-web-browser';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import GoodLangNative from './src/GoodLangNative';
+import LaunchSplash from './src/components/LaunchSplash';
 import {api, appController} from './src/services/nativeEnvironment';
 import {storage} from './src/services/storage.mjs';
 import {colors} from './src/theme';
 void SplashScreen.preventAutoHideAsync().catch(() => {});
+// The native screen hands off to the matching JS image; only JS fades out.
+SplashScreen.setOptions({fade: false});
+const hideNativeSplash = () => {void SplashScreen.hideAsync().catch(() => {});};
 const bundledFonts = {
     ...Ionicons.font,
     SourceSerif4_400Regular: require('@expo-google-fonts/source-serif-4/400Regular/SourceSerif4_400Regular.ttf'),
@@ -24,6 +28,8 @@ const bundledFonts = {
 };
 export default function App() {
     const [fontsLoaded, fontError] = useFonts(bundledFonts);
+    const state = useSyncExternalStore(appController.subscribe, appController.getSnapshot, appController.getSnapshot);
+    const launchReady = Boolean(fontError || (fontsLoaded && (state.ready || state.bootError)));
     useEffect(() => {
         void appController.boot();
         const listener = AppState.addEventListener('change', next => {
@@ -32,11 +38,11 @@ export default function App() {
         });
         return () => listener.remove();
     }, []);
-    useEffect(() => {if (fontsLoaded || fontError) void SplashScreen.hideAsync().catch(() => {});}, [fontsLoaded, fontError]);
-    return <SafeAreaProvider><StatusBar style="dark" />
+    return <SafeAreaProvider><StatusBar style="dark" /><View style={{flex: 1, backgroundColor: colors.surface}}>
         {fontsLoaded ? <GoodLangNative controller={appController} api={api} browser={openBrowserAsync} />
-            : <View style={{flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center'}}>
-                {fontError ? <Text style={{padding: 30, color: colors.text}}>GoodLang could not load its fonts. Please restart the app.</Text>
-                    : <ActivityIndicator color={colors.accent} />}</View>}
-    </SafeAreaProvider>;
+            : fontError ? <View style={{flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center'}}>
+                <Text style={{padding: 30, color: colors.text}}>GoodLang could not load its fonts. Please restart the app.</Text></View>
+                : null}
+        <LaunchSplash ready={launchReady} onCovered={hideNativeSplash} />
+    </View></SafeAreaProvider>;
 }

@@ -1,4 +1,4 @@
-import {freeChecksLabel, canUnlockRegistrationChecks, REGISTRATION_CHECKS_LABEL} from '../../../../resources/freePracticeQuota.mjs';
+import {canUnlockRegistrationChecks, REGISTRATION_CHECKS_LABEL} from '../../../../resources/freePracticeQuota.mjs';
 import ExerciseContext from "./ExerciseContext.jsx";
 import SentenceSkeleton from "./SentenceSkeleton.jsx";
 import {Lightbulb} from "../IonicIcons.jsx";
@@ -154,11 +154,9 @@ export default function TaskCard({
         return `${hh}:${mm}:${ss}`;
     };
 
-    const quotaLabel = freeChecksLabel(account);
-    const quotaStatus = !loading && !actionDisabled && !reviewing && <div className="gl-free-checks-status">
-        {!locked && quotaLabel && <span>{quotaLabel}</span>}
-        {canUnlockRegistrationChecks(account) && onSignIn && <button type="button" className="gl-text-button" onClick={onSignIn}>{REGISTRATION_CHECKS_LABEL}</button>}
-    </div>;
+    const quotaStatus = !loading && !actionDisabled && !reviewing && canUnlockRegistrationChecks(account) && onSignIn
+        ? <div className="gl-free-checks-status"><button type="button" className="gl-text-button" onClick={onSignIn}>{REGISTRATION_CHECKS_LABEL}</button></div>
+        : null;
     const isLockedNow = locked;
     const isActionBusy = loading || actionDisabled;
     const isCheckingAnswer = actionDisabled && !loading && !isLockedNow;
