@@ -141,7 +141,8 @@ export const s = StyleSheet.create({
     secondary: {backgroundColor: c.surface, borderColor: c.border}, card: {backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 20, overflow: 'hidden'},
     divider: {height: 1, backgroundColor: c.border}, row: {minHeight: 80, paddingVertical: 17, paddingHorizontal: 14, flexDirection: 'row', gap: 13, alignItems: 'center'},
     rowBorder: {borderBottomWidth: 1, borderColor: c.border}, empty: {paddingVertical: 44, paddingHorizontal: 24, alignItems: 'center', gap: 16},
-    error: {color: c.error, fontSize: 14, lineHeight: 21, paddingVertical: 8}, backdrop: {flex: 1, justifyContent: 'flex-end'},
+    error: {color: c.error, fontSize: 14, lineHeight: 21, paddingVertical: 8}, backdrop: {flex: 1, justifyContent: 'flex-start'},
+    // Android height avoidance shrinks this viewport; its parent must keep its top anchored.
     sheetKeyboard: {flex: 1, justifyContent: 'flex-end'},
     sheetFrame: {width: '100%', maxHeight: '94%', maxWidth: '100%', paddingHorizontal: 0, paddingBottom: 0, alignSelf: 'center', justifyContent: 'flex-end'},
     sheet: {backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, flexShrink: 1, overflow: 'hidden'},

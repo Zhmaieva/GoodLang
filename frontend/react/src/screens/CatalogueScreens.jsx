@@ -1,3 +1,4 @@
+import {vocabularyProgressLabel} from '../../../resources/vocabularyProgress.mjs';
 import {matchesVocabularySearch} from '../../../resources/vocabularySearch.mjs';
 import React, {useMemo, useRef, useState} from 'react';
 import {FlatList, Platform, Pressable, ScrollView, StyleSheet, View} from 'react-native';
@@ -49,7 +50,7 @@ export function CatalogueScreen({kind, state, onRule, onPractise, onPractiseRule
             : matchesVocabularySearch(item.word, item.meaning || item.definition, query))),
         [grammar, state.statistics, state.words, band, weak, query]);
     const grammarEstimate = grammar ? getGrammarLevelSummary() : null;
-    const level = grammar ? grammarEstimate.label : state.vocabularyLevel;
+    const level = grammarEstimate?.label;
     const filtered = Boolean(query.trim() || weak || band !== 'all');
     const clear = () => {setBand('all'); setWeak(false); setQuery('');};
     return <FlatList key={kind} data={list} keyExtractor={item => grammar ? item.rule : item.senseId || `${item.word}:${item.definition}`}
@@ -64,8 +65,8 @@ export function CatalogueScreen({kind, state, onRule, onPractise, onPractiseRule
             </View>
             <Body ui muted style={{fontSize: 14, lineHeight: 22, marginBottom: 14}}>
                 {grammar
-                    ? grammarEstimate.attemptsLeft > 0 ? `Level: still assessing · ${grammarEstimate.attemptsLeft} sentences left for evaluation` : `Level: ${level}`
-                    : `Level: ${level === 'Still assessing' ? 'still assessing' : level} · ${state.words.length} ${state.words.length === 1 ? 'word' : 'words'}`}
+                    ? grammarEstimate.attemptsLeft > 0 ? `Level: still assessing · ${grammarEstimate.attemptsLeft} sentences left for evaluation` : <><Body ui weight="semibold">Your level:</Body> {level}</>
+                    : <><Body ui weight="semibold" muted>Your vocabulary</Body>: {vocabularyProgressLabel(state.words)}</>}
             </Body>
             <Filters {...{band, weak, query, search}} setBand={value => {setExpandedRule(null); setBand(value);}} setWeak={value => {setExpandedRule(null); setWeak(value);}} setQuery={value => {setExpandedRule(null); setQuery(value);}} /></>}
         ListEmptyComponent={<EmptyState icon={filtered ? 'search-outline' : 'albums-outline'} title={filtered ? `No ${grammar ? 'rules' : 'words'} found` : 'Your vocabulary starts here'}

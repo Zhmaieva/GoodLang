@@ -1,3 +1,4 @@
+import {vocabularyProgressLabel} from '../../../../resources/vocabularyProgress.mjs';
 import {matchesVocabularySearch} from '../../../../resources/vocabularySearch.mjs';
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {MagnifyingGlass, Stack} from "../IonicIcons.jsx";
@@ -5,7 +6,6 @@ import AppShell from "../AppShell.jsx";
 import SiteHeader from "../SiteHeader.jsx";
 import FooterBar from "../FooterBar.jsx";
 import GrammarFilters from "../GrammarFilters.jsx";
-import CatalogueOverview from "../CatalogueOverview.jsx";
 import CatalogueEmptyState from "../CatalogueEmptyState.jsx";
 import GrammarSort from "../GrammarSort.jsx";
 import Pagination from "../Pagination.jsx";
@@ -14,7 +14,7 @@ import {callVocabularyApi, callVocabularyTranslationsApi} from "../../services/a
 import {refreshVocabularyMetadata} from "../../services/vocabularyMetadata.js";
 import {localizationService} from "../../localization/localizationService.js";
 import {off, on} from "../../services/events.js";
-import {buildLocalVocabularySummary, getLocalVocabularyWords, mergeVocabularyWords} from "../../services/vocabularyService.js";
+import {getLocalVocabularyWords, mergeVocabularyWords} from "../../services/vocabularyService.js";
 import {formatVocabularyWord, getVocabularyTranslation} from "../../../../../shared/vocabularyWords.mjs";
 import {CATALOGUE_LEVEL_FILTERS, matchesCatalogueLevel} from "../../utils/catalogueLevels.js";
 import "./grammar.css";
@@ -102,7 +102,6 @@ export default function VocabularyPage({theme}) {
         };
     }, [loadVocabulary]);
 
-    const summary = useMemo(() => buildLocalVocabularySummary(words), [words]);
     const filteredWords = useMemo(() => {
         const filtered = words.filter((word) => matchesCatalogueLevel(word.level, filterLevel)
             && (!weakOnly || displayStatus(word) === "needsPractice")
@@ -128,8 +127,7 @@ export default function VocabularyPage({theme}) {
             <SiteHeader theme={theme} />
             <main className="grammar-page vocabulary-page">
                 <h1 className="grammar-sr-only">Vocabulary</h1>
-                <CatalogueOverview name="Vocabulary" level={summary.vocabularyLevel.value}
-                    levelLabel="Vocabulary level:" ariaLabel="Your vocabulary progress" />
+                <p className="grammar-overview" aria-label="Your vocabulary progress"><span><strong>Your vocabulary</strong>: {vocabularyProgressLabel(words)}</span></p>
                 <GrammarFilters levels={CATALOGUE_LEVEL_FILTERS}
                     filterLevel={filterLevel} onLevelChange={(value) => {setFilterLevel(value); setPage(1);}}
                     query={query} onQueryChange={(value) => {setQuery(value); setPage(1);}}
