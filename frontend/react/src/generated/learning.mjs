@@ -1,7 +1,7 @@
 // Generated pure learning logic. Run npm run generate; no browser rendering is bundled.
 import {storage as localStorage} from "../services/storage.mjs";
 
-// shared/vocabularyMastery.mjs
+// ../../shared/vocabularyMastery.mjs
 var VOCABULARY_MASTERY_VERSION = 3;
 var DAY = 864e5;
 var REVIEW_INTERVAL = 14 * DAY;
@@ -81,7 +81,7 @@ function getVocabularyMastery(record = {}) {
   };
 }
 
-// shared/vocabularyWords.mjs
+// ../../shared/vocabularyWords.mjs
 function isVocabularyArticle(value) {
   const word = String(value ?? "").trim().toLowerCase().replace(/^[^a-z]+|[^a-z]+$/gi, "");
   return word === "a" || word === "an" || word === "the";
@@ -101,7 +101,7 @@ function getVocabularyTranslation(record, locale = "uk-UA") {
   return typeof value === "string" ? value.trim() : "";
 }
 
-// shared/vocabularyLevels.mjs
+// ../../shared/vocabularyLevels.mjs
 var VOCABULARY_LEVEL_VERSION = 1;
 var LEVELS = /* @__PURE__ */ new Set(["A1", "A2", "B1", "B2", "C1", "C2"]);
 function normalizeVocabularyLevel(value) {
@@ -129,7 +129,7 @@ Calibration: "early" meaning near the beginning or before the expected time is A
 Different senses of a headword may have different levels. Proper names do not have a vocabulary CEFR level.
 Never substitute the exercise or learner level when the word's level is missing or uncertain.`;
 
-// shared/vocabularyUsage.mjs
+// ../../shared/vocabularyUsage.mjs
 var normalize = (value) => String(value ?? "").toLowerCase().replace(/[’‘]/g, "'").trim();
 function vocabularyUsageFamily(record = {}) {
   if (normalize(record.word) !== "lie") return null;
@@ -204,7 +204,7 @@ function containsVocabularyWord(text, word) {
   return vocabularyWordForms(word).some((form) => containsForm(source, form) || containsForm(source, `${form}'s`));
 }
 
-// shared/vocabularyRecords.mjs
+// ../../shared/vocabularyRecords.mjs
 var vocabularyRecordKey = (record) => record.senseId || String(record.word ?? "").trim().toLowerCase();
 var normalized = (value) => String(value ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 var number = (value) => Math.max(0, Number(value) || 0);
@@ -344,7 +344,7 @@ function mergeVocabularyRecords(records = []) {
   });
 }
 
-// frontend/web/src/utils/catalogueLevels.js
+// ../web/src/utils/catalogueLevels.js
 var CATALOGUE_LEVEL_FILTERS = [
   { id: "all", label: "All" },
   { id: "beginner", label: "A1\u2013A2" },
@@ -354,7 +354,7 @@ var CATALOGUE_LEVEL_FILTERS = [
 var GROUPS = { beginner: ["A1", "A2"], intermediate: ["B1", "B2"], advanced: ["C1", "C2"] };
 var matchesCatalogueLevel = (level, filter) => filter === "all" || Boolean(GROUPS[filter]?.includes(String(level ?? "").toUpperCase()));
 
-// frontend/web/src/services/vocabularyService.js
+// ../web/src/services/vocabularyService.js
 var STORAGE_KEY = "goodlang_vocabulary_local";
 var STORAGE_VERSION_KEY = "goodlang_vocabulary_local_version";
 var STORAGE_VERSION = "8";
@@ -815,7 +815,7 @@ function markLocalVocabularySynced(sentRecords = getLocalVocabularyRecords()) {
   writeMap(current);
 }
 
-// shared/grammarVariants.mjs
+// ../../shared/grammarVariants.mjs
 var v = (id, uk, en, instruction = en) => Object.freeze({ id, uk, en, instruction });
 var forms = () => [
   v("affirmative", "\u0421\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043D\u043D\u044F", "Affirmative", "Use an affirmative statement demonstrating this construction."),
@@ -952,7 +952,7 @@ function normalizeGrammarVariants(items, rule) {
   return [...result.values()].sort((a, b) => a.id.localeCompare(b.id));
 }
 
-// shared/grammarMastery.mjs
+// ../../shared/grammarMastery.mjs
 var GRAMMAR_MASTERY_VERSION = 3;
 var REVIEW_INTERVAL2 = 14 * 864e5;
 var OUTCOMES2 = /* @__PURE__ */ new Set(["correct", "incorrect", "untested", "uncertain", "seen"]);
@@ -1124,7 +1124,7 @@ function getGrammarMastery(record = {}) {
   };
 }
 
-// frontend/web/src/utils/rules.js
+// ../web/src/utils/rules.js
 var GrammarRule = Object.freeze({
   // --- A1 ---
   TO_BE: "TO_BE",
@@ -1420,7 +1420,7 @@ var LEVEL_RULES = Object.freeze({
   ]
 });
 
-// frontend/web/src/services/grammarService.js
+// ../web/src/services/grammarService.js
 function readStored(key, fallback) {
   try {
     return JSON.parse(localStorage.getItem(key)) ?? fallback;
@@ -1475,7 +1475,7 @@ function getGrammarMasteries(answers = readStored("answers_data", []), state = r
   })]));
 }
 
-// shared/grammarPriorities.mjs
+// ../../shared/grammarPriorities.mjs
 var GRAMMAR_PRIORITY_GROUPS = Object.freeze({
   common: Object.freeze({ weight: 80, rules: Object.freeze([
     "TO_BE",
@@ -1611,7 +1611,7 @@ function selectPracticalGrammar(candidates, { recentRules = [], random = Math.ra
   return choices[Math.floor(draw() * choices.length)];
 }
 
-// shared/phrasalVerbs.json
+// ../../shared/phrasalVerbs.json
 var phrasalVerbs_default = [
   {
     word: "get up",
@@ -2610,7 +2610,7 @@ var phrasalVerbs_default = [
   }
 ];
 
-// frontend/web/src/services/phrasalVerbPractice.js
+// ../web/src/services/phrasalVerbPractice.js
 var normalized2 = (word) => String(word ?? "").trim().toLowerCase();
 var phrasalVerbs = new Set(phrasalVerbs_default.map(({ word }) => normalized2(word)));
 function isPhrasalVerbExercise(exercise2) {
@@ -2623,7 +2623,7 @@ function hasUnusedTargetPhrasalVerb(exercise2, assessment) {
   return isPhrasalVerbExercise(exercise2) && !assessment?.revealed && ["correct", "incorrect"].includes(assessment?.meaning) && assessment.word === "untested" && !assessment.usedWords?.some(({ word }) => normalized2(word) === normalized2(exercise2.target.word));
 }
 
-// frontend/web/src/services/translationPractice.js
+// ../web/src/services/translationPractice.js
 var STORAGE_KEY2 = "goodlang_translation_practice_v1";
 var GRAMMAR_RULES = new Set(Object.values(GrammarRule));
 var wordId = (word, meaning) => `${word}:${meaning}`;
@@ -2957,16 +2957,33 @@ async function requestTranslationExercise(settings, generate, { now = settings.n
   return result;
 }
 
-// frontend/web/src/services/dataService.js
+// ../../shared/grammarLevel.mjs
+var GRAMMAR_LEVEL_LABELS = Object.freeze({
+  A1: "Beginner",
+  A2: "Beginner",
+  B1: "Intermediate",
+  B2: "Intermediate",
+  C1: "Advanced",
+  C2: "Advanced"
+});
+function grammarLevelSummary(inferred = {}, overall = {}) {
+  const value = String(inferred?.level || "").toUpperCase();
+  const cefrLevel = Object.hasOwn(GRAMMAR_LEVEL_LABELS, value) ? value : null;
+  const attemptsLeft = Math.max(0, Math.ceil(Number(overall?.attemptsLeft) || 0));
+  const isAssessing = attemptsLeft > 0 || !cefrLevel;
+  return { cefrLevel, label: isAssessing ? "Still assessing" : GRAMMAR_LEVEL_LABELS[cefrLevel], attemptsLeft, isAssessing };
+}
+
+// ../web/src/services/dataService.js
 import { callDataSyncApi } from "../services/learningPlatform.mjs";
 
-// frontend/web/src/services/events.js
+// ../web/src/services/events.js
 var listeners = {};
 function emit(event, payload) {
   (listeners[event] || []).forEach((fn) => fn(payload));
 }
 
-// frontend/web/src/services/dataService.js
+// ../web/src/services/dataService.js
 var STORAGE_KEY3 = "answers_data";
 var STORAGE_KEY_SEED = "samples_seed";
 var STORAGE_KEY_SKIP = "samples_skip";
@@ -3500,8 +3517,11 @@ function inferUserLevel() {
 function clamp01(x) {
   return Math.max(0, Math.min(1, Number.isFinite(x) ? x : 0));
 }
+function getGrammarLevelSummary() {
+  return grammarLevelSummary(inferUserLevel(), getOverallAccuracy());
+}
 
-// frontend/web/src/services/vocabularyMetadata.js
+// ../web/src/services/vocabularyMetadata.js
 async function refreshVocabularyMetadata(items, {
   locale = "uk-UA",
   request,
@@ -3546,7 +3566,7 @@ async function refreshVocabularyMetadata(items, {
   return getLocalVocabularyWords(locale);
 }
 
-// frontend/web/src/utils/grammarConstructions.js
+// ../web/src/utils/grammarConstructions.js
 var GRAMMAR_CONSTRUCTIONS = Object.freeze({
   TO_BE: "am / is / are \u2026",
   THERE_IS_ARE: "There is \u2026 / There are \u2026",
@@ -3665,7 +3685,7 @@ function getGrammarConstruction(rule, examples = []) {
   return VARIANTS[rule]?.find(([pattern]) => pattern.test(example))?.[1] ?? fallback;
 }
 
-// frontend/web/src/utils/grammarHintPolicy.js
+// ../web/src/utils/grammarHintPolicy.js
 var REQUIRED_RULES = /* @__PURE__ */ new Set([
   "CLEFT_SENTENCES",
   "PARTICIPLE_CLAUSES",
@@ -3747,7 +3767,7 @@ function getGrammarHintPolicy(rule, { variantId, examples } = {}) {
   };
 }
 
-// shared/initialTranslationTask.mjs
+// ../../shared/initialTranslationTask.mjs
 var INITIAL_TRANSLATION_VERSION = 1;
 var SOURCES = Object.freeze({
   "uk-UA": "\u0412\u0447\u043E\u0440\u0430 \u044F \u043F\u0456\u0448\u043E\u0432 \u0443 \u043C\u0430\u0433\u0430\u0437\u0438\u043D.",
@@ -3833,7 +3853,7 @@ function getVerifiedInitialTranslationSample({ exercise: exercise2, source, loca
   };
 }
 
-// shared/campaignExercises.mjs
+// ../../shared/campaignExercises.mjs
 var CAMPAIGN_EXERCISE_VERSION = 1;
 var exercise = (id, source, examples, hint, feedback) => Object.freeze({
   id,
@@ -4058,6 +4078,7 @@ export {
   getAnswers,
   getCampaignExercise,
   getGrammarHintPolicy,
+  getGrammarLevelSummary,
   getGrammarMasteries,
   getGrammarMastery,
   getGrammarVariant,

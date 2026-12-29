@@ -64,7 +64,10 @@ export default function PracticeScreen({state, controller, rulePractice = false,
                         onScroll={({nativeEvent}) => {scrollOffset.current = nativeEvent.contentOffset.y;}} scrollEventThrottle={16}>
                     <View style={[styles.prompt, rulePractice && {paddingTop: 0}, keyboardOpen && styles.compactPrompt]}>
                         {loading ? <Skeleton /> : <>
-                            {!!exercise?.context && <Body muted style={{fontSize: 14}}>{exercise.context}</Body>}
+                            {!!exercise?.context && <View style={styles.context}>
+                                <Icon name="chatbubble-outline" size={16} color="#7b806f" style={{marginTop: 2}} />
+                                <Body ui style={styles.contextText}>{exercise.context}</Body>
+                            </View>}
                             <Body selectable weight="bold" accessibilityRole="header" style={[styles.sentence, compactSentence && styles.compactSentence]}>{task?.textToTranslate}</Body>
                             {(policy?.required || phrasal) && <View style={styles.instructionHint}>
                                 <Icon name="bulb-outline" size={19} color={c.accent} />
@@ -120,6 +123,8 @@ const styles = StyleSheet.create({screen: {flex: 1, width: '100%', maxWidth: 740
     compactSentence: {fontSize: 20, lineHeight: 28},
     compactScreen: {paddingTop: 8, paddingBottom: 8}, compactPrompt: {paddingTop: 0, paddingBottom: 4, gap: 12},
     content: {position: 'relative', flex: 1, minHeight: 0, gap: 12}, editor: {flex: 1, minHeight: 0}, editorContent: {flexGrow: 1, gap: 16, paddingBottom: 4},
+    context: {flexDirection: 'row', alignItems: 'flex-start', gap: 8},
+    contextText: {flex: 1, minWidth: 0, fontSize: 14, lineHeight: 21, color: '#7b806f'},
     footer: {flexShrink: 0, gap: 8}, prompt: {paddingTop: 8, paddingBottom: 8, gap: 18}, sentence: {fontSize: 25, lineHeight: 34},
     loadingAnswer: {flex: 0, height: 140, minHeight: 140, maxHeight: 140},
     compactAnswer: {flex: 0, minHeight: 72, maxHeight: undefined},

@@ -172,7 +172,14 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         assert.equal(ui.controller.getSnapshot().answer,general.answer);
         assert.deepEqual(ui.controller.getSnapshot().assessment,general.assessment);
 
-        assert.equal(ui.nodes().some(node=>node.props.accessibilityLabel==='Profile and settings'),false,'Feedback uses the full height without the main header');
+        assert.equal(ui.nodes().some(node=>node.props.accessibilityLabel==='Profile and settings'),true,'Feedback retains the main header and profile access');
+        assert.ok(ui.nodes().some(node=>node.props.accessibilityLabel==='Go to GoodLang practice'));
+        await ui.press(node=>node.props.accessibilityLabel==='Profile and settings');
+        assert.match(ui.output(),/Settings/);
+        await ui.press(node=>node.props.accessibilityLabel==='Close dialog');
+        assert.equal(ui.controller.getSnapshot().phase,'feedback');
+        assert.equal(ui.controller.getSnapshot().answer,general.answer);
+        assert.deepEqual(ui.controller.getSnapshot().assessment,general.assessment);
         await ui.press(node=>node.props.accessibilityLabel==='Grammar');
         await ui.press(node=>node.props.accessibilityLabel==='Profile and settings');
         const settingsModal=ui.nodes().find(node=>node.type==='Modal'&&node.props.visible);
@@ -730,4 +737,36 @@ for(const platform of ['ios','android'])test(`${platform}: free-check counter up
         assert.equal(ui.controller.getSnapshot().phase,'feedback');
         assert.equal(ui.controller.getSnapshot().answer,'I went to the shop yesterday.');
     }finally{await ui.cleanup();}
+});
+
+
+for (const platform of ['ios', 'android']) test(`${platform}: Grammar defaults to weak rules, handles refreshed data and respects manual filter choice`, async () => {
+    const ui = await renderNative(platform); let catalogue;
+    try {
+        const rules = [
+            {rule:'FIRST_CONDITIONAL', ruleName:'1st Conditional', level:'A2', status:'needs practice'},
+            {rule:'PAST_SIMPLE', ruleName:'Past Simple', level:'A1', status:'learned'},
+            {rule:'PRESENT_PERFECT', ruleName:'Present Perfect', level:'B1', status:'needsPractice'},
+        ];
+        let state = {...ui.controller.getSnapshot(), statistics: []};
+        const screen = (key = 'grammar') => React.createElement(ui.CatalogueScreen, {key, kind:'Grammar', state, onRule(){}, onPractise(){}, onWord(){}});
+        await act(async () => {catalogue = renderer.create(screen());});
+        const toggle = () => catalogue.root.findAll(node => node.type === 'Pressable' && node.props.accessibilityLabel === 'Weak only')[0];
+        const visible = () => catalogue.root.findAll(node => Array.isArray(node.props.data))[0].props.data.map(item => item.rule);
+        assert.equal(toggle().props.accessibilityState.selected, false);
+        state = {...state, statistics: rules}; await act(async () => catalogue.update(screen()));
+        assert.equal(toggle().props.accessibilityState.selected, true);
+        assert.deepEqual(visible(), ['FIRST_CONDITIONAL', 'PRESENT_PERFECT']);
+        await act(async () => toggle().props.onPress());
+        assert.equal(visible().length, 3);
+        state = {...state, statistics: [...rules]}; await act(async () => catalogue.update(screen()));
+        assert.equal(toggle().props.accessibilityState.selected, false, 'A data refresh preserves manual All');
+        await act(async () => toggle().props.onPress());
+        state = {...state, statistics: rules.map(rule => ({...rule, status:'learned'}))}; await act(async () => catalogue.update(screen()));
+        assert.equal(toggle().props.accessibilityState.selected, false);
+        assert.equal(visible().length, 3, 'When no weak rules remain, show the full list');
+        state = {...state, statistics: rules}; await act(async () => catalogue.update(screen('reopened-grammar')));
+        assert.equal(toggle().props.accessibilityState.selected, true);
+        assert.deepEqual(visible(), ['FIRST_CONDITIONAL', 'PRESENT_PERFECT']);
+    } finally {if (catalogue) await act(async () => catalogue.unmount()); await ui.cleanup();}
 });

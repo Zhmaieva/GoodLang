@@ -78,10 +78,9 @@ export default function GoodLangNative({controller, api, browser, initialTab = '
     const settingsPage = page && Object.hasOwn(settingsPageTitles, page.type);
     const rulePage = page?.type === 'rule';
     const rulePractice = ['rulePractice','wordPractice'].includes(page?.type);
-    const feedbackPage = !page && tab === 'Practice' && state.phase === 'feedback' && Boolean(state.assessment);
     const activeModal = state.limit ? {type: 'limit'} : modal;
     return <SafeAreaView edges={['top','left','right']} style={[styles.root, {backgroundColor: rulePage || rulePractice ? c.background : c.surface}]}>
-        {!rulePage && !rulePractice && !feedbackPage && <View style={styles.header}>
+        {!rulePage && !rulePractice && <View style={styles.header}>
             {settingsPage ? <><IconButton name="chevron-back-outline" label={page.type === 'language' ? 'Back from language selection' : page.returnEmail ? 'Back to sign-in' : page.returnSettings ? 'Back to Settings' : 'Back to Legal'} onPress={backFromSettingsPage} />
                 <Body weight="bold" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{fontSize: 24, flex: 1}}>{settingsPageTitles[page.type]}</Body></>
                 : <Pressable accessibilityRole="button" accessibilityLabel="Go to GoodLang practice" onPress={() => selectTab('Practice')} style={{minHeight: 44, justifyContent: 'center'}}>

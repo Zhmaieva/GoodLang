@@ -1,3 +1,4 @@
+import {grammarLevelSummary} from "../../../../shared/grammarLevel.mjs";
 import { LEVEL_RULES, RULE_LABELS } from "../utils/rules.js";
 import {callDataSyncApi} from "./api.js";
 import {emit} from "./events.js";
@@ -769,4 +770,10 @@ export function inferUserLevel() {
 // Small util
 function clamp01(x) {
     return Math.max(0, Math.min(1, Number.isFinite(x) ? x : 0));
+}
+
+
+// Both web and native call this same history-based estimate and calibration gate.
+export function getGrammarLevelSummary() {
+    return grammarLevelSummary(inferUserLevel(), getOverallAccuracy());
 }

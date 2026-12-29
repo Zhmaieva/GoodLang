@@ -1,8 +1,8 @@
 import useMobileLayout from "../mobile/useMobileLayout.js";
 import {useEffect, useMemo, useState} from "react";
 import {useNavigate} from "react-router-dom";
-import {computeKPIs, statusOf} from "./analyticsLogic";
-import {getAllStatistics, inferUserLevel} from "../../services/dataService.js";
+import {statusOf} from "./analyticsLogic";
+import {getAllStatistics, getGrammarLevelSummary} from "../../services/dataService.js";
 import {callAccountInfoApi} from "../../services/api.js";
 import {logError} from "../../services/logger.js";
 import {off, on} from "../../services/events.js";
@@ -16,8 +16,6 @@ import MobileRuleSheet from "../mobile/MobileRuleSheet.jsx";
 import {mobileCopy as t} from "../mobile/mobileCopy.js";
 import {CATALOGUE_LEVEL_FILTERS, matchesCatalogueLevel} from "../../utils/catalogueLevels.js";
 import "./grammar.css";
-
-const LEVEL_NAMES = {A1: "Beginner", A2: "Intermediate", B1: "Intermediate", B2: "Advanced", C1: "Advanced"};
 
 export default function AnalyticsPage({theme}) {
     const navigate = useNavigate();
@@ -59,12 +57,8 @@ export default function AnalyticsPage({theme}) {
     }, [rules, filterLevel, query, weakOnly]);
 
     const summary = useMemo(() => {
-        const kpis = computeKPIs(rules);
-        const accuracy = Number.isFinite(kpis.accuracy?.accuracy) ? kpis.accuracy.accuracy : 0;
-        let level = inferUserLevel()?.level || "A1";
-        if (level === "A1" && accuracy > 40) level = "A2";
-        if (level !== "B2" && accuracy > 85) level = "B2";
-        return {level: LEVEL_NAMES[level] || "Beginner", sentencesLeft: Math.max(0, Number(kpis.accuracy?.attemptsLeft) || 0)};
+        const estimate = getGrammarLevelSummary();
+        return {level: estimate.label, sentencesLeft: estimate.attemptsLeft};
     }, [rules]);
 
     const openRule = (row) => {

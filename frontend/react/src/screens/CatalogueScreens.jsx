@@ -3,7 +3,7 @@ import React, {useMemo, useRef, useState} from 'react';
 import {FlatList, Platform, Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {Body, Button, Card, EmptyState, Icon, IconButton, NativeRichText, SearchField, Sheet, StatusDot} from '../components/ui';
 import {colors as c} from '../theme';
-import {getGrammarVariants, inferUserLevel, matchesCatalogueLevel} from '../generated/learning.mjs';
+import {getGrammarVariants, getGrammarLevelSummary, matchesCatalogueLevel} from '../generated/learning.mjs';
 import content from '../generated/content.json';
 const bands = [['all','All levels'],['beginner','A1–A2'],['intermediate','B1–B2'],['advanced','C1–C2']];
 const rulePage = id => content.rules.find(rule => rule.id === id);
@@ -40,14 +40,16 @@ export function CatalogueScreen({kind, state, onRule, onPractise, onPractiseRule
     const grammar = kind === 'Grammar';
     const [expandedRule, setExpandedRule] = useState(null);
     const [band, setBand] = useState('all'), [weakChoice, setWeak] = useState(null), [query, setQuery] = useState(''), [search, setSearch] = useState(false);
-    const hasWeakWords = state.words.some(item => ['needs practice','needsPractice'].includes(item.displayStatus || item.status));
-    const weak = grammar ? (weakChoice ?? false) : hasWeakWords && (weakChoice ?? true);
+    const hasWeakItems = (grammar ? state.statistics : state.words)
+        .some(item => ['needs practice','needsPractice'].includes(item.displayStatus || item.status));
+    const weak = hasWeakItems && (weakChoice ?? true);
     const list = useMemo(() => (grammar ? state.statistics : state.words).filter(item => matchesCatalogueLevel(item.level, band)
         && (!weak || ['needs practice','needsPractice'].includes(item.status))
         && (grammar ? `${item.ruleName} ${item.definition || ''} ${item.meaning || ''}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
             : matchesVocabularySearch(item.word, item.meaning || item.definition, query))),
         [grammar, state.statistics, state.words, band, weak, query]);
-    const level = grammar ? ({A1:'Beginner', A2:'Beginner', B1:'Intermediate', B2:'Intermediate', C1:'Advanced', C2:'Advanced'}[inferUserLevel().level] || 'Beginner') : state.vocabularyLevel;
+    const grammarEstimate = grammar ? getGrammarLevelSummary() : null;
+    const level = grammar ? grammarEstimate.label : state.vocabularyLevel;
     const filtered = Boolean(query.trim() || weak || band !== 'all');
     const clear = () => {setBand('all'); setWeak(false); setQuery('');};
     return <FlatList key={kind} data={list} keyExtractor={item => grammar ? item.rule : item.senseId || `${item.word}:${item.definition}`}
@@ -62,7 +64,7 @@ export function CatalogueScreen({kind, state, onRule, onPractise, onPractiseRule
             </View>
             <Body ui muted style={{fontSize: 14, lineHeight: 22, marginBottom: 14}}>
                 {grammar
-                    ? state.attemptsLeft > 0 ? `Level: still assessing · ${state.attemptsLeft} sentences left for evaluation` : `Level: ${level}`
+                    ? grammarEstimate.attemptsLeft > 0 ? `Level: still assessing · ${grammarEstimate.attemptsLeft} sentences left for evaluation` : `Level: ${level}`
                     : `Level: ${level === 'Still assessing' ? 'still assessing' : level} · ${state.words.length} ${state.words.length === 1 ? 'word' : 'words'}`}
             </Body>
             <Filters {...{band, weak, query, search}} setBand={value => {setExpandedRule(null); setBand(value);}} setWeak={value => {setExpandedRule(null); setWeak(value);}} setQuery={value => {setExpandedRule(null); setQuery(value);}} /></>}
