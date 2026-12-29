@@ -210,3 +210,18 @@ test("a persisted sentence is served while optional MongoDB connection is stalle
         assert.equal(result.text, pair().text);
     } finally {clearTimeout(timer); await rm(directory, {recursive: true, force: true});}
 });
+
+
+test("legacy contextual samples are replaced while localized context survives a cache restart", async () => {
+    const repository = storage();
+    const key = buildSentenceCacheKey(options);
+    repository.records.set("legacy-context", {id: "legacy-context", key, createdAt: Date.now(),
+        sample: {...pair(), context: "Two people arrange a meeting."}});
+    let loads = 0;
+    const localized = {...pair(), context: "Двоє людей домовляються про зустріч.", contextLocale: "uk-UA"};
+    const bank = createGeneratedSentenceCache({repository});
+    const task = await bank.get(options, async () => {loads++; return localized;});
+    assert.equal(task.context, localized.context);assert.equal(loads, 1);
+    const restored = await createGeneratedSentenceCache({repository}).get(options, () => {throw Error("Localized cache is reusable");});
+    assert.equal(restored.context, localized.context);assert.equal(restored.contextLocale, "uk-UA");
+});

@@ -1016,3 +1016,28 @@ test("error-free assessments request empty commentary while preserving More natu
         {verifySample: async () => null});
     assert.equal(uncertain.meaning, "uncertain");assert.equal(uncertain.feedback, "Please clarify the intended meaning.");
 });
+
+
+test("learner situations are localized during the existing quality review for each source locale", async () => {
+    for (const [locale, text, context] of [
+        ["uk-UA", "Мені треба ненадовго вийти.", "Людина вибачається й каже, що ненадовго вийде з кімнати."],
+        ["pl-PL", "Muszę na chwilę wyjść.", "Ktoś przeprasza i mówi, że musi na chwilę wyjść z pokoju."],
+        ["de-DE", "Ich muss kurz raus.", "Jemand entschuldigt sich und verlässt kurz den Raum."],
+    ]) {
+        const before = requests.length;
+        replies.push({text, context: "Someone needs to leave the room briefly.", en: ["I need to leave for a moment."]},
+            {verdict: "ok", context});
+        const task = await generateTranslationSample({targetRules: ["PRESENT_SIMPLE_FREQ"], targetLocale: locale,
+            practice: {focus: "grammar", recentSentences: []}});
+        assert.equal(task.context, context);assert.equal(task.contextLocale, locale);
+        assert.equal(requests.length - before, 2, "Localization shares the existing generation and quality review");
+        assert.match(lastPrompt(-2), /context.*entirely in SOURCE_LANGUAGE/);
+        assert.match(lastPrompt(), /return "context" as the same/);
+        assert.equal(JSON.parse(requests.at(-1).input[1].content[0].text).locale, locale);
+    }
+});
+test("a situation cannot be delivered when quality review omits its localized form", async () => {
+    replies.push({text: "Мені треба вийти.", context: "Someone leaves a room.", en: ["I need to leave."]}, {verdict: "ok"});
+    await assert.rejects(generateTranslationSample({targetRules: ["PRESENT_SIMPLE_FREQ"], targetLocale: "uk-UA",
+        practice: {focus: "grammar", recentSentences: []}}), {code: "AI_PRACTICE_PAIR"});
+});

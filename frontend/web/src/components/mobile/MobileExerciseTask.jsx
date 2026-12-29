@@ -1,3 +1,4 @@
+import ExerciseContext from "../training/ExerciseContext.jsx";
 import SentenceSkeleton from "../training/SentenceSkeleton.jsx";
 import { useEffect, useId, useRef } from "react";
 import { mobileCopy as t } from "./mobileCopy.js";
@@ -22,7 +23,7 @@ export default function MobileExerciseTask({ taskText, answer, setAnswer, textar
             {loading ? <SentenceSkeleton />
                 : taskType === "gap" ? <div className="gl-exercise-sentence" dangerouslySetInnerHTML={{ __html: taskText }} />
                     : <>
-                        {exerciseContext && <p dir="auto">{exerciseContext}</p>}
+                        <ExerciseContext>{exerciseContext}</ExerciseContext>
                         <div className="gl-exercise-sentence" dir="auto">{taskText}</div>
                     </>}
             {!loading && exerciseHints}

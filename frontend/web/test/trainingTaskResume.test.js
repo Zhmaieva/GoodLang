@@ -91,3 +91,14 @@ test("malformed or unshown feedback cannot bypass normal exercise validation", (
         assert.equal(getResumableTrainingFeedback(key()), null);
     }
 });
+
+
+test("untouched legacy situations refresh, while current native-language contexts and learner drafts survive", () => {
+    const legacy = {...task(), draftAnswer: "", exercise: {...task().exercise, context: "Someone leaves a room."}};
+    display(legacy);
+    assert.equal(getResumableTrainingTask(key()), null);
+    const localized = {...legacy, exercise: {...legacy.exercise, context: "Людина виходить із кімнати.", contextLocale: "uk-UA"}};
+    display(localized);assert.deepEqual(getResumableTrainingTask(key()), localized);
+    const draft = {...legacy, draftAnswer: "I need to"};
+    display(draft);assert.deepEqual(getResumableTrainingTask(key()), draft);
+});

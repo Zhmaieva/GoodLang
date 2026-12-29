@@ -1,4 +1,5 @@
 import {freeChecksLabel, canUnlockRegistrationChecks, REGISTRATION_CHECKS_LABEL} from '../../../../resources/freePracticeQuota.mjs';
+import ExerciseContext from "./ExerciseContext.jsx";
 import SentenceSkeleton from "./SentenceSkeleton.jsx";
 import {Lightbulb} from "../IonicIcons.jsx";
 import IonicText from "../IonicText.jsx";
@@ -265,16 +266,6 @@ export default function TaskCard({
             textAlign: "left",
         },
 
-        hintText: {
-            fontFamily: "var(--font-family-base)",
-            color: TEXT_DARK,
-            whiteSpace: "pre-wrap",
-            flex: "0 1 auto",
-            fontWeight: FONT_WEIGHTS.regular,
-            fontSize: "0.92rem",
-            lineHeight: 1.35,
-        },
-
         actionRow: {
             display: "flex",
             alignItems: "center",
@@ -372,7 +363,7 @@ export default function TaskCard({
                         ) : taskType === "gap" ? (
                             <div style={styles.taskText} dangerouslySetInnerHTML={{ __html: taskText }} />
                         ) : <>
-                            {exerciseContext && <p style={styles.hintText} dir="auto">{exerciseContext}</p>}
+                            <ExerciseContext>{exerciseContext}</ExerciseContext>
                             <div style={styles.taskText} dir="auto">{taskText}</div>
                         </>}
                         {exerciseHints}

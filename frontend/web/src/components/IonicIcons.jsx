@@ -1,3 +1,4 @@
+import chatbubbleSvg from "../assets/ionicons/chatbubble-outline.svg?raw";
 import phoneSvg from "../assets/ionicons/phone-portrait-outline.svg?raw";
 import {resolveIconSize, iconStrokeWidth, prepareIonicSvg} from "./ionicSvg.js";
 import svg0 from "../assets/ionicons/albums-outline.svg?raw";
@@ -110,3 +111,5 @@ export const Warning = icon("warning-outline", warningSvg);
 export const Trophy = icon("trophy-outline", trophySvg);
 
 export const DeviceMobile = icon("phone-portrait-outline", phoneSvg);
+
+export const ChatBubble = icon("chatbubble-outline", chatbubbleSvg);

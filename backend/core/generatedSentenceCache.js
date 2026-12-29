@@ -38,7 +38,7 @@ function identity(options) {
     if (focus === "word" && (typeof target?.word !== "string" || !target.word.trim()
         || typeof target.meaning !== "string" || !target.meaning.trim() || isVocabularyExcluded(target)
         || legacyVocabularyTargetCorrection(target))) return null;
-    return {focus, rules, variantId, target, key: hash(JSON.stringify([
+    return {focus, rules, variantId, target, locale, key: hash(JSON.stringify([
         SENTENCE_CACHE_VERSION, "translation", locale, options.level || "", Boolean(practice), focus,
         focus === "grammar" ? [rules, variantId] : [clean(target.word).toLowerCase(), clean(target.meaning)],
     ]))};
@@ -54,9 +54,12 @@ function shareableSample(sample, target) {
         || !Array.isArray(sample.rules)
         || (target.focus === "grammar" ? sample.rules.length !== 1 || sample.rules[0] !== target.rules[0]
             || (sample.variantId || null) !== target.variantId : sample.rules.length !== 0)) return null;
+    // Only contextual samples need migration; keep all existing context-free exercises reusable.
+    if (sample.context && sample.contextLocale !== target.locale) return null;
     const result = {rules: [...sample.rules], text: sample.text, en: [...sample.en],
         hint: typeof sample.hint === "string" ? sample.hint.slice(0, 600) : ""};
     if (typeof sample.context === "string") result.context = sample.context.slice(0, 160);
+    if (sample.context) result.contextLocale = target.locale;
     const exampleEvidence = normalizeApprovedExampleEvidence(sample.exampleEvidence, sample.en);
     if (exampleEvidence) result.exampleEvidence = exampleEvidence;
     if (target.variantId) result.variantId = target.variantId;

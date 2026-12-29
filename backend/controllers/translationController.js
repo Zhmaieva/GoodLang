@@ -185,6 +185,7 @@ async function buildRuntimeTask({
         sampleKey: buildSentenceCacheKey(generationOptions), generationLevel: level,
         ...(practice.focus === "grammar" && {variantId: sample.variantId || practice.variantId}),
         reason: practice.reason, examples: sample.en, context: sample.context,
+        ...(sample.contextLocale && {contextLocale: sample.contextLocale}),
         level: practice.focus === "grammar" ? getRuleLevel(sample.rules[0]) ?? level : level,
         ...(sample.targetUses && {targetUses: sample.targetUses}),
     } : null;

@@ -59,6 +59,12 @@ export function getCachedTrainingTask(key) {
         try {
             const task = taskCache.get(candidate) || JSON.parse(localStorage.getItem(STORAGE_PREFIX + candidate) || "null");
             if (!isTrainingTask(task)) continue;
+            // Refresh old untouched tasks whose situation was never localized. Preserve drafts/results.
+            if (task.exercise?.context && !task.exercise.contextLocale && !task.draftAnswer && !task.feedbackState) {
+                taskCache.delete(candidate);
+                localStorage.removeItem(STORAGE_PREFIX + candidate);
+                continue;
+            }
             if (candidate !== key) {
                 setCachedTrainingTask(key, task);
                 clearCachedTrainingTask(candidate);

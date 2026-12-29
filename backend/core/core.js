@@ -396,6 +396,8 @@ It must sound like ordinary native speech as written. Reject wording that needs 
 even if grammatical and understandable: calques, forced phrasing, or material ambiguity. Do not reject
 merely for a stylistic preference. Then check that every English example is natural and conveys the same
 meaning, without adding, removing, or changing an idea. Both languages may use different constructions.
+The learner sees context in locale, never in English. If context is present, return "context" as the same
+brief situation naturally written in locale; translate it if needed without adding clues or changing meaning.
 ${focus === "word" ? `${VOCABULARY_USAGE_GUIDANCE}
 Check that every English example naturally uses the target headword or its grammatical inflection within
 that related meaning family. Do not require the definition's exact scene or object. A different word containing the same root
@@ -432,16 +434,18 @@ ${formatRulesForPrompt(ALL_PROJECT_RULES, ALL_PROJECT_RULES, true)}`,
             },
         ],
     }));
-    const { verdict, reason, targetUses, exampleEvidence } = parseJsonObject(response.output_text);
+    const { verdict, reason, targetUses, exampleEvidence, context: localizedContext } = parseJsonObject(response.output_text);
+    const contextValid = !context || (typeof localizedContext === "string" && localizedContext.trim()
+        && localizedContext.trim().length <= 160);
     const verifiedTarget = focus !== "word" || (Array.isArray(targetUses) && targetUses.length === en.length
         && targetUses.every((use, index) => String(use?.word ?? "").trim().toLowerCase() === target.word.toLowerCase()
             && typeof use.fragment === "string" && containsVocabularyFragment(en[index], use.fragment)
             && isCompatibleVocabularyUse(target, use.fragment)
             && (target.word.includes(" ") || /^[a-z]+(?:['’‘-][a-z]+)*$/i.test(use.fragment.trim()))));
-    if (verdict === "ok" && verifiedTarget) {
+    if (verdict === "ok" && verifiedTarget && contextValid) {
         const evidence = normalizeApprovedExampleEvidence(Array.isArray(exampleEvidence) ? exampleEvidence.map((item) => ({...item,
             usedWords: (Array.isArray(item?.usedWords) ? item.usedWords : []).map((word) => expandDictionarySense(word, dictionary, locale))})) : undefined, en);
-        return {verdict: "ok", evidence: {targetUses: focus === "word" ? targetUses : undefined, ...(evidence && {exampleEvidence: evidence})}};
+        return {verdict: "ok", evidence: {...(context && {context: localizedContext.trim()}), targetUses: focus === "word" ? targetUses : undefined, ...(evidence && {exampleEvidence: evidence})}};
     }
     return {verdict: verdict === "reject" ? "reject" : "invalid",
         reason: verdict === "ok" && !verifiedTarget ? "The examples do not provide verified uses of the target headword."
@@ -502,7 +506,7 @@ For light variety, occasionally switch between familiar topics such as work, rel
 or culture, when the target fits naturally. Topic variety is optional: naturalness, brevity, and the target
 take priority. Skip a topic rather than add length or forced phrasing just to include it.
 Do not closely repeat PREVIOUS_SENTENCE or RECENT_SENTENCES. If needed, add one short situation as
-"context" in SOURCE_LANGUAGE to clarify meaning. Keep instructions, grammar labels, and untranslated
+"context" entirely in SOURCE_LANGUAGE (the learner's native language), never English, to clarify meaning. Keep instructions, grammar labels, and untranslated
 English out of the source. The source need not rule out other valid English translations.
 Return JSON only: {"text":string,"en":string[],"context"?:string${focus === "grammar" ? ',"hint":string' : ',"target":{"word":string,"meaning":string,"translation":string,"level":string}'}}.
 "text" is the source. "en" contains one natural translation meeting the single target; add a second only
@@ -569,15 +573,16 @@ ${practice ? `RECENT_SENTENCES: ${JSON.stringify(practice.recentSentences)}` : "
         }
     }
 
-    const context = practice ? String(parsed.context ?? "").trim().slice(0, 160) : "";
+    let context = practice ? String(parsed.context ?? "").trim().slice(0, 160) : "";
     const approved = !correctedTarget && await getApprovedTranslationSample({targetRules, level, targetLocale: sourceLocale, practice}, {text, context, en});
     const verifiedUses = approved || await checkTranslationSample({ locale: sourceLocale, text, context, en, focus, rule: primaryRule, variant,
         target: resolvedTarget, ...(correctedTarget && {requestedTarget}) });
     if (!verifiedUses) {
         throw Object.assign(new Error("The exercise did not pass the translation quality check."), { code: "AI_PRACTICE_PAIR" });
     }
+    if (context) context = verifiedUses.context;
     const hint = focus === "grammar" && typeof parsed.hint === "string" ? parsed.hint.trim().slice(0, 600) : "";
-    return { rules: primaryRule ? [primaryRule] : [], text, en, hint, ...(practice && { context }),
+    return { rules: primaryRule ? [primaryRule] : [], text, en, hint, ...(practice && {context, ...(context && {contextLocale: sourceLocale})}),
         ...(variant && {variantId: variant.id}),
         ...(focus === "word" && {targetUses: verifiedUses.targetUses}),
         ...(verifiedUses.exampleEvidence && {exampleEvidence: verifiedUses.exampleEvidence}),
