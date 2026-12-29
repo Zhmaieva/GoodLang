@@ -1141,3 +1141,16 @@ DO $$ BEGIN
     END IF;
 END $$;
 COMMIT;
+
+-- Migration: account_log_purchase_source_event
+-- Nullable for legacy/client actions; checkout IDs deduplicate confirmed purchase actions.
+BEGIN;
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM migrations_history WHERE id = 'account_log_purchase_source_event') THEN
+        ALTER TABLE account_log ADD COLUMN IF NOT EXISTS source_event_id TEXT;
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_account_log_source_event_action
+            ON account_log (source_event_id, action_type) WHERE source_event_id IS NOT NULL;
+        INSERT INTO migrations_history (id, applied_on) VALUES ('account_log_purchase_source_event', NOW());
+    END IF;
+END $$;
+COMMIT;

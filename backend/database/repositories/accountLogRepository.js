@@ -1,5 +1,5 @@
 import { pool } from '../pool.js';
-import { ACTION_TYPES } from '../../core/constants.js';
+import { ACTION_TYPES, isSubscriptionPurchaseAction } from '../../core/constants.js';
 import {readFreePracticeQuota} from './freePracticeQuota.js';
 import {freePracticeQuota} from '../../core/freePracticeLimits.js';
 
@@ -53,6 +53,8 @@ export async function recordTranslationUsage(accountId, taskType = 1) {
  * Record a translation usage
  */
 export async function recordAction(accountId, actionType) {
+    // Generic client telemetry cannot manufacture confirmed purchase events.
+    if (isSubscriptionPurchaseAction(actionType)) throw Object.assign(new Error('Purchase actions require payment confirmation'), {status: 400});
     const query = `
         INSERT INTO account_log (account_id, action_type, created_at)
         VALUES ($1, $2, $3)

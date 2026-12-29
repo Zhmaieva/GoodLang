@@ -8,7 +8,7 @@ import {
     verifyCode,
 } from "../database/repositories/accountsRepository.js";
 import jwt from "jsonwebtoken";
-import {ACTION_TYPES, SECRET_KEY} from "../core/constants.js";
+import {ACTION_TYPES, SECRET_KEY, isSubscriptionPurchaseAction} from "../core/constants.js";
 import {authMiddleware} from "../middleware/authMiddleware.js";
 import {recordAction} from "../database/repositories/accountLogRepository.js";
 
@@ -112,6 +112,10 @@ export const accountsController = {
         app.get(`/accounts/verify`, authMiddleware, async (req, res, next) => {
             try {
                 const { action_type } = req.query;
+
+                if (isSubscriptionPurchaseAction(action_type)) {
+                    return res.status(400).json({error: 'Purchase actions require payment confirmation'});
+                }
 
                 if (action_type)
                     await recordAction(req.user.id, action_type);

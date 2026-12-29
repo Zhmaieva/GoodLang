@@ -8,9 +8,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import GoodLangNative from './src/GoodLangNative';
 import LaunchSplash from './src/components/LaunchSplash';
-import {api, appController} from './src/services/nativeEnvironment';
+import {api, appController, subscriptionAnalytics} from './src/services/nativeEnvironment';
 import {storage} from './src/services/storage.mjs';
 import {colors} from './src/theme';
+import {analytics} from './src/services/nativeAnalytics';
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 // The native screen hands off to the matching JS image; only JS fades out.
 SplashScreen.setOptions({fade: false});
@@ -33,16 +34,22 @@ export default function App() {
     useEffect(() => {
         void appController.boot();
         const listener = AppState.addEventListener('change', next => {
+            if (next === 'active') void analytics.refresh().then(() => subscriptionAnalytics.refresh());
             if (next === 'active' && appController.getSnapshot().ready) void appController.refreshAccount();
             else void storage.flush().catch(() => {});
         });
         return () => listener.remove();
     }, []);
-    return <SafeAreaProvider><StatusBar style="dark" /><View style={{flex: 1, backgroundColor: colors.surface}}>
-        {fontsLoaded ? <GoodLangNative controller={appController} api={api} browser={openBrowserAsync} />
-            : fontError ? <View style={{flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center'}}>
-                <Text style={{padding: 30, color: colors.text}}>GoodLang could not load its fonts. Please restart the app.</Text></View>
-                : null}
-        <LaunchSplash ready={launchReady} onCovered={hideNativeSplash} />
-    </View></SafeAreaProvider>;
+    useEffect(() => {
+        if (fontsLoaded || fontError) void SplashScreen.hideAsync().catch(() => {})
+            .then(() => analytics.start()).then(() => subscriptionAnalytics.refresh());
+    }, [fontsLoaded, fontError]);
+    return <SafeAreaProvider><StatusBar style="dark" />
+        <View style={{flex: 1, backgroundColor: colors.surface}}>
+            {fontsLoaded ? <GoodLangNative controller={appController} api={api} browser={openBrowserAsync} />
+                : fontError ? <View style={{flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center'}}>
+                        <Text style={{padding: 30, color: colors.text}}>GoodLang could not load its fonts. Please restart the app.</Text></View>
+                    : null}
+            <LaunchSplash ready={launchReady} onCovered={hideNativeSplash} />
+        </View></SafeAreaProvider>;
 }

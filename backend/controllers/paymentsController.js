@@ -1,4 +1,6 @@
 import {checkoutPresentation} from '../core/checkoutPresentation.js';
+import {createSubscriptionCheckoutStatus} from '../core/subscriptionCheckoutStatus.js';
+import {getCampaignExercise} from '../../shared/campaignExercises.mjs';
 import {authMiddleware} from "../middleware/authMiddleware.js";
 import Stripe from "stripe";
 
@@ -9,6 +11,7 @@ import { startMarathon } from "../database/repositories/marathonsRepository.js";
 import {pool} from "../database/pool.js";
 import {recordAction} from "../database/repositories/accountLogRepository.js";
 import {ACTION_TYPES} from "../core/constants.js";
+import {recordSubscriptionPurchase} from '../database/repositories/subscriptionPurchaseLogRepository.js';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -25,6 +28,9 @@ function normalizePromoCode(raw) {
 
 export const paymentsController = {
     mapRoutes: function (app) {
+        app.get(`/${name}/checkout-status`, authMiddleware, createSubscriptionCheckoutStatus({
+            retrieveSession: id => stripe.checkout.sessions.retrieve(id),
+        }));
 
         app.get(`/${name}/manage`, authMiddleware, async (req, res) => {
             try {
@@ -106,6 +112,9 @@ export const paymentsController = {
                         metadata: { accountId },
                     },
                 };
+                if (req.body?.client === 'native') sessionParams.metadata = {
+                    client: 'native', campaignSentenceId: getCampaignExercise(req.body?.campaignSentenceId)?.id || '',
+                };
 
                 // If promo pre-applied -> use discounts ONLY (no allow_promotion_codes)
                 if (discounts) {
@@ -117,7 +126,7 @@ export const paymentsController = {
 
                 const session = await stripe.checkout.sessions.create(sessionParams);
 
-                return res.json(req.body?.client === 'native' ? {url: session.url} : { clientSecret: session.client_secret });
+                return res.json(req.body?.client === 'native' ? {url: session.url, sessionId: session.id} : { clientSecret: session.client_secret });
             } catch (err) {
                 try {
                     await recordAction(req?.user?.id, ACTION_TYPES.ERROR_PURCHASE_MARATHON);
@@ -203,7 +212,7 @@ export const paymentsController = {
                     return res.status(400).send(`Webhook Error: ${err.message}`);
                 }
 
-                if (event.type === "checkout.session.completed") {
+                if (['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(event.type)) {
                     const session = event.data.object;
 
                     const mode = session.mode; // "subscription" | "payment"
@@ -211,6 +220,8 @@ export const paymentsController = {
 
                     // ---- 1) Subscription purchase (your existing GoodLang subscription) ----
                     if (mode === "subscription") {
+                        if (session.payment_status === 'unpaid') return res.json({received: true});
+                        await recordSubscriptionPurchase(session, {occurredAt: new Date(event.created * 1000)});
                         const subscriptionId = session.subscription;
 
                         await updateSubscriptionForAccount(accountId, {

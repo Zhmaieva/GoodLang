@@ -17,6 +17,23 @@ module.exports = () => {
     const allowLocalHttpApi = base === 'http://192.168.0.15:3000';
     config.extra = {...config.extra, autoLocalApi: false, apiBaseUrl: base, allowLocalHttpApi};
     config.plugins = [...(config.plugins || []), ['./plugins/withLocalApi', {enabled: allowLocalHttpApi}]];
+    const metaAppId = (process.env.GOODLANG_META_APP_ID || '1806840787342154').trim();
+    const metaClientToken = (process.env.GOODLANG_META_CLIENT_TOKEN || '').trim();
+    const metaEnabled = process.env.GOODLANG_META_ENABLED !== '0' && Boolean(metaClientToken);
+    if (process.env.GOODLANG_META_ENABLED === '1' && !metaClientToken) {
+        throw new Error('GOODLANG_META_ENABLED=1 requires GOODLANG_META_CLIENT_TOKEN before building.');
+    }
+    config.extra.metaAnalyticsEnabled = metaEnabled;
+    if (metaEnabled) {
+        if (!/^\d+$/.test(metaAppId)) throw new Error('GOODLANG_META_APP_ID must be a numeric Meta App ID.');
+        const permission = 'Allow GoodLang to use app activity to measure advertising performance across apps and websites.';
+        config.plugins.push(['expo-tracking-transparency', {userTrackingPermission: permission}],
+            ['react-native-fbsdk-next', {
+                appID: metaAppId, clientToken: metaClientToken, displayName: 'GoodLang', scheme: `fb${metaAppId}`,
+                isAutoInitEnabled: false, autoLogAppEventsEnabled: false, advertiserIDCollectionEnabled: false,
+                iosUserTrackingPermission: permission,
+            }]);
+    }
     if (allowLocalHttpApi) {
         config.ios = {...config.ios, infoPlist: {...config.ios.infoPlist,
             NSLocalNetworkUsageDescription: 'GoodLang connects to the local development server on your Wi-Fi network.',

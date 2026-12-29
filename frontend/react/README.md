@@ -14,12 +14,36 @@ npm ci
 npm start
 ```
 
-Open the project in an Expo Go client compatible with **Expo SDK 57**, or use a development build. This migration retains the existing SDK and bundle identifiers (`com.beampie.goodlang`).
+Open the project in an Expo Go client compatible with **Expo SDK 57**, or use a development build. The iOS bundle identifier is `app.goodlang`, matching its Apple app record. Android retains `com.beampie.goodlang`.
 
 ```sh
 npm run ios      # Requires Xcode and an iOS simulator or device
 npm run android  # Requires Android Studio / SDK and an emulator or device
 ```
+
+## Meta analytics on iOS
+
+The SDK configuration uses Meta App ID `1806840787342154`. Copy `.env.example` to `.env` in this directory and set `GOODLANG_META_CLIENT_TOKEN` to that app's **Client Token** from Meta's advanced app settings. Set `GOODLANG_META_ENABLED=1` for an analytics build so a missing token fails configuration. `GOODLANG_META_ENABLED=0` disables analytics; without a token it is disabled by default. Never put a Meta App Secret or account access token in these fields. The client token is embedded in the binary by the native config plugin.
+
+Build with `npm run ios` after configuring the token; adding or changing native SDK configuration requires a fresh native build. Expo Go continues to run with analytics disabled. The Store ID (`6853754993`) and Meta's iOS platform dashboard validation are not inputs to the SDK build. Platform validation is currently pending public App Store availability. Event acceptance must be verified in Meta Events Manager on an installed development build; it has not been confirmed while the platform entry is unsaved.
+
+After the splash screen closes, GoodLang requests iOS tracking permission. Meta initialization, advertiser identifier collection, and automatic install/launch/session events are enabled only when permission is granted. Returning to the foreground rechecks permission without prompting again. Declining permission leaves Meta uninitialized. This implementation deliberately limits Meta analytics to authorized iOS users; Android Meta analytics and custom learning/registration events are not enabled. Analytics failures do not block the app.
+
+### Subscription purchase and sentence attribution
+
+The initial paid subscription checkout logs Meta's standard **Purchase** through `logPurchase`, using the actual discounted/taxed Stripe checkout total and currency. It also includes `campaign_sentence_id` when attributed. A separate count-only event is emitted for the corresponding pre-made sentence, for example `purchase_sentence_phone_battery` or `purchase_sentence_kettle`. All event names are defined from the curated exercises in `src/services/campaignAttribution.mjs`; these companion events do not include another revenue value.
+
+Attribution uses the latest direct `/try/<sentence-id>` or `/practice/<sentence-id>` app-link entry within 30 days. Advancing to the next pre-made sentence does not replace the entry attribution. The entry survives restarts and guest-to-account sign-in; the chosen sentence ID is frozen into Stripe Checkout metadata when checkout is created. This measures the recorded entry associated with a purchase, not proof that the sentence caused it, and does not transfer a web visit's attribution across a new App Store installation.
+
+Deploy the backend checkout changes together: native session creation returns `sessionId` and records the campaign metadata; authenticated `GET /payments/checkout-status?session_id=...` retrieves the session directly from Stripe, checks account ownership and native subscription mode, and returns a minimal receipt only for a completed, paid, nonzero checkout. Opening checkout, dismissing the browser, trial/zero-price checkouts, failed/pending payments, and merely having paid account access do not generate Purchase. Web checkout behavior is unchanged.
+
+The app persists pending sessions per API/account, checks them after account refresh, startup and foregrounding, and records generic/sentence events independently to prevent repeats during normal retries and restarts. A network or SDK failure can retry later; SDK enqueue is not proof of Meta delivery, and a crash between enqueue and saving the local marker can still cause a duplicate. Subscription renewals, purchases made outside this app checkout, uninstall/reinstall recovery, and purchases whose checkout was never saved on the device require server-side conversion reporting and are not covered here. Device storage and an app return are required for these client events. Consent must be granted before events are queued. Actual delivery still needs an iPhone/Stripe test-mode end-to-end check.
+
+Separately, the signed Stripe webhook records confirmed subscription purchases in PostgreSQL `account_log`: `SUBSCRIPTION_PURCHASE` = **700**, plus one of **710–726** for the entry sentence when checkout metadata contains a known campaign ID. Codes are stable and explicit in `backend/core/constants.js`. Generic server records cover paid web and native subscription checkouts; sentence attribution uses the saved checkout metadata. These internal records do not depend on Meta, device consent, or the purchaser returning to the app. They represent initial paid checkouts, not automatic subscription renewals or no-payment trials.
+
+Apply migration `account_log_purchase_source_event` from `backend/database/migrations.sql` **before deploying** this backend. It adds nullable `source_event_id` and a partial unique index on `(source_event_id, action_type)`. Both action rows are inserted atomically using `stripe_checkout:<session ID>` as their source, so repeated completed/asynchronous-payment webhooks do not inflate counts. Database failures reject the webhook for Stripe to retry. Enable `checkout.session.async_payment_succeeded` in the Stripe webhook subscription if delayed payment methods are used. Existing event history remains intact, and client telemetry cannot submit these reserved purchase codes. Use `backend/database/analyticsQueries/subscription_purchases.sql` for total/per-sentence counts and the updated `activity_by_email.sql` for named individual actions.
+
+Before release, verify launch/session events and grant/deny/revoke behavior on an iPhone, update the privacy disclosures for the actual integration, and update the website's Apple association file to use your Apple Team ID with `app.goodlang` for universal links. Changing the bundle identifier creates a different installed app from `com.beampie.goodlang`; its local app storage and credentials do not automatically migrate.
 
 `npm start` regenerates only the shared learning logic and bundled teaching content; it does not build the website. `npx expo start` can also run the checked-in generated files directly. After editing shared rules or web learning services, run `npm run generate` before starting Expo directly.
 

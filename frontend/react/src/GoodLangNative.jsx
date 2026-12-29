@@ -64,12 +64,14 @@ export default function GoodLangNative({controller, api, browser, initialTab = '
             if (link.tab) selectTab(link.tab);
             else if (link.profile) {setPage(null); setModal({type: 'settings'});}
             else if (link.rule) {setTab('Grammar'); setPage({type: 'rule', id: link.rule}); setModal(null);}
-            else if (link.campaign && await controller.openCampaign(link.campaign)) selectTab('Practice');
+            else if (link.campaign && await controller.openCampaign(link.campaign)) {
+                await api.recordCampaignEntry?.(link.campaign); selectTab('Practice');
+            }
         };
         Linking.getInitialURL().then(url => url && receive(url)).catch(() => {});
         const subscription = Linking.addEventListener('url', ({url}) => {void receive(url);});
         return () => subscription.remove();
-    }, [state.ready, controller, selectTab]);
+    }, [state.ready, controller, selectTab, api]);
     useEffect(() => {if (state.phase === 'feedback') Keyboard.dismiss();}, [state.phase]);
     if (!state.ready) return <SafeAreaView style={styles.root}>{state.bootError ? <View style={{padding: 22, flex: 1, justifyContent: 'center'}}>
         <EmptyState icon="cloud-offline-outline" title="GoodLang could not connect" description={state.bootError} action="Try again" onAction={() => controller.boot()} />

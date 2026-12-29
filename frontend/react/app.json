@@ -9,7 +9,7 @@
     "scheme": "goodlang",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.beampie.goodlang",
+      "bundleIdentifier": "app.goodlang",
       "associatedDomains": [
         "applinks:goodlang.app"
       ],

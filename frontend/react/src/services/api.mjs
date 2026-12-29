@@ -70,6 +70,7 @@ export function createApiClient({baseUrl, session, fetchImpl = globalThis.fetch,
         sync: (body, options) => request('/data-sync', {method: 'POST', body, ...options}),
         managePlan: () => request('/payments/manage'),
         subscribe: body => request('/payments/create-checkout-session', {method: 'POST', body: {...body, client: 'native'}}),
+        checkoutStatus: id => request(`/payments/checkout-status?session_id=${encodeURIComponent(id)}`),
     };
 }
 

@@ -6,6 +6,8 @@ import {isReleaseApiAllowed, resolveApiTarget} from './apiTarget.mjs';
 import {storage} from './storage.mjs';
 import {createApiClient} from './api.mjs';
 import {createAppController} from '../state/appController.mjs';
+import {analytics} from './nativeAnalytics';
+import {createSubscriptionAnalytics} from './subscriptionAnalytics.mjs';
 
 const config = Constants.expoConfig;
 export const apiBaseUrl = resolveApiTarget({development: __DEV__, configured: config?.extra?.apiBaseUrl,
@@ -39,4 +41,16 @@ const persistence = {
     },
 };
 export const api = createApiClient({baseUrl: apiBaseUrl, session});
+export const subscriptionAnalytics = createSubscriptionAnalytics({store: AsyncStorage, prefix: `goodlang.meta:${apiBaseUrl}`,
+    getOwner: async () => (await session.get())?.owner, checkoutStatus: api.checkoutStatus, analytics,
+    warn: message => console.warn(message)});
+const subscribe = api.subscribe, account = api.account;
+api.recordCampaignEntry = id => subscriptionAnalytics.recordEntry(id);
+api.subscribe = async body => {
+    const campaignSentenceId = await subscriptionAnalytics.campaign();
+    const result = await subscribe({...body, ...(campaignSentenceId && {campaignSentenceId})});
+    if (result.sessionId) await subscriptionAnalytics.remember(result.sessionId);
+    return result;
+};
+api.account = async () => {const result = await account(); void subscriptionAnalytics.refresh(); return result;};
 export const appController = createAppController({api, session, persistence});
