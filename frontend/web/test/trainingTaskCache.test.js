@@ -137,3 +137,19 @@ test("a preserved background request cannot populate another login's cache", asy
     assert.deepEqual(getCachedTrainingTask(key), current);
     clearCachedTrainingTask(key);
 });
+
+
+test("old cached task formatting is repaired without losing draft, feedback or the prepared task", async () => {
+    const key = buildTrainingTaskCacheKey({scope:'level',level:'A2'});
+    const task = {textToTranslate:'— Я вдома.', textToTranslateOriginal:'— Я вдома.', rules:['TO_BE'],
+        draftAnswer:'My unfinished answer', exercise:{id:'same-id',receiptKey:'same-proof',examples:['— I am home.']},
+        feedbackState:{mode:'check',assessment:{meaning:'incorrect'}}};
+    localStorage.setItem('trainer_task_cache:' + key, JSON.stringify(task));
+    const repaired = getCachedTrainingTask(key);
+    assert.equal(repaired.textToTranslate,'Я вдома.');assert.equal(repaired.draftAnswer,task.draftAnswer);
+    assert.deepEqual(repaired.feedbackState,task.feedbackState);assert.equal(repaired.exercise.receiptKey,'same-proof');
+    assert.equal(JSON.parse(localStorage.getItem('trainer_task_cache:' + key)).textToTranslate,'Я вдома.');
+    assert.deepEqual(await prefetchTrainingTask(key, () => {throw Error('No new request');}), repaired);
+    const dialogue = {...task,textToTranslate:'— Ти вдома?\n— Так.',exercise:{...task.exercise,examples:['— Are you home?\n— Yes.']}};
+    assert.equal(setCachedTrainingTask(key,dialogue).textToTranslate,dialogue.textToTranslate);
+});

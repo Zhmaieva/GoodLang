@@ -1,3 +1,4 @@
+import {normalizeSentenceFormatting, normalizeTranslationSample} from "../../shared/sentenceFormatting.mjs";
 import {cacheDigest, createPersistentValueCache} from "./persistentValueCache.js";
 import {normalizeApprovedExampleEvidence} from "./approvedExampleEvidence.js";
 
@@ -15,8 +16,10 @@ function binding({exercise, source, locale, cacheVersion}) {
 function matchesReceipt(receipt, bound, key) {
     if (!bound || !receipt?.binding || typeof receipt.binding !== "object" || !Array.isArray(receipt.sample?.en)
         || !receipt.sample.en.length || receipt.sample.en.some((text) => typeof text !== "string" || !text.trim())) return false;
-    return cacheDigest(receipt.binding) === cacheDigest(bound)
-        && cacheDigest([EXERCISE_RECEIPT_VERSION, bound, receipt.sample]) === key;
+    const canonical = value => ({...value, source: normalizeSentenceFormatting(value.source)});
+    return cacheDigest(canonical(receipt.binding)) === cacheDigest(canonical(bound))
+        // Verify the original stored proof, including for receipts issued before formatting repair.
+        && cacheDigest([EXERCISE_RECEIPT_VERSION, receipt.binding, receipt.sample]) === key;
 }
 export function createExerciseReceiptCache({cache = createPersistentValueCache({
     namespace: `exercise_receipts_v${EXERCISE_RECEIPT_VERSION}`, permanent: true, archive: true,
@@ -38,7 +41,7 @@ export function createExerciseReceiptCache({cache = createPersistentValueCache({
         if (!hex(input.exercise?.receiptKey)) return null;
         const bound = binding(input), receipt = await cache.get(input.exercise.receiptKey);
         if (!matchesReceipt(receipt, bound, input.exercise.receiptKey)) return null;
-        return structuredClone(receipt.sample);
+        return normalizeTranslationSample(structuredClone(receipt.sample));
     }
     return {record, verified};
 }

@@ -1041,3 +1041,17 @@ test("a situation cannot be delivered when quality review omits its localized fo
     await assert.rejects(generateTranslationSample({targetRules: ["PRESENT_SIMPLE_FREQ"], targetLocale: "uk-UA",
         practice: {focus: "grammar", recentSentences: []}}), {code: "AI_PRACTICE_PAIR"});
 });
+
+
+test("standalone dialogue prefixes are cleaned before the existing quality check, with no extra AI call", async () => {
+    replies.push({text:'— Якщо я пізно лягаю, я погано сплю.', en:['— If I go to bed late, I sleep badly.']}, {verdict:'ok'});
+    const sample = await generateTranslationSample({targetRules:['ZERO_CONDITIONAL'],targetLocale:'uk-UA',
+        avoidSentence:'— Я рано встаю.',practice:{focus:'grammar',recentSentences:['— Я рано встаю.']}});
+    assert.equal(sample.text,'Якщо я пізно лягаю, я погано сплю.');
+    assert.equal(sample.en[0],'If I go to bed late, I sleep badly.');assert.equal(requests.length,2);
+    const quality = JSON.parse(requests[1].input[1].content[0].text);
+    assert.equal(quality.text,sample.text);assert.deepEqual(quality.en,sample.en);
+    const prompt = requests[0].input.map(item => item.content[0].text).join('\n');
+    assert.match(prompt,/Standalone sentences have no leading dialogue dash/);
+    assert.doesNotMatch(prompt,/PREVIOUS_SENTENCE: "—/);
+});

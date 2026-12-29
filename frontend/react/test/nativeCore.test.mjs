@@ -398,3 +398,19 @@ test('native assessment quota metadata persists without a second check or usage 
   await f.controller.another();assert.equal(f.controller.getSnapshot().account.freeChecksRemaining,4,'Try another sentence does not consume a check');
  }finally{f.controller.dispose();}
 });
+
+
+test('native restores old sentence formatting while retaining drafts and completed feedback without rechecking', async () => {
+    const task = learning.createInitialTranslationTask({locale:'uk-UA',id:'legacy-dash-task'});
+    task.textToTranslate = '— ' + task.textToTranslate;
+    task.exercise.examples = task.exercise.examples.map(text => '— ' + text);
+    const saved = {goodlang_native_practice_v1:JSON.stringify({all:{task,answer:'My saved answer',assessment:correct,phase:'feedback'}})};
+    const f = await fixture(saved);
+    try {
+        const state = f.controller.getSnapshot();
+        assert.equal(state.task.textToTranslate,'Вчора я пішов у магазин.');
+        assert.equal(state.answer,'My saved answer');assert.deepEqual(state.assessment,correct);
+        assert.equal(f.counts().checks,0);assert.equal(f.counts().generations,0);
+        assert.equal(JSON.parse(storage.getItem('goodlang_native_practice_v1')).all.task.textToTranslate,state.task.textToTranslate);
+    } finally {f.controller.dispose();}
+});

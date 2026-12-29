@@ -1,3 +1,5 @@
+import {backgroundTasks} from "./backgroundTasks.js";
+import {normalizeSentenceFormatting, normalizeTranslationSample} from "../../shared/sentenceFormatting.mjs";
 import {getVerifiedInitialTranslationSample, INITIAL_TRANSLATION_VERSION} from "../../shared/initialTranslationTask.mjs";
 import {createHash} from "node:crypto";
 import {GrammarRule} from "./rules.js";
@@ -47,6 +49,7 @@ function identity(options) {
 export const buildSentenceCacheKey = (options) => identity(options)?.key ?? null;
 
 function shareableSample(sample, target) {
+    sample = normalizeTranslationSample(sample);
     // A repaired dictionary target belongs to the requesting user's record, not the shared pool.
     if (!sample || sample.target || typeof sample.text !== "string" || !sample.text.trim() || sample.text.length > 300
         || !Array.isArray(sample.en) || !sample.en.length || sample.en.length > 2
@@ -101,6 +104,10 @@ export function createGeneratedSentenceCache({repository = createTranslationSamp
                 const sample = shareableSample(entry.sample, target);
                 if (!sample || !accepts(sample)) continue;
                 remember(target.key, [{...entry, sample}], target);
+                if (normalizeTranslationSample(entry.sample) !== entry.sample) {
+                    backgroundTasks.run("Save repaired sentence formatting", () => repository.save({...entry, sample}),
+                        {key: `sentence-format:${entry.id}`});
+                }
                 return structuredClone(sample);
             }
         } catch { /* Optional storage outages fall back to normal generation/evaluation. */ }
@@ -109,7 +116,7 @@ export function createGeneratedSentenceCache({repository = createTranslationSamp
 
     async function get(options, generate) {
         const target = identity(options);
-        if (!target) return generate();
+        if (!target) return normalizeTranslationSample(await generate());
         const {key} = target;
         const excluded = new Set([options.avoidSentence, ...(options.practice?.recentSentences || []),
             ...(options.practice?.seenSentences || [])].map(normalize).filter(Boolean));
@@ -129,7 +136,7 @@ export function createGeneratedSentenceCache({repository = createTranslationSamp
                 const stored = await archived(target, (sample) => !excluded.has(normalize(sample.text)));
                 if (stored) return stored;
                 // This callback returns only after generation AND the existing AI quality check.
-                const sample = await generate();
+                const sample = normalizeTranslationSample(await generate());
                 if (excluded.has(normalize(sample?.text))) {
                     throw Object.assign(new Error("The exercise repeats a previously seen sentence."), {code: "AI_PRACTICE_PAIR"});
                 }
@@ -150,6 +157,7 @@ export function createGeneratedSentenceCache({repository = createTranslationSamp
     async function approved(options, candidate) {
         const target = identity(options);
         if (!target) return null;
+        candidate = normalizeTranslationSample(candidate);
         const matches = sample => sample.text === candidate.text
             && (sample.context || '') === (candidate.context || '')
             && JSON.stringify(sample.en) === JSON.stringify(candidate.en);
@@ -170,7 +178,7 @@ export function createGeneratedSentenceCache({repository = createTranslationSamp
         const target = identity({targetRules: exercise.focus === "word" ? [] : [exercise.rule],
             targetLocale: locale, level: exercise.generationLevel, practice: exercise});
         if (!target || target.key !== exercise.sampleKey) return null;
-        const matches = (sample) => sample.text.trim() === String(source).trim()
+        const matches = (sample) => sample.text.trim() === normalizeSentenceFormatting(String(source).trim())
             && (sample.context || "") === (exercise.context || "");
         const entry = (pools.get(target.key) || []).find((entry) => matches(entry.sample));
         return entry ? structuredClone(entry.sample) : archived(target, matches);

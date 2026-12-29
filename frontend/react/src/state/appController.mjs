@@ -88,6 +88,14 @@ export function createAppController({api, session, persistence, now = Date.now})
         context = nextContext;
         let saved = sessions[context];
         if (!saved?.task?.exercise?.id) saved = null;
+        if (saved) {
+            const task = learning.normalizeTrainingTask(saved.task);
+            if (task !== saved.task) {
+                saved = {...saved, task};
+                sessions[context] = saved;
+                storage.setItem(SESSION_KEY, JSON.stringify(sessions));
+            }
+        }
         patch({...emptyPractice(), ...saved, phase: saved ? saved.assessment ? 'feedback' : 'answer' : 'idle', error: '',
             fixedRule: context.startsWith('rule:') ? context.slice(5) : null,
             fixedWord: context.startsWith('word:') ? JSON.parse(context.slice(5)) : null,
@@ -181,6 +189,7 @@ export function createAppController({api, session, persistence, now = Date.now})
         } finally {requests.delete(controller);}
     }
     function show(task) {
+        task = learning.normalizeTrainingTask(task);
         if (!task?.exercise?.id || !task.textToTranslate || task.allowed === false) throw new Error('GoodLang could not load an exercise. Please try again.');
         if (task.exercise.focus !== 'campaign') learning.recordTranslationShown({...task.exercise, sentence: task.textToTranslate}, now());
         if (task.skip !== undefined) learning.saveSeed({...learning.getSeed(), skip: task.skip});

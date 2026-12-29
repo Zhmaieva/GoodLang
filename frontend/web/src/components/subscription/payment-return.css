@@ -1,0 +1,37 @@
+.payment-return {
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg, #f7f7f5);
+    color: var(--text, #1c1c1a);
+    --payment-serif: "GoodLang Source Serif 4", "Source Serif 4", Georgia, serif;
+    --payment-ui: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.payment-return-header { width: 100%; max-width: 1080px; margin: 0 auto; padding: 24px 28px; }
+.payment-return-brand { color: inherit; text-decoration: none; font: 700 30px/40px var(--payment-serif); letter-spacing: -.8px; }
+.payment-return-main { flex: 1; display: grid; place-items: center; padding: 24px 20px 72px; }
+.payment-return-card { width: 100%; max-width: 480px; padding: 40px; background: var(--surface, #fff); border: 1px solid var(--border, #e1e2dc); border-radius: 26px; box-shadow: 0 16px 48px rgba(28, 28, 26, .035); }
+.payment-return-icon { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 24px; border-radius: 50%; color: var(--accent, #597942); background: var(--accent-soft, #ebf2e1); }
+.payment-return-status h1 { margin: 0; font: 700 32px/1.2 var(--payment-serif); letter-spacing: -.6px; }
+.payment-return-status p { margin: 14px 0 0; color: var(--muted-text, #767676); font: 400 15px/1.6 var(--payment-ui); }
+.payment-return-benefits { display: flex; flex-direction: column; gap: 14px; padding: 24px 0; margin: 24px 0 0; list-style: none; border-top: 1px solid var(--border, #e1e2dc); }
+.payment-return-benefits li { display: flex; align-items: flex-start; gap: 10px; font: 400 15px/22px var(--payment-ui); }
+.payment-return-benefits svg { color: var(--accent, #597942); margin-top: 2px; }
+.payment-return-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 28px; }
+.payment-return-benefits + .payment-return-actions { margin-top: 4px; }
+.payment-return-primary, .payment-return-secondary { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; padding: 12px 18px; border: 1px solid transparent; border-radius: 14px; text-decoration: none; cursor: pointer; font: 700 19px/26px var(--payment-serif); text-align: center; }
+.payment-return-primary { background: var(--dark, #1c1c1a); color: #fff; }
+.payment-return-secondary { border-color: var(--border, #e1e2dc); background: transparent; color: inherit; }
+.payment-return-link { align-self: center; padding: 4px; color: var(--accent, #597942); font: 500 14px/22px var(--payment-ui); text-underline-offset: 3px; }
+.payment-return a:focus-visible, .payment-return button:focus-visible { outline: 2px solid var(--accent, #597942); outline-offset: 4px; }
+.payment-return-icon.is-checking svg { animation: payment-return-spin 1.8s linear infinite; }
+@keyframes payment-return-spin { to { transform: rotate(360deg); } }
+@media (hover: hover) { .payment-return-primary:hover { background: #32352e; } .payment-return-secondary:hover { background: var(--bg, #f7f7f5); } }
+@media (max-width: 540px) {
+    .payment-return-header { padding: 18px 22px; }
+    .payment-return-brand { font-size: 28px; }
+    .payment-return-main { padding: 12px 16px 36px; }
+    .payment-return-card { padding: 28px 24px; border-radius: 22px; }
+    .payment-return-status h1 { font-size: 28px; }
+}
+@media (prefers-reduced-motion: reduce) { .payment-return-icon.is-checking svg { animation: none; } }

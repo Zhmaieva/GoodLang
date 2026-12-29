@@ -20,6 +20,7 @@ export * from '${web}/utils/grammarHintPolicy.js';
 export * from '${web}/utils/catalogueLevels.js';
 export * from '${root}/shared/grammarVariants.mjs';
 export * from '${root}/shared/grammarMastery.mjs';
+export * from '${root}/shared/sentenceFormatting.mjs';
 export * from '${root}/shared/vocabularyLevels.mjs';
 export * from '${root}/shared/initialTranslationTask.mjs';
 export * from '${root}/shared/campaignExercises.mjs';

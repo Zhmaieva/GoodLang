@@ -1,3 +1,4 @@
+import {normalizeTrainingTask} from "../../../../shared/sentenceFormatting.mjs";
 import { emit } from "./events.js";
 import {legacyVocabularyTargetCorrection} from "../../../../shared/vocabularyRecords.mjs";
 import {getSessionOwner} from "./sessionOwner.js";
@@ -57,7 +58,8 @@ export function getCachedTrainingTask(key) {
     ensureOwner();
     for (const candidate of [key, ...compatibleKeys(key)]) {
         try {
-            const task = taskCache.get(candidate) || JSON.parse(localStorage.getItem(STORAGE_PREFIX + candidate) || "null");
+            const cached = taskCache.get(candidate) || JSON.parse(localStorage.getItem(STORAGE_PREFIX + candidate) || "null");
+            const task = normalizeTrainingTask(cached);
             if (!isTrainingTask(task)) continue;
             // Refresh old untouched tasks whose situation was never localized. Preserve drafts/results.
             if (task.exercise?.context && !task.exercise.contextLocale && !task.draftAnswer && !task.feedbackState) {
@@ -65,6 +67,7 @@ export function getCachedTrainingTask(key) {
                 localStorage.removeItem(STORAGE_PREFIX + candidate);
                 continue;
             }
+            if (task !== cached) setCachedTrainingTask(candidate, task);
             if (candidate !== key) {
                 setCachedTrainingTask(key, task);
                 clearCachedTrainingTask(candidate);
@@ -80,6 +83,7 @@ export function getCachedTrainingTask(key) {
 export function setCachedTrainingTask(key, task) {
     if (!key || !isTrainingTask(task)) return null;
     ensureOwner();
+    task = normalizeTrainingTask(task);
     taskCache.set(key, task);
 
     try {

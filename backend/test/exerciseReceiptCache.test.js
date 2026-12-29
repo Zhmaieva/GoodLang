@@ -56,3 +56,21 @@ test("malformed stored receipts are not trusted and can be repaired on the next 
     await make().record(input);
     assert.deepEqual((await make().verified({...input, exercise: {...input.exercise, receiptKey: key}})).en, input.sample.en);
 });
+
+
+test("a receipt issued before dash repair still verifies the cleaned source and keeps all other bindings", async () => {
+    const {cacheDigest} = await import('../core/persistentValueCache.js');
+    const {EXERCISE_RECEIPT_VERSION} = await import('../core/exerciseReceiptCache.js');
+    const bound = {cacheVersion:2, locale:'uk-UA', source:'— Це книжка.', context:'', focus:'grammar', rule:'ARTICLES',
+        variantId:'indefinite', target:null, generationLevel:'A1', sampleKey:'a'.repeat(64)};
+    const sample = {rules:['ARTICLES'], text:bound.source, context:'', variantId:'indefinite', en:['— This is a book.']};
+    const receiptKey = cacheDigest([EXERCISE_RECEIPT_VERSION, bound, sample]);
+    const cache = createExerciseReceiptCache({cache:{get:async () => ({binding:bound, sample})}});
+    const exercise = {...input.exercise, receiptKey};
+    const verified = await cache.verified({...input, exercise});
+    assert.equal(verified.text, input.source);assert.deepEqual(verified.en, input.sample.en);
+    assert.equal(await cache.verified({...input, exercise, source:'Це не книжка.'}), null);
+    assert.equal(await cache.verified({...input, exercise:{...exercise, rule:'TO_BE'}}), null);
+    sample.en[0] = 'An altered example.';
+    assert.equal(await cache.verified({...input, exercise}), null, 'The original stored proof is still checked');
+});

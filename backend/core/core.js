@@ -1,3 +1,4 @@
+import {normalizeSentenceFormatting} from "../../shared/sentenceFormatting.mjs";
 import {OPENAI_EVALUATION_MODEL, OPENAI_EVALUATION_REASONING_EFFORT} from "./assessmentSettings.js";
 import {measureAssessmentStage} from "./assessmentTiming.js";
 import {backgroundTasks} from "./backgroundTasks.js";
@@ -495,8 +496,9 @@ Choose a situation that naturally uses the target itself. For oversleep, practic
 If the target is already coherent, keep its word and meaning unchanged. If the intended word is ambiguous,
 return {"incompatible":true}. Use simple surrounding grammar; do not impose a grammar target.`
     : "The English answer must demonstrate TARGET_GRAMMAR. Choose ordinary vocabulary freely; there is no target word. The learner separately sees the grammar instruction."}
-Think of an everyday situation for that target. First express its meaning as a short, ordinary conversational
-turn in SOURCE_LANGUAGE, then give an English translation satisfying the target. Each version must sound
+Think of an everyday situation for that target. Express it as a short, natural sentence in SOURCE_LANGUAGE,
+then give an English translation satisfying the target. Standalone sentences have no leading dialogue dash;
+keep dialogue markers only for multiple speaker turns. Each version must sound
 natural independently; they may use different constructions. Do not transfer English word order or phrasing
 into the source, or add ability, emphasis, reasons, or other meaning just to fit the target.
 Use vocabulary appropriate for LEVEL. One everyday idea is enough; keep it as short as its meaning allows,
@@ -505,7 +507,7 @@ wording, choose another situation; return {"incompatible":true} if no natural ex
 For light variety, occasionally switch between familiar topics such as work, relationships, travel, hobbies,
 or culture, when the target fits naturally. Topic variety is optional: naturalness, brevity, and the target
 take priority. Skip a topic rather than add length or forced phrasing just to include it.
-Do not closely repeat PREVIOUS_SENTENCE or RECENT_SENTENCES. If needed, add one short situation as
+PREVIOUS_SENTENCE and RECENT_SENTENCES are exclusions, not formatting examples. Do not closely repeat them. If needed, add one short situation as
 "context" entirely in SOURCE_LANGUAGE (the learner's native language), never English, to clarify meaning. Keep instructions, grammar labels, and untranslated
 English out of the source. The source need not rule out other valid English translations.
 Return JSON only: {"text":string,"en":string[],"context"?:string${focus === "grammar" ? ',"hint":string' : ',"target":{"word":string,"meaning":string,"translation":string,"level":string}'}}.
@@ -523,8 +525,8 @@ TARGET_MEANING: ${JSON.stringify(target.meaning)}` : `TARGET_GRAMMAR: ${primaryR
 ${variant ? `TARGET_PART: ${variant.id} — ${variant.instruction}\nDemonstrate this part in one short, natural translation; other parts are optional.` : ""}
 SOURCE_LANGUAGE: ${sourceLocale}
 LEVEL: ${level || "(not specified)"}
-PREVIOUS_SENTENCE: ${avoidSentence ? JSON.stringify(String(avoidSentence)) : "(none)"}
-${practice ? `RECENT_SENTENCES: ${JSON.stringify(practice.recentSentences)}` : ""}
+PREVIOUS_SENTENCE: ${avoidSentence ? JSON.stringify(normalizeSentenceFormatting(String(avoidSentence))) : "(none)"}
+${practice ? `RECENT_SENTENCES: ${JSON.stringify(practice.recentSentences.map(normalizeSentenceFormatting))}` : ""}
 `;
 
     const resp = await getOpenAIClient().responses.create(buildJsonResponseRequest({
@@ -540,9 +542,9 @@ ${practice ? `RECENT_SENTENCES: ${JSON.stringify(practice.recentSentences)}` : "
     if (parsed.incompatible === true) {
         throw Object.assign(new Error("No natural exercise was found for this target."), { code: "AI_PRACTICE_PAIR" });
     }
-    const text = String(parsed.text ?? "").trim();
+    const text = normalizeSentenceFormatting(String(parsed.text ?? "").trim());
     const enRaw = Array.isArray(parsed.en) ? parsed.en : [parsed.en];
-    const en = enRaw.map((x) => String(x ?? "").trim()).filter(Boolean).slice(0, 2);
+    const en = enRaw.map((x) => normalizeSentenceFormatting(String(x ?? "").trim())).filter(Boolean).slice(0, 2);
 
     if (!text || !en.length) {
         throw new Error("MODEL_RETURNED_INVALID_TRANSLATION_SAMPLE");

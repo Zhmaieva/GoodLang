@@ -1,166 +1,96 @@
-import React, {useEffect, useMemo, useState} from "react";
-import { useNavigate } from "react-router-dom";
-import {logoStyle} from "./LimitModal.jsx";
-import {legacyGlobalStyling} from "../../App.jsx";
+import {useEffect, useState} from "react";
+import {Link, useNavigate} from "react-router-dom";
+import AppShell from "../AppShell.jsx";
+import {Check, DeviceMobile, Refresh} from "../IonicIcons.jsx";
+import {callAccountInfoApi} from "../../services/api.js";
 import {setPaymentIntent} from "../../services/dataService.js";
 import {syncPrevAccountInfoToLS} from "../../services/marathonService.js";
 import {trackMetaEvent} from "../../services/gaService.js";
-import { Button } from "../Buttons.jsx";
-import { Check } from "../IonicIcons.jsx";
+import "./payment-return.css";
+
+const benefits = ["Unlimited translation checks", "Cloud progress sync", "Practice across your devices"];
 
 export default function PaymentSuccess() {
     const navigate = useNavigate();
-    const [hovered, setHovered] = useState(false);
-    const [isMarathon, setIsMarathon] = useState(false);
+    const [returnType] = useState(() => {
+        const params = new URLSearchParams(window.location.search);
+        return params.get("type") === "marathon" ? "marathon" : params.has("session_id") ? "native" : "subscription";
+    });
+    const [phase, setPhase] = useState(returnType === "native" ? "native" : "checking");
+    const [refresh, setRefresh] = useState(0);
+    const isMarathon = returnType === "marathon";
 
     useEffect(() => {
-        const params = new URLSearchParams(window.location.search);
-
-        const isMarathon = params.get("type") === "marathon";
-
-        // If teacher=true -> remember it + remove param from URL (no redirect)
-        if (isMarathon) {
-            params.delete("type");
-            setIsMarathon(true);
-            syncPrevAccountInfoToLS();
-        }
-
-        setPaymentIntent(false);
-        localStorage.removeItem("paymentIntentType");
-
-        if (!localStorage.getItem("purchase")) {
-            localStorage.setItem("purchase", "true")
-            trackMetaEvent("Purchase");
-        }
-    }, []);
-
-    const isTeacher = useMemo(() => {
         try {
-            return false;// localStorage.getItem("teacher") === "true";
-        } catch (_) {
-            return false;
+            if (isMarathon) syncPrevAccountInfoToLS();
+            setPaymentIntent(false);
+            localStorage.removeItem("paymentIntentType");
+        } catch { /* Storage restrictions cannot prevent returning to practice. */ }
+    }, [isMarathon]);
+
+    useEffect(() => {
+        // Hosted native Checkout returns to a browser without the app's credentials.
+        // The app refreshes its own account when reopened; the URL alone confirms nothing.
+        if (returnType === "native") return;
+        let cancelled = false, timer;
+        setPhase("checking");
+        async function confirm(attempt = 0) {
+            try {
+                const account = await callAccountInfoApi();
+                if (cancelled) return;
+                const active = isMarathon ? account?.isInMarathon === true : account?.status === "paid";
+                if (active) {
+                    setPhase("ready");
+                    try {
+                        if (!localStorage.getItem("purchase")) {
+                            localStorage.setItem("purchase", "true");
+                            trackMetaEvent("Purchase");
+                        }
+                    } catch { /* Confirmation does not depend on analytics. */ }
+                } else if (attempt < 3) timer = setTimeout(() => confirm(attempt + 1), 1500);
+                else setPhase("pending");
+            } catch {
+                if (!cancelled) setPhase("error");
+            }
         }
-    }, []);
+        void confirm();
+        return () => {cancelled = true; clearTimeout(timer);};
+    }, [returnType, isMarathon, refresh]);
 
-    const benefits = useMemo(() => {
-        // core benefits (same as LimitModal list, excluding "Можеш завжди скасувати")
-        const core = [
-            "Unlimited trainer",
-            "Cloud progress saving",
-            "Access from any device",
-            "Priority customer support",
-        ];
+    const ready = phase === "ready", native = phase === "native";
+    const title = native ? "Continue in GoodLang" : ready ? "You’re all set" : phase === "checking"
+        ? "Confirming your access" : phase === "error" ? "Let’s check your access" : "Almost there";
+    const description = native ? "Return to the app to refresh your subscription and keep practising."
+        : ready ? isMarathon ? "Your marathon is ready. Let’s get started." : "Your monthly subscription is active. Pick up where you left off."
+            : phase === "checking" ? "We’re refreshing your account. This may take a moment."
+                : phase === "error" ? "We couldn’t refresh your account. Check again to see your subscription status."
+                    : "Your access hasn’t updated yet. Check again in a moment, or return to practice.";
 
-        if (!isTeacher) return core;
-
-        // teacher/pdfs perks first
-        return [
-            '1800+ PDF exercises',
-            //"Відсутність вотермарків на усіх PDF",
-            ...core,
-        ];
-    }, [isTeacher]);
-
-    const buttonStyle = {
-        appearance: "none",
-        padding: "10px 14px",
-        fontWeight: 800,
-        fontSize: "clamp(0.9rem, 3.5vw, 1rem)",
-        lineHeight: 1,
-        borderRadius: 999,
-        background: legacyGlobalStyling.dark,
-        color: "#fff",
-        border: "2px solid rgba(0,0,0,0.12)",
-        boxShadow: `2px 2px 0 rgba(0,0,0,0.18)`,
-        fontFamily: 'var(--font-family-base)',
-        whiteSpace: "nowrap",
-        width: "100%",
-        cursor: "pointer",
-        transform: hovered ? "translateY(1px)" : "none",
-        filter: hovered ? "brightness(0.95)" : "none",
-        transition: "transform 120ms ease, filter 120ms ease",
-        opacity: 1,
-    };
-
-    return (
-        <div
-            className="container"
-            style={{maxWidth: 380, display: "flex", alignItems: "center", justifyContent: "center"}}
-        >
-            <div style={{textAlign: "center", width: "100%", padding: "20px 36px"}}>
-                <div style={{
-                    marginLeft: 0,
-                    marginBottom: 16,
-                    display: "flex",
-                    justifyContent: "space-between",
-                }}>
-                    <div style={{display: "flex", flexDirection: "column"}}>
-                        <h2 style={{
-                            textAlign: "left",
-                            marginBottom: 0,
-                            marginTop: 0,
-                            color: legacyGlobalStyling.text,
-                            fontSize: "18pt",
-                            fontWeight: 800
-                        }}>
-                            You're all set
-                        </h2>
-
-                        <p style={{
-                            marginBottom: 16,
-                            marginTop: 8,
-                            marginLeft: 0,
-                            color: legacyGlobalStyling.text,
-                            fontSize: "16px",
-                            fontWeight: 500,
-                            textAlign: "left",
-                            opacity: 0.9,
-                        }}>
-                            {isMarathon ? "Your marathon has started" : "Monthly subscription"}
-                        </p>
+    return <AppShell noPadding>
+        <div className="payment-return">
+            <header className="payment-return-header"><Link className="payment-return-brand" to="/trainer">GoodLang</Link></header>
+            <main className="payment-return-main">
+                <section className="payment-return-card" aria-labelledby="payment-return-title">
+                    {!ready && <div className={`payment-return-icon${phase === "checking" ? " is-checking" : ""}`} aria-hidden="true">
+                        {native ? <DeviceMobile size={28} /> : <Refresh size={28} />}
+                    </div>}
+                    <div className="payment-return-status" role="status" aria-live="polite" aria-atomic="true">
+                        <h1 id="payment-return-title">{title}</h1>
+                        <p>{description}</p>
                     </div>
-
-                    <div style={{display: "flex", alignItems: "flex-start", gap: 12}}>
-                        <div style={logoStyle(64)}>GoodLang</div>
+                    {ready && <ul className="payment-return-benefits">{(isMarathon
+                        ? ["Your personal practice plan", "Cloud progress sync", "Practice across your devices"] : benefits).map(text =>
+                        <li key={text}><Check size={18} /><span>{text}</span></li>)}</ul>}
+                    <div className="payment-return-actions">
+                        {native ? <a className="payment-return-primary" href="goodlang://trainer">Open GoodLang</a>
+                            : <button className="payment-return-primary" type="button" onClick={() => navigate("/trainer")}>
+                                {ready ? isMarathon ? "Go to marathon" : "Continue practising" : "Back to practice"}
+                            </button>}
+                        {["pending", "error"].includes(phase) && <button className="payment-return-secondary" type="button" onClick={() => setRefresh(value => value + 1)}>Check again</button>}
+                        {native && <Link className="payment-return-link" to="/trainer">Continue on the web</Link>}
                     </div>
-                </div>
-
-                <div style={{textAlign: "left", margin: "0 0 28px 10px", maxWidth: 320}}>
-                    <ul style={{
-                        listStyle: "none",
-                        padding: 0,
-                        margin: 0,
-                        lineHeight: "1.6",
-                        color: legacyGlobalStyling.text,
-                        fontSize: "16px",
-                        fontWeight: 500
-                    }}>
-                        {benefits.map((txt, i) => (
-                            <li key={i}>
-                                <Check size="inline" color={legacyGlobalStyling.accent} aria-hidden style={{ marginRight: 8, verticalAlign: "-2px" }} />
-                                {txt}
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-
-                <div style={{
-                    display: "flex",
-                    marginTop: "12px",
-                    flexDirection: "column",
-                    gap: "12px",
-                    justifyContent: "space-between"
-                }}>
-                    <Button
-                        onMouseEnter={() => setHovered(true)}
-                        onMouseLeave={() => setHovered(false)}
-                        onClick={() => navigate("/trainer")}
-                        style={buttonStyle}
-                    >
-                        {isMarathon ? "Go to marathon" : "Start training"}
-                    </Button>
-                </div>
-            </div>
+                </section>
+            </main>
         </div>
-    );
+    </AppShell>;
 }

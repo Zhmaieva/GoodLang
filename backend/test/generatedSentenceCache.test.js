@@ -1,3 +1,4 @@
+import {backgroundTasks} from "../core/backgroundTasks.js";
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {buildSentenceCacheKey, createGeneratedSentenceCache} from "../core/generatedSentenceCache.js";
@@ -224,4 +225,26 @@ test("legacy contextual samples are replaced while localized context survives a 
     assert.equal(task.context, localized.context);assert.equal(loads, 1);
     const restored = await createGeneratedSentenceCache({repository}).get(options, () => {throw Error("Localized cache is reusable");});
     assert.equal(restored.context, localized.context);assert.equal(restored.contextLocale, "uk-UA");
+});
+
+
+test("legacy dash-prefixed samples are repaired in storage without generation and still verify", async () => {
+    const repository = storage(), key = buildSentenceCacheKey(options);
+    const legacy = {...pair(), text: '— Зустрінемось у п’ятницю.', en: ["— Let's meet on Friday."]};
+    repository.records.set('dash-prefix', {id:'dash-prefix', key, createdAt: Date.now(), sample:legacy});
+    const bank = createGeneratedSentenceCache({repository});
+    const sample = await bank.get(options, () => {throw Error('No AI call for formatting repair');});
+    assert.equal(sample.text, 'Зустрінемось у п’ятницю.');assert.equal(sample.en[0], "Let's meet on Friday.");
+    await backgroundTasks.drain();
+    assert.equal(repository.records.get('dash-prefix').sample.text, sample.text);
+    const exercise = {focus:'grammar', rule:'PREP_TIME', variantId:'on', generationLevel:'A2', sampleKey:key};
+    assert.equal((await bank.verified({exercise, source:legacy.text, locale:'uk-UA'})).text, sample.text);
+    const restored = await createGeneratedSentenceCache({repository}).get(options, () => {throw Error('No AI after restart');});
+    assert.deepEqual(restored, sample);
+});
+test("cached real dialogue is reused verbatim without generation", async () => {
+    const repository = storage(), key = buildSentenceCacheKey(options);
+    const sample = {...pair(), text:'— Зустрінемось у п’ятницю?\n— Так.', en:["— Shall we meet on Friday?\n— Yes."]};
+    repository.records.set('dialogue', {id:'dialogue', key, createdAt:Date.now(), sample});
+    assert.deepEqual(await createGeneratedSentenceCache({repository}).get(options, () => {throw Error('No AI');}), sample);
 });
