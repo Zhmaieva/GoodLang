@@ -323,8 +323,7 @@ export function createAppController({api, session, persistence, now = Date.now})
         another() {
             if (value.freeCheckAvailableAt > now()) return;
             if (!value.campaignId) return load({force: true});
-            const index = learning.CAMPAIGN_EXERCISES.findIndex(item => item.id === value.campaignId);
-            return openCampaign(learning.CAMPAIGN_EXERCISES[(index + 1) % learning.CAMPAIGN_EXERCISES.length].id);
+            return openCampaign(learning.getNextCampaignExercise(value.campaignId).id);
         },
         async signIn({email, code, termsAccepted, emailChangeStep}) {
             const response = await api.verifyCode({email, code, termsAccepted, emailChangeStep});

@@ -414,3 +414,22 @@ test('native restores old sentence formatting while retaining drafts and complet
         assert.equal(JSON.parse(storage.getItem('goodlang_native_practice_v1')).all.task.textToTranslate,state.task.textToTranslate);
     } finally {f.controller.dispose();}
 });
+
+for(const [first,second,locale,source] of [
+    ['phone-battery-ko','on-my-way-ko','ko-KR','휴대폰 배터리가 다 됐어요.'],
+    ['not-on-purpose-es','thanks-reminder-es','es-ES','No lo hice a propósito.'],
+    ['kettle-it','queue-it','it-IT','Metti su il bollitore.'],
+]) test(`localized campaign ${locale} opens immediately, keeps another in-language and defaults new learners correctly`,async()=>{
+    const f=await fixture({localization:null});
+    try{
+        const before=f.counts().generations;
+        assert.equal(await f.controller.openCampaign(first),true);
+        assert.equal(f.controller.getSnapshot().task.textToTranslate,source);
+        assert.equal(f.controller.getSnapshot().locale,locale);
+        await f.controller.another();assert.equal(f.controller.getSnapshot().campaignId,second);
+        assert.equal(f.counts().generations,before,'Curated translations make no generation calls');
+        await f.controller.another();assert.equal(f.controller.getSnapshot().campaignId,first);
+        await f.controller.continue();assert.equal(f.controller.getSnapshot().campaignId,null);
+        assert.equal(f.controller.getSnapshot().locale,locale);
+    }finally{f.controller.dispose();}
+});

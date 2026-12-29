@@ -29,9 +29,28 @@ For example, locally: `http://127.0.0.1:5173/try/phone-battery?utm_source=meta&u
 For production, replace the local origin with the deployed app origin. The web host must serve the SPA
 entry HTML on `/try/*`, using the same fallback as `/trainer` and `/rule/*`.
 
+## Localized advertising links
+
+These IDs open directly in the indicated source language, regardless of browser language or saved preferences.
+Hints, teaching notes and assessment explanations use that language too. UI controls remain English.
+Publish both frontend and backend before using these links in ads.
+
+| Market | Source | Production URL |
+| --- | --- | --- |
+| Korea | 휴대폰 배터리가 다 됐어요. | https://goodlang.app/try/phone-battery-ko |
+| Korea | 벌써 가고 있어요. | https://goodlang.app/try/on-my-way-ko |
+| Spain | No lo hice a propósito. | https://goodlang.app/try/not-on-purpose-es |
+| Spain | Menos mal que me lo has recordado. | https://goodlang.app/try/thanks-reminder-es |
+| Italy | Metti su il bollitore. | https://goodlang.app/try/kettle-it |
+| Italy | Sono dietro di te in fila. | https://goodlang.app/try/queue-it |
+
+`Try another sentence` cycles within the same source language. Continue defaults new learners to that
+language; an existing saved language remains unchanged. Each localized ID has separate drafts, assessment
+cache identity and purchase attribution. The original Ukrainian links retain their source and order.
+
 ## Content and checking
 
-`shared/campaignExercises.mjs` contains stable IDs, Ukrainian sources, optional hints, accepted examples and
+`shared/campaignExercises.mjs` contains stable IDs, localized sources, optional hints, accepted examples and
 short teaching notes. There is deliberately no required grammar rule or target word. The examples include
 natural alternatives (for example, both British `in the queue` and American `in line`, or either jacket
 fastener). They are not an exhaustive whitelist.
@@ -58,7 +77,7 @@ old drafts and cached judgments do not survive incompatible edits.
 ## Journey and measurement
 
 The optional hint stays collapsed initially. After checking, the learner can retry with the draft intact or
-continue to ordinary adaptive practice. Continue sets Ukrainian only if no translation language has been
+continue to ordinary adaptive practice. Continue sets the exercise language only if no translation language has been
 chosen already; an existing learner's language is preserved. The next ordinary exercise is generated or
 reused by the normal trainer, after this explicit Continue action. Registration remains available through
 the existing profile flow and never gates the trial.

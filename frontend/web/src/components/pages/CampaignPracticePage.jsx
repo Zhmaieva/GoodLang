@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 import {Link, useLocation, useNavigate, useParams} from "react-router-dom";
-import {CAMPAIGN_EXERCISES, getCampaignExercise} from "../../../../../shared/campaignExercises.mjs";
+import {getNextCampaignExercise, getCampaignExercise} from "../../../../../shared/campaignExercises.mjs";
 import AppShell from "../AppShell.jsx";
 import SiteHeader from "../SiteHeader.jsx";
 import TaskCard from "../training/TaskCard.jsx";
@@ -64,7 +64,7 @@ function CampaignExercise({task, theme}) {
         navigate(`/trainer${location.search}`);
     };
     const another = () => {
-        const next = CAMPAIGN_EXERCISES[(CAMPAIGN_EXERCISES.findIndex((item) => item.id === task.id) + 1) % CAMPAIGN_EXERCISES.length];
+        const next = getNextCampaignExercise(task.id);
         navigate(`/try/${next.id}${location.search}`);
     };
     const retry = () => {

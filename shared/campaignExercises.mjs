@@ -1,8 +1,8 @@
 // Curated advertising entry exercises. Bump when source, accepted answers, teaching notes or the campaign evaluation prompt/schema change.
-export const CAMPAIGN_EXERCISE_VERSION = 1;
+export const CAMPAIGN_EXERCISE_VERSION = 2;
 const exercise = (id, source, examples, hint, feedback) => Object.freeze({id, source, locale: "uk-UA",
     examples: Object.freeze(examples), hint, feedback});
-export const CAMPAIGN_EXERCISES = Object.freeze([
+const UKRAINIAN_EXERCISES = Object.freeze([
     exercise("toilet-paper", "У нас закінчився туалетний папір.", [
         "We've run out of toilet paper.", "We have run out of toilet paper.", "We're out of toilet paper.",
         "We are out of toilet paper.", "We ran out of toilet paper.", "There's no toilet paper left.", "There is no toilet paper left.",
@@ -76,4 +76,35 @@ export const CAMPAIGN_EXERCISES = Object.freeze([
         "Leave the door open a little.", "Leave the door open a crack.", "Leave the door cracked open.", "Leave the doors ajar.",
     ], "Йдеться про двері, які залишають трохи відчиненими.", "Ajar означає прочинений. Також можна сказати slightly open або open a crack."),
 ]);
+// Localized ads have their own stable IDs, drafts, cache entries and attribution.
+const localizedExercise = (baseId, language, locale, source, hint, feedback) => Object.freeze({
+    ...UKRAINIAN_EXERCISES.find(item => item.id === baseId), id: `${baseId}-${language}`, locale, source, hint, feedback,
+});
+export const CAMPAIGN_EXERCISES = Object.freeze([
+    ...UKRAINIAN_EXERCISES,
+    localizedExercise("phone-battery", "ko", "ko-KR", "휴대폰 배터리가 다 됐어요.",
+        "배터리가 다 된 휴대폰을 영어에서는 작동을 멈춘 것처럼 표현하기도 해요.",
+        "My phone died는 휴대폰 배터리가 다 됐다는 뜻으로 자주 쓰는 자연스러운 표현이에요. My phone ran out of battery도 가능해요."),
+    localizedExercise("on-my-way", "ko", "ko-KR", "벌써 가고 있어요.",
+        "way가 들어가는 관용 표현을 생각해 보세요.",
+        "On my way는 목적지를 향해 가고 있다는 뜻이에요. I'm already on my way라고 하면 이미 출발해서 가고 있다는 의미예요."),
+    localizedExercise("not-on-purpose", "es", "es-ES", "No lo hice a propósito.",
+        "Puedes decir que no tenías intención de hacerlo.",
+        "I didn't mean to es una forma breve y natural de decirlo. On purpose significa a propósito."),
+    localizedExercise("thanks-reminder", "es", "es-ES", "Menos mal que me lo has recordado.",
+        "Para decir que alguien te recordó algo, usa reminded me.",
+        "Después de remind suele indicarse la persona: you reminded me. Thanks for reminding me también transmite esta idea de forma natural."),
+    localizedExercise("kettle", "it", "it-IT", "Metti su il bollitore.",
+        "Si tratta di iniziare a scaldare l'acqua, non soltanto di appoggiare un oggetto su una superficie.",
+        "Put the kettle on significa mettere a scaldare il bollitore."),
+    localizedExercise("queue", "it", "it-IT", "Sono dietro di te in fila.",
+        "Nell'inglese britannico e in quello americano si usano parole diverse per indicare la fila.",
+        "In the queue è la variante britannica, in line quella americana. Entrambe vanno bene."),
+]);
 export const getCampaignExercise = (id) => CAMPAIGN_EXERCISES.find((item) => item.id === id) || null;
+export function getNextCampaignExercise(id) {
+    const current = getCampaignExercise(id);
+    if (!current) return null;
+    const exercises = CAMPAIGN_EXERCISES.filter(item => item.locale === current.locale);
+    return exercises[(exercises.findIndex(item => item.id === id) + 1) % exercises.length];
+}

@@ -3887,7 +3887,7 @@ function getVerifiedInitialTranslationSample({ exercise: exercise2, source, loca
 }
 
 // ../../shared/campaignExercises.mjs
-var CAMPAIGN_EXERCISE_VERSION = 1;
+var CAMPAIGN_EXERCISE_VERSION = 2;
 var exercise = (id, source, examples, hint, feedback) => Object.freeze({
   id,
   source,
@@ -3896,7 +3896,7 @@ var exercise = (id, source, examples, hint, feedback) => Object.freeze({
   hint,
   feedback
 });
-var CAMPAIGN_EXERCISES = Object.freeze([
+var UKRAINIAN_EXERCISES = Object.freeze([
   exercise("toilet-paper", "\u0423 \u043D\u0430\u0441 \u0437\u0430\u043A\u0456\u043D\u0447\u0438\u0432\u0441\u044F \u0442\u0443\u0430\u043B\u0435\u0442\u043D\u0438\u0439 \u043F\u0430\u043F\u0456\u0440.", [
     "We've run out of toilet paper.",
     "We have run out of toilet paper.",
@@ -4084,7 +4084,72 @@ var CAMPAIGN_EXERCISES = Object.freeze([
     "Leave the doors ajar."
   ], "\u0419\u0434\u0435\u0442\u044C\u0441\u044F \u043F\u0440\u043E \u0434\u0432\u0435\u0440\u0456, \u044F\u043A\u0456 \u0437\u0430\u043B\u0438\u0448\u0430\u044E\u0442\u044C \u0442\u0440\u043E\u0445\u0438 \u0432\u0456\u0434\u0447\u0438\u043D\u0435\u043D\u0438\u043C\u0438.", "Ajar \u043E\u0437\u043D\u0430\u0447\u0430\u0454 \u043F\u0440\u043E\u0447\u0438\u043D\u0435\u043D\u0438\u0439. \u0422\u0430\u043A\u043E\u0436 \u043C\u043E\u0436\u043D\u0430 \u0441\u043A\u0430\u0437\u0430\u0442\u0438 slightly open \u0430\u0431\u043E open a crack.")
 ]);
+var localizedExercise = (baseId, language, locale, source, hint, feedback) => Object.freeze({
+  ...UKRAINIAN_EXERCISES.find((item) => item.id === baseId),
+  id: `${baseId}-${language}`,
+  locale,
+  source,
+  hint,
+  feedback
+});
+var CAMPAIGN_EXERCISES = Object.freeze([
+  ...UKRAINIAN_EXERCISES,
+  localizedExercise(
+    "phone-battery",
+    "ko",
+    "ko-KR",
+    "\uD734\uB300\uD3F0 \uBC30\uD130\uB9AC\uAC00 \uB2E4 \uB410\uC5B4\uC694.",
+    "\uBC30\uD130\uB9AC\uAC00 \uB2E4 \uB41C \uD734\uB300\uD3F0\uC744 \uC601\uC5B4\uC5D0\uC11C\uB294 \uC791\uB3D9\uC744 \uBA48\uCD98 \uAC83\uCC98\uB7FC \uD45C\uD604\uD558\uAE30\uB3C4 \uD574\uC694.",
+    "My phone died\uB294 \uD734\uB300\uD3F0 \uBC30\uD130\uB9AC\uAC00 \uB2E4 \uB410\uB2E4\uB294 \uB73B\uC73C\uB85C \uC790\uC8FC \uC4F0\uB294 \uC790\uC5F0\uC2A4\uB7EC\uC6B4 \uD45C\uD604\uC774\uC5D0\uC694. My phone ran out of battery\uB3C4 \uAC00\uB2A5\uD574\uC694."
+  ),
+  localizedExercise(
+    "on-my-way",
+    "ko",
+    "ko-KR",
+    "\uBC8C\uC368 \uAC00\uACE0 \uC788\uC5B4\uC694.",
+    "way\uAC00 \uB4E4\uC5B4\uAC00\uB294 \uAD00\uC6A9 \uD45C\uD604\uC744 \uC0DD\uAC01\uD574 \uBCF4\uC138\uC694.",
+    "On my way\uB294 \uBAA9\uC801\uC9C0\uB97C \uD5A5\uD574 \uAC00\uACE0 \uC788\uB2E4\uB294 \uB73B\uC774\uC5D0\uC694. I'm already on my way\uB77C\uACE0 \uD558\uBA74 \uC774\uBBF8 \uCD9C\uBC1C\uD574\uC11C \uAC00\uACE0 \uC788\uB2E4\uB294 \uC758\uBBF8\uC608\uC694."
+  ),
+  localizedExercise(
+    "not-on-purpose",
+    "es",
+    "es-ES",
+    "No lo hice a prop\xF3sito.",
+    "Puedes decir que no ten\xEDas intenci\xF3n de hacerlo.",
+    "I didn't mean to es una forma breve y natural de decirlo. On purpose significa a prop\xF3sito."
+  ),
+  localizedExercise(
+    "thanks-reminder",
+    "es",
+    "es-ES",
+    "Menos mal que me lo has recordado.",
+    "Para decir que alguien te record\xF3 algo, usa reminded me.",
+    "Despu\xE9s de remind suele indicarse la persona: you reminded me. Thanks for reminding me tambi\xE9n transmite esta idea de forma natural."
+  ),
+  localizedExercise(
+    "kettle",
+    "it",
+    "it-IT",
+    "Metti su il bollitore.",
+    "Si tratta di iniziare a scaldare l'acqua, non soltanto di appoggiare un oggetto su una superficie.",
+    "Put the kettle on significa mettere a scaldare il bollitore."
+  ),
+  localizedExercise(
+    "queue",
+    "it",
+    "it-IT",
+    "Sono dietro di te in fila.",
+    "Nell'inglese britannico e in quello americano si usano parole diverse per indicare la fila.",
+    "In the queue \xE8 la variante britannica, in line quella americana. Entrambe vanno bene."
+  )
+]);
 var getCampaignExercise = (id) => CAMPAIGN_EXERCISES.find((item) => item.id === id) || null;
+function getNextCampaignExercise(id) {
+  const current = getCampaignExercise(id);
+  if (!current) return null;
+  const exercises = CAMPAIGN_EXERCISES.filter((item) => item.locale === current.locale);
+  return exercises[(exercises.findIndex((item) => item.id === id) + 1) % exercises.length];
+}
 export {
   CAMPAIGN_EXERCISES,
   CAMPAIGN_EXERCISE_VERSION,
@@ -4120,6 +4185,7 @@ export {
   getLocalVocabularyRecords,
   getLocalVocabularyWords,
   getMissingGrammarAnswers,
+  getNextCampaignExercise,
   getOverallAccuracy,
   getPaymentIntent,
   getPdfDownloads,

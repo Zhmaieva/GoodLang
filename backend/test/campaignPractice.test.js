@@ -19,8 +19,8 @@ const cacheFor=(file,now=Date.now)=>createPracticeAssessmentCache({cache:createP
     repository:createTranslationSamplesRepository({collectionName:"campaign-test",permanent:true,mongoEnabled:false,poolSize:1,filePath:join(directory,file)})})});
 const correct={meaning:"correct",grammar:"correct",feedback:"Так, це природний переклад.",correctAnswer:"",naturalAnswer:""};
 
-test("all 17 curated exercises accept their examples without model or cache work",async()=>{
-    assert.equal(CAMPAIGN_EXERCISES.length,17);assert.equal(new Set(CAMPAIGN_EXERCISES.map(e=>e.id)).size,17);
+test("all 23 curated exercises accept their examples without model or cache work",async()=>{
+    assert.equal(CAMPAIGN_EXERCISES.length,23);assert.equal(new Set(CAMPAIGN_EXERCISES.map(e=>e.id)).size,23);
     const evaluate=createCampaignEvaluator({client:()=>{throw Error("No AI for approved answers");},cache:{evaluate(){throw Error("No cache lookup needed");}}});
     for(const task of CAMPAIGN_EXERCISES)for(const answer of task.examples){
         const result=await evaluate({id:task.id,answer:answer.replaceAll("'","’").replace(/\.$/,"")});
@@ -120,4 +120,35 @@ test("campaign accepts empty feedback for correct answers and preserves natural 
     assert.equal(incorrect.correctAnswer, "My phone has died.");
     const unexplainedError = await evaluate({id: "phone-battery", answer: "My phone is fully charged."});
     assert.equal(unexplainedError.meaning, "uncertain", "A diagnosed error still requires an explanation");
+});
+
+const localizedAds = [
+    ['phone-battery-ko','ko-KR','휴대폰 배터리가 다 됐어요.','phone-battery'],
+    ['on-my-way-ko','ko-KR','벌써 가고 있어요.','on-my-way'],
+    ['not-on-purpose-es','es-ES','No lo hice a propósito.','not-on-purpose'],
+    ['thanks-reminder-es','es-ES','Menos mal que me lo has recordado.','thanks-reminder'],
+    ['kettle-it','it-IT','Metti su il bollitore.','kettle'],
+    ['queue-it','it-IT','Sono dietro di te in fila.','queue'],
+];
+test('localized ad IDs bind the agreed source, examples, feedback language and cache identity on the server',async()=>{
+    const {getNextCampaignExercise}=await import('../../shared/campaignExercises.mjs');
+    const cacheInputs=[];const requests=[];
+    const evaluate=createCampaignEvaluator({model:'test-model',cache:{evaluate:async(input,compute)=>{cacheInputs.push(input);return compute();}},
+        client:()=>({responses:{create:async request=>{requests.push(request);return{output_text:'not-json'};}}})});
+    for(const [id,locale,source,baseId] of localizedAds){
+        const task=getCampaignExercise(id);assert.equal(task.locale,locale);assert.equal(task.source,source);
+        assert.deepEqual(task.examples,getCampaignExercise(baseId).examples);
+        assert.notEqual(task.hint,getCampaignExercise(baseId).hint);assert.notEqual(task.feedback,getCampaignExercise(baseId).feedback);
+        const next=getNextCampaignExercise(id);assert.equal(next.locale,locale);assert.notEqual(next.id,id);
+        assert.equal(getNextCampaignExercise(next.id).id,id);
+        const result=await evaluate({id,answer:'A different translation.'});assert.equal(result.meaning,'uncertain');
+        assert.ok(result.feedback);assert.doesNotMatch(result.feedback,/[А-Яа-яІіЇїЄє]/);
+        assert.equal(cacheInputs.at(-1).locale,locale);assert.equal(cacheInputs.at(-1).source,source);
+        assert.equal(cacheInputs.at(-1).exercise.sampleKey,`campaign:${CAMPAIGN_EXERCISE_VERSION}:${id}`);
+        const prompt=requests.at(-1).input[0].content[0].text;
+        assert.ok(prompt.includes(`${locale}-to-English`));assert.ok(prompt.includes(`uncertainty in ${locale}`));
+        assert.equal(JSON.parse(requests.at(-1).input[1].content[0].text).source,source);
+    }
+    assert.equal(getNextCampaignExercise('door-ajar').id,'toilet-paper');
+    assert.equal(getNextCampaignExercise('missing'),null);
 });
