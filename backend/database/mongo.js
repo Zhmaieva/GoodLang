@@ -12,7 +12,7 @@ export function createMongoConnection({env = process.env, Client = MongoClient, 
 
     const uri = host
         ? `mongodb://${user}:${pass}@${host}:${port}/${dbName}?authSource=admin`
-        : "mongodb://127.0.0.1:27017";
+        : "mongodb://192.168.1.166:27017?socketTimeoutMS=1000&connectTimeoutMS=1000&serverSelectionTimeoutMS=1000";
     // Apply the same deadline to configured hosts and the local fallback. Driver
     // defaults otherwise make an unavailable configured host block for 30 seconds.
     const client = new Client(uri, {serverSelectionTimeoutMS: timeoutMS, connectTimeoutMS: timeoutMS, socketTimeoutMS: timeoutMS});
