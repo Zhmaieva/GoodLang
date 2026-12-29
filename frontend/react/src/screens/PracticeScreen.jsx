@@ -1,3 +1,4 @@
+import {freeChecksLabel, canUnlockRegistrationChecks, REGISTRATION_CHECKS_LABEL} from '../../../resources/freePracticeQuota.mjs';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Keyboard, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View} from 'react-native';
 import {Body, Button, EmptyState, ErrorMessage, Icon, IconButton, Skeleton} from '../components/ui';
@@ -6,7 +7,7 @@ import Feedback from '../components/Feedback';
 import FrogEvaluationAnimation from '../components/FrogEvaluationAnimation';
 import {colors as c, fonts} from '../theme';
 import {getGrammarHintPolicy, isPhrasalVerbExercise} from '../generated/learning.mjs';
-export default function PracticeScreen({state, controller, speech, keyboardOpen = false}) {
+export default function PracticeScreen({state, controller, rulePractice = false, onSignIn, keyboardOpen = false}) {
     const [focusOnRetry, setFocusOnRetry] = useState(false);
     const [normalAnswerFrame, setNormalAnswerFrame] = useState(null);
     const {width, fontScale} = useWindowDimensions();
@@ -31,6 +32,11 @@ export default function PracticeScreen({state, controller, speech, keyboardOpen 
     const {task, phase} = state, loading = ['idle','loading'].includes(phase), checking = phase === 'checking';
     const secondsUntilFreeCheck = useFreeCheckCountdown(state.freeCheckAvailableAt);
     const limited = secondsUntilFreeCheck > 0;
+    useEffect(() => {
+        if (state.freeCheckAvailableAt > 0 && secondsUntilFreeCheck === 0 && state.freeCheckAvailableAt <= Date.now()) void controller.refreshAccount();
+    }, [state.freeCheckAvailableAt, secondsUntilFreeCheck, controller]);
+    const quotaLabel = freeChecksLabel(state.account);
+    const registrationBonus = canUnlockRegistrationChecks(state.account);
     const exercise = task?.exercise;
     const promptLayoutKey = `${exercise?.id}:${state.hintOpen}:${width}:${fontScale || 1}`;
     // Decide from the last full-size layout, not the smaller layout produced by
@@ -45,9 +51,9 @@ export default function PracticeScreen({state, controller, speech, keyboardOpen 
     }, [keyboardOpen, exercise?.id]);
     const policy = exercise?.focus === 'grammar' ? getGrammarHintPolicy(exercise.rule, {variantId: exercise.variantId, examples: exercise.examples}) : null;
     const phrasal = isPhrasalVerbExercise(exercise);
-    const hasHint = task?.hint && (exercise?.focus === 'grammar' || exercise?.focus === 'campaign');
-    return <View style={[styles.screen, keyboardOpen && styles.compactScreen]}>
-        {state.phase === 'feedback' && state.assessment ? <><ErrorMessage>{state.error}</ErrorMessage><Feedback state={state} controller={controller} speech={speech} onRetry={() => {setFocusOnRetry(true); controller.retry();}} /></>
+    const hasHint = task?.hint && !policy?.required && (exercise?.focus === 'grammar' || exercise?.focus === 'campaign');
+    return <View style={[styles.screen, rulePractice && {paddingTop: 8}, keyboardOpen && styles.compactScreen]}>
+        {state.phase === 'feedback' && state.assessment ? <><ErrorMessage>{state.error}</ErrorMessage><Feedback state={state} controller={controller} onRetry={() => {setFocusOnRetry(true); controller.retry();}} /></>
             : phase === 'error' && !task ? <ScrollView contentContainerStyle={{paddingTop: 24}}><EmptyState icon="cloud-offline-outline" title="Let’s try that again"
                 description={state.error} action="Try again" onAction={() => controller.retryLoading()} /></ScrollView>
                 : <View style={styles.content}>
@@ -56,7 +62,7 @@ export default function PracticeScreen({state, controller, speech, keyboardOpen 
                         contentContainerStyle={[styles.editorContent, keyboardOpen && {gap: 12}]} automaticallyAdjustKeyboardInsets={false} automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never"
                         onLayout={({nativeEvent}) => setEditorHeight(nativeEvent.layout.height)}
                         onScroll={({nativeEvent}) => {scrollOffset.current = nativeEvent.contentOffset.y;}} scrollEventThrottle={16}>
-                    <View style={[styles.prompt, keyboardOpen && styles.compactPrompt]}>
+                    <View style={[styles.prompt, rulePractice && {paddingTop: 0}, keyboardOpen && styles.compactPrompt]}>
                         {loading ? <Skeleton /> : <>
                             {!!exercise?.context && <Body muted style={{fontSize: 14}}>{exercise.context}</Body>}
                             <Body selectable weight="bold" accessibilityRole="header" style={[styles.sentence, compactSentence && styles.compactSentence]}>{task?.textToTranslate}</Body>
@@ -97,6 +103,9 @@ export default function PracticeScreen({state, controller, speech, keyboardOpen 
                     <View style={styles.footer} accessibilityElementsHidden={checking} importantForAccessibility={checking ? 'no-hide-descendants' : 'auto'}>
                     <Button testID="check-answer" onPress={() => {Keyboard.dismiss(); void controller.check();}} disabled={loading || limited} busy={checking}>
                         {checking ? 'Checking…' : limited ? `Try again in ${formatCountdownTime(secondsUntilFreeCheck)}` : 'Check answer'}</Button>
+                    {!loading && !checking && !limited && !!quotaLabel && <Body ui muted testID="free-checks-remaining" style={{fontSize: 12, lineHeight: 18, textAlign: 'center'}}>{quotaLabel}</Body>}
+                    {!loading && !checking && registrationBonus && onSignIn && <Pressable accessibilityRole="button" onPress={onSignIn} style={{minHeight: 44, justifyContent: 'center', alignItems: 'center'}}>
+                        <Body ui weight="semibold" style={{fontSize: 13, lineHeight: 20, color: c.accent}}>{REGISTRATION_CHECKS_LABEL}</Body></Pressable>}
                     {!loading && !checking && !keyboardOpen && <View style={styles.secondary}>
                         <Pressable accessibilityRole="button" disabled={limited} accessibilityState={{disabled: limited}} onPress={() => controller.reveal()} style={[styles.secondaryButton, limited && {opacity: 0.4}]}><Body ui weight="semibold" muted style={styles.secondaryText}>Show answer</Body></Pressable>
                         <Body muted>·</Body><Pressable accessibilityRole="button" disabled={limited} accessibilityState={{disabled: limited}} onPress={() => controller.another()} style={[styles.secondaryButton, limited && {opacity: 0.4}]}>

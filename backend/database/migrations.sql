@@ -1110,3 +1110,34 @@ $$
 $$;
 
 COMMIT;
+
+-- Migration: free_practice_guest_7_member_10
+-- Preserve account_log: registration raises the cap; it never resets recent usage.
+BEGIN;
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM migrations_history WHERE id = 'free_practice_guest_7_member_10') THEN
+        ALTER TABLE accounts ALTER COLUMN translation_limit SET DEFAULT 7;
+        ALTER TABLE accounts ALTER COLUMN translations_quota SET DEFAULT 0;
+        UPDATE accounts SET translation_limit = CASE WHEN NULLIF(TRIM(email), '') IS NULL THEN 7 ELSE 10 END,
+            limit_time_span_seconds = 86400, translations_quota = 0
+        WHERE status = 'free';
+        CREATE INDEX IF NOT EXISTS idx_account_log_free_checks ON account_log (account_id, action_type, created_at DESC);
+        INSERT INTO migrations_history (id, applied_on) VALUES ('free_practice_guest_7_member_10', NOW());
+    END IF;
+END $$;
+COMMIT;
+
+-- Migration: free_practice_guest_5_member_8
+-- Keep all previous checks; registration adds three to the cap, not a fresh allowance.
+BEGIN;
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM migrations_history WHERE id = 'free_practice_guest_5_member_8') THEN
+        ALTER TABLE accounts ALTER COLUMN translation_limit SET DEFAULT 5;
+        ALTER TABLE accounts ALTER COLUMN translations_quota SET DEFAULT 0;
+        UPDATE accounts SET translation_limit = CASE WHEN NULLIF(TRIM(email), '') IS NULL THEN 5 ELSE 8 END,
+            limit_time_span_seconds = 86400, translations_quota = 0
+        WHERE status = 'free';
+        INSERT INTO migrations_history (id, applied_on) VALUES ('free_practice_guest_5_member_8', NOW());
+    END IF;
+END $$;
+COMMIT;

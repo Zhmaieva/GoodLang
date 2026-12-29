@@ -12,7 +12,7 @@ const fixtures = {
     "reloadApp.js": "export function reloadApp(){}",
 };
 const bundle = await build({
-    stdin: {contents: 'export {getToken} from "./accountService.js"; export {callAccountInfoApi,callTranslateAPI} from "./api.js"; export {prefetchTrainingTask} from "./trainingTaskCache.js";',
+    stdin: {contents: 'export {getToken} from "./accountService.js"; export {callAccountInfoApi,callTranslateAPI,callManageSubscriptionApi} from "./api.js"; export {prefetchTrainingTask} from "./trainingTaskCache.js";',
         resolveDir: new URL("../src/services/", import.meta.url).pathname, loader: "js"},
     bundle: true, write: false, format: "iife", globalName: "sessionApi", platform: "browser",
     define: {"import.meta.env": JSON.stringify({VITE_API_BASE_URL: "http://local-api.test"})},
@@ -137,4 +137,9 @@ test("session recovery preserves the in-flight task and generates only one autho
     assert.equal(task?.textToTranslate, "Я вдома.");
     assert.equal(signups, 1);
     assert.equal(generations, 1);
+});
+
+test("billing errors retain the unavailable capability code and server message", async () => {
+    const h=client(async()=>json({code:'BILLING_PORTAL_UNAVAILABLE',error:'Online billing is unavailable.'},400),'valid-session');
+    await assert.rejects(h.api.callManageSubscriptionApi(),error=>error.code==='BILLING_PORTAL_UNAVAILABLE'&&error.status===400&&error.message==='Online billing is unavailable.');
 });

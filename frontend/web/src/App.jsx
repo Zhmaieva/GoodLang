@@ -1,4 +1,4 @@
-import {AppDownloadRoute} from "./components/AppDownloads.jsx";
+import {AppDownloadPanel, AppDownloadRoute} from "./components/AppDownloads.jsx";
 import React, {useEffect, useMemo} from "react";
 import {Routes, Route, useNavigate} from "react-router-dom";
 import HomePage from "./components/pages/HomePage";
@@ -184,6 +184,7 @@ export default function App() {
 
     return (
         <section style={{overflowX: 'clip'}}>
+            <AppDownloadPanel />
             <GaRouteTracker />
             <SyncOnRouteChange />
             <Routes>

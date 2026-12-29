@@ -1,3 +1,4 @@
+import {matchesVocabularySearch} from '../../../resources/vocabularySearch.mjs';
 import React, {useMemo, useRef, useState} from 'react';
 import {FlatList, Platform, Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {Body, Button, Card, EmptyState, Icon, IconButton, NativeRichText, SearchField, Sheet, StatusDot} from '../components/ui';
@@ -43,7 +44,8 @@ export function CatalogueScreen({kind, state, onRule, onPractise, onPractiseRule
     const weak = grammar ? (weakChoice ?? false) : hasWeakWords && (weakChoice ?? true);
     const list = useMemo(() => (grammar ? state.statistics : state.words).filter(item => matchesCatalogueLevel(item.level, band)
         && (!weak || ['needs practice','needsPractice'].includes(item.status))
-        && `${item.ruleName || item.word} ${item.definition || ''} ${item.meaning || ''}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())),
+        && (grammar ? `${item.ruleName} ${item.definition || ''} ${item.meaning || ''}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
+            : matchesVocabularySearch(item.word, item.meaning || item.definition, query))),
         [grammar, state.statistics, state.words, band, weak, query]);
     const level = grammar ? ({A1:'Beginner', A2:'Beginner', B1:'Intermediate', B2:'Intermediate', C1:'Advanced', C2:'Advanced'}[inferUserLevel().level] || 'Beginner') : state.vocabularyLevel;
     const filtered = Boolean(query.trim() || weak || band !== 'all');

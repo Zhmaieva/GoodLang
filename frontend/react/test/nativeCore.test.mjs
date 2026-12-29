@@ -67,7 +67,7 @@ async function fixture(saved = {}, savedState = new Map(), configureApi = () => 
     const persistence = {open: async owner => storage.hydrate({read: async () => savedState.get(owner) || JSON.stringify({localization: 'uk-UA', ...saved}), write: async value => savedState.set(owner, value)})};
     configureApi(api);
     const controller = createAppController({api, session, persistence}); await controller.boot(); await tick();
-    return {controller, api, session, savedState, counts: () => ({generations, checks}), finish: assessment => resolveCheck({assessment})};
+    return {controller, api, session, savedState, counts: () => ({generations, checks}), finish: (assessment, quota={}) => resolveCheck({assessment,...quota})};
 }
 const correct = {meaning: 'correct', grammar: 'correct', word: 'untested', feedback: 'Praise that should not be displayed.',
     grammarChecks: [{rule: 'PAST_SIMPLE', variantId: 'irregular', outcome: 'correct', fragment: 'went'}], usedWords: []};
@@ -341,4 +341,60 @@ test('a sentence prepares while typing and Continue joins the same in-flight req
         assert.equal(f.controller.getSnapshot().task.exercise.id,'next-1');
         assert.equal(requests,2,'Only showing the next task starts its one following request');
     }finally{f.controller.dispose();}
+});
+
+test('prepared native sentences survive context switches and changed learning priorities without replacement',async()=>{
+    let release, prepared, signal, requests=0;
+    const f=await fixture({},new Map(),api=>{
+        const original=api.practice;
+        api.practice=(params,options)=>{
+            if(params.textToTranslate)return original(params,options);
+            requests++;
+            if(requests===1){signal=options.signal;return new Promise(resolve=>{release=async()=>{prepared=await original(params,options);resolve(prepared);};});}
+            return original(params,options);
+        };
+    });
+    try{
+        const current=f.controller.getSnapshot().task;
+        await f.controller.practiseRule('PAST_SIMPLE');
+        assert.equal(signal.aborted,false,'Changing practice keeps the paid background request alive');
+        await f.controller.practiseAll();
+        assert.equal(f.controller.getSnapshot().task.exercise.id,current.exercise.id);
+        assert.equal(requests,3,'Returning to the main practice does not regenerate its next sentence');
+        f.controller.setAnswer('I went to the shop yesterday.');
+        const checking=f.controller.check();await tick();
+        f.finish({...correct,otherGrammar:[{rule:'ARTICLES',outcome:'incorrect',fragment:'shop',correction:'the shop'}]});await checking;
+        assert.equal(requests,3,'A new error does not replace the already chosen sentence');
+        const next=f.controller.continue();await tick();
+        assert.equal(requests,3,'Continue waits for the original preparation');
+        await release();await next;
+        assert.equal(f.controller.getSnapshot().task.exercise.id,prepared.exercise.id);
+        assert.equal(requests,4,'Only displaying it starts preparation of the following sentence');
+    }finally{f.controller.dispose();}
+});
+test('changing language still cancels prepared native requests from the previous language',async()=>{
+    let signal,requests=0;
+    const f=await fixture({},new Map(),api=>{
+        const original=api.practice;
+        api.practice=(params,options)=>{
+            if(!params.textToTranslate&&++requests===1){signal=options.signal;return new Promise(()=>{});}
+            return original(params,options);
+        };
+    });
+    try{await f.controller.setLocale('pl-PL');assert.equal(signal.aborted,true);assert.equal(f.controller.getSnapshot().locale,'pl-PL');}
+    finally{f.controller.dispose();}
+});
+
+test('native assessment quota metadata persists without a second check or usage request',async()=>{
+ const f=await fixture();
+ try{
+  f.controller.setAnswer('I went to the shop yesterday.');const check=f.controller.check();await tick();
+  f.finish(correct,{freeChecksLimit:5,freeChecksRemaining:4,freeCheckAvailableAt:null});await check;
+  assert.equal(f.controller.getSnapshot().account.freeChecksRemaining,4);
+  assert.equal(JSON.parse(storage.getItem('account_info')).freeChecksRemaining,4);
+  assert.equal(f.counts().checks,1);
+  await f.controller.continue();assert.equal(f.controller.getSnapshot().account.freeChecksRemaining,4,'Showing the prefetched task does not restore an outdated counter');
+  f.controller.reveal();assert.equal(f.controller.getSnapshot().account.freeChecksRemaining,4,'Show answer does not consume a check');
+  await f.controller.another();assert.equal(f.controller.getSnapshot().account.freeChecksRemaining,4,'Try another sentence does not consume a check');
+ }finally{f.controller.dispose();}
 });

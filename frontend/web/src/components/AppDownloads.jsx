@@ -1,8 +1,8 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {useNavigate} from 'react-router-dom';
 import MobileSheet from './mobile/MobileSheet.jsx';
 import {DeviceMobile} from './IonicIcons.jsx';
-import {appStoreLinks, mobilePlatform} from '../services/appDownloads.js';
+import {appStoreLinks, mobilePlatform, claimFirstAppDownloadVisit, openAppDownloadPanel, closeAppDownloadPanel, isAppDownloadPanelOpen, subscribeAppDownloadPanel} from '../services/appDownloads.js';
 import './app-downloads.css';
 
 function DownloadOptions() {
@@ -31,14 +31,31 @@ function DownloadOptions() {
     </div>;
 }
 export default function GetAppButton() {
-    const [open, setOpen] = useState(false);
+    const open = useSyncExternalStore(subscribeAppDownloadPanel, isAppDownloadPanelOpen, () => false);
+    const trigger = useRef(null);
+    useEffect(() => {
+        if (window.__GOODLANG_NATIVE__?.isNativeApp) return;
+        // Let language selection and other open dialogs finish before introducing the app.
+        const tryOpen = () => {
+            if (!trigger.current?.getClientRects().length || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+            observer.disconnect();
+            if (claimFirstAppDownloadVisit()) {trigger.current.focus({preventScroll: true}); openAppDownloadPanel();}
+        };
+        const observer = new MutationObserver(tryOpen);
+        observer.observe(document.body, {childList: true, subtree: true});
+        window.addEventListener('resize', tryOpen);
+        tryOpen();
+        return () => {observer.disconnect(); window.removeEventListener('resize', tryOpen);};
+    }, []);
     if (window.__GOODLANG_NATIVE__?.isNativeApp) return null;
-    return <>
-        <button type="button" className="get-app-trigger" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+    return <button type="button" ref={trigger} className="get-app-trigger" aria-haspopup="dialog" aria-expanded={open} onClick={openAppDownloadPanel}>
             <DeviceMobile size="control" aria-hidden="true" /><span>Get the app</span>
-        </button>
-        <MobileSheet open={open} title="GoodLang on your phone" className="app-download-sheet" backdropClassName="app-download-backdrop" onClose={() => setOpen(false)}><DownloadOptions /></MobileSheet>
-    </>;
+        </button>;
+}
+export function AppDownloadPanel() {
+    const open = useSyncExternalStore(subscribeAppDownloadPanel, isAppDownloadPanelOpen, () => false);
+    if (window.__GOODLANG_NATIVE__?.isNativeApp) return null;
+    return <MobileSheet open={open} title="GoodLang on your phone" className="app-download-sheet" backdropClassName="app-download-backdrop" onClose={closeAppDownloadPanel}><DownloadOptions /></MobileSheet>;
 }
 export function AppDownloadRoute() {
     const navigate = useNavigate();

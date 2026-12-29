@@ -1,34 +1,15 @@
+import {GUEST_FREE_CHECKS, MEMBER_FREE_CHECKS, FREE_PRACTICE_WINDOW_SECONDS, freePracticeLimit, publicFreePracticeQuota} from '../../core/freePracticeLimits.js';
+import {readFreePracticeQuota} from './freePracticeQuota.js';
 import { pool } from '../pool.js';
 import {sendPromoEmail, sendVerificationEmail} from "../../core/emailSender.js";
 import {getLifetime10CouponId, stripe} from "../../integrations/stripeService.js";
 import {nanoid} from "nanoid";
 
-const SHORTENED_WAIT_TIME_HOURS = 24;
-
-/**
- * Creates a new account without requiring an email.
- * @returns {Promise<{id: string}>}
- */
+/** Creates a guest account with five checks per rolling 24-hour window. */
 export async function createAccount() {
-    const shortLimitsEnabled = String(process.env.FEATURE_SHORT_TRANSLATION_LIMITS).toLowerCase() === "true";
-
-    const query = shortLimitsEnabled
-        ? `
-            INSERT INTO accounts (translation_limit, limit_time_span_seconds)
-            VALUES (3, `+SHORTENED_WAIT_TIME_HOURS+` * 3600)
-            RETURNING id
-          `
-        : `
-            INSERT INTO accounts DEFAULT VALUES
-            RETURNING id
-          `;
-
-    try {
-        const result = await pool.query(query);
-        return { id: result.rows[0].id };
-    } catch (err) {
-        throw err;
-    }
+    const {rows} = await pool.query(`INSERT INTO accounts (translation_limit, limit_time_span_seconds, translations_quota)
+        VALUES ($1, $2, 0) RETURNING id`, [GUEST_FREE_CHECKS, FREE_PRACTICE_WINDOW_SECONDS]);
+    return {id: rows[0].id};
 }
 
 
@@ -97,9 +78,10 @@ export async function getAccountInfo(accountId, promoCode) {
             status: "free",
             isTrial: false,
             trialEndsOn: null,
-            translationLimit: 15,            // safe fallback
+            translationLimit: GUEST_FREE_CHECKS,            // safe fallback
             limitTimeSpanSeconds: 24 * 3600, // safe fallback
             translationsQuota: 0,
+            freeChecksLimit: GUEST_FREE_CHECKS, freeChecksRemaining: GUEST_FREE_CHECKS, freeCheckAvailableAt: null,
             promo: null,
 
             marathonFailed: false,
@@ -305,16 +287,18 @@ export async function getAccountInfo(accountId, promoCode) {
         };
     }
 
+    const {quota} = await readFreePracticeQuota(accountId, rows[0]);
     return {
+        ...publicFreePracticeQuota(quota),
         email: rows[0].email,
         canManageSubscription: ['paid', 'attention'].includes(rows[0].status) && Boolean(rows[0].stripe_customer_id),
         status: rows[0].status || "free",
         isTrial: rows[0].is_trial || false,
         trialEndsOn: rows[0].trial_ended_at,
-        translationsQuota: rows[0].translations_quota || 0,
+        translationsQuota: quota.freeChecksRemaining ?? 0,
 
-        translationLimit: Number(rows[0].translation_limit ?? 15),
-        limitTimeSpanSeconds: Number(rows[0].limit_time_span_seconds ?? 24 * 3600),
+        translationLimit: freePracticeLimit(rows[0]),
+        limitTimeSpanSeconds: 24 * 3600,
 
         promo,
 
@@ -642,7 +626,9 @@ export async function verifyCode(currentId, email, code, termsAccepted) {
 
     // CASE 2: No account with the email yet → update the current one
     const query = `
-            UPDATE accounts SET email = $1, translation_limit = translation_limit + 2, translations_quota = translations_quota + 2
+            UPDATE accounts SET email = $1,
+                translation_limit = CASE WHEN status = 'free' THEN ${MEMBER_FREE_CHECKS} ELSE translation_limit END,
+                translations_quota = CASE WHEN status = 'free' THEN 0 ELSE translations_quota END
             WHERE id = $2
           `;
 

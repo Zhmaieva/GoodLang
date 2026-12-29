@@ -1,6 +1,8 @@
+import {evaluationOwner, getTrainingEvaluation, startTrainingEvaluation} from "../../services/trainingEvaluation.js";
 import {flushSync} from "react-dom";
 import useFreeCheckCountdown from "../../hooks/useFreeCheckCountdown.js";
 import TaskCard from "./TaskCard.jsx";
+import LoginModal from "../subscription/LoginModal.jsx";
 import {createInitialTranslationTask} from "../../../../../shared/initialTranslationTask.mjs";
 import ResultCard from "./ResultCard.jsx";
 import TranslationPracticeResult from "./TranslationPracticeResult.jsx";
@@ -214,6 +216,15 @@ export default function Trainer({
     const [taskHint, setTaskHint] = useState(null);
 
     const [account, setAccount] = useState(null);
+    const [quotaLoginOpen, setQuotaLoginOpen] = useState(false);
+    function updateQuota(response) {
+        if (!Object.hasOwn(response || {}, 'freeChecksRemaining')) return;
+        const quota = Object.fromEntries(['freeChecksLimit','freeChecksRemaining','freeCheckAvailableAt'].map(key => [key,response[key]]));
+        setAccount(previous => ({...previous,...quota}));
+        const deadline = Number(response.freeCheckAvailableAt) || null;
+        setFreeCheckAvailableAt(deadline);
+        setLocked(response.freeChecksRemaining === 0 && deadline > Date.now());
+    }
     const [correctAnswer, setCorrectAnswer] = useState("");
     const [naturalAnswer, setNaturalAnswer] = useState("");
     const [vocabularyFeedback, setVocabularyFeedback] = useState("");
@@ -234,8 +245,7 @@ export default function Trainer({
         const prefetch = upcomingTask.current;
         return () => {
             mountedRef.current = false;
-            evaluationRunRef.current += 1;
-            activeEvaluationRef.current?.abort();
+            // Submitted checks continue across route changes; the next view rejoins them.
             if (currentTaskCacheKeyRef.current) prefetch.suspend();
             else prefetch.clear();
         };
@@ -246,6 +256,9 @@ export default function Trainer({
     const [freeCheckAvailableAt, setFreeCheckAvailableAt] = useState(null);
     const freeCheckSecondsLeft = useFreeCheckCountdown(freeCheckAvailableAt);
     const isQuotaLocked = locked && (!freeCheckAvailableAt || freeCheckSecondsLeft > 0);
+    useEffect(() => {
+        if (freeCheckAvailableAt > 0 && freeCheckSecondsLeft === 0 && freeCheckAvailableAt <= Date.now()) void loadAccount();
+    }, [freeCheckAvailableAt, freeCheckSecondsLeft]);
     function setWaitTimeSeconds(seconds) {
         const duration = Math.max(0, Number(seconds) || 0);
         setWaitSeconds(duration);
@@ -284,6 +297,7 @@ export default function Trainer({
     const loadAccount = async () => {
         const data = await callAccountInfoApi();
         setAccount(data);
+        updateQuota(data);
         await callAccountVerifyApi(ACTION_TYPES.PAGE_OPEN_TRAINER);
     };
 
@@ -654,9 +668,9 @@ export default function Trainer({
         return result;
     }
 
-    function prefetchUpcomingTask(data, {afterEvaluation = false, onCheck = false} = {}) {
+    function prefetchUpcomingTask(data, {afterEvaluation = false} = {}) {
         if (!data.exercise?.id || data.allowed === false || Number(data.taskType ?? 0) !== 0
-            || getRequestedTaskType() !== 0 || (isCalibrationNow() && !afterEvaluation && !onCheck)) {
+            || getRequestedTaskType() !== 0) {
             upcomingTask.current.clear();
             return;
         }
@@ -812,7 +826,30 @@ export default function Trainer({
     // -----------------------------
     // Evaluate current task
     // -----------------------------
-    async function evaluateCurrentTask() {
+    function evaluateCurrentTask() {
+        if (isQuotaLocked || isEvaluating) return Promise.resolve();
+        return startTrainingEvaluation(currentTaskCacheKeyRef.current, exercise?.id, runCurrentEvaluation);
+    }
+
+    function resumeEvaluation(cacheKey, task) {
+        const check = getTrainingEvaluation(cacheKey, task.exercise?.id);
+        if (!check) return;
+        setIsEvaluating(check.pending);
+        const owner = evaluationOwner();
+        check.promise.then(outcome => {
+            if (!mountedRef.current || currentTaskCacheKeyRef.current !== cacheKey || evaluationOwner() !== owner) return;
+            if (outcome?.task) applyTask(outcome.task);
+            if (outcome?.quota) updateQuota(outcome.quota);
+            if (outcome?.limit) showTranslationLimit(outcome.limit.waitTimeSeconds);
+            if (outcome?.error) setLoadError(outcome.error);
+            setIsEvaluating(false);
+            setIsDetailedFeedbackLoading(false);
+        });
+    }
+
+    async function runCurrentEvaluation() {
+        const requestOwner = evaluationOwner();
+        const requestLocale = localizationService.getLocale();
         if (isQuotaLocked) return;
         const userAns =
             taskType === "gap" ? String(gapSelected ?? "").trim() : answer.trim();
@@ -881,12 +918,14 @@ export default function Trainer({
                 throw error;
             };
             if (exercise) {
-                // Start alongside checking, including calibration. Keep this prepared task
-                // through feedback; updated progress applies to the following selection.
-                prefetchUpcomingTask({exercise, textToTranslate, taskType: 0}, {onCheck: true});
+                // Reuse the task started when this sentence was shown, including calibration.
+                // Start here only if no preparation exists; never replace it after grading.
+                prefetchUpcomingTask({exercise, textToTranslate, taskType: 0});
                 const data = await withMinimumEvaluationDuration(() => callTranslateAPI(evaluationParams, { signal })).then(stopOnLimit);
-                if (evaluationRunRef.current !== evaluationRun) return;
+                if (evaluationRunRef.current !== evaluationRun || evaluationOwner() !== requestOwner
+                    || localizationService.getLocale() !== requestLocale) return;
                 if (!data.allowed || !data.assessment) throw new Error("Missing translation assessment.");
+                updateQuota(data);
                 const result = data.assessment;
                 if (exercise.focus === "word" && result.target) setExercise({...exercise, target: result.target});
                 const wordHint = assistanceRef.current === "wordHint";
@@ -929,8 +968,8 @@ export default function Trainer({
                 setIsDetailedFeedbackLoading(false);
                 setMode("next");
                 saveSeed({ seed, skip: data.skip ?? skip + 1 });
-                onAnswerEvaluated();
-                return;
+                if (mountedRef.current) onAnswerEvaluated();
+                return {task: getCachedTrainingTask(currentTaskCacheKeyRef.current), quota: data};
             }
 
             throw Object.assign(new Error("This exercise needs the updated trainer."), {code: "PRACTICE_UNAVAILABLE"});
@@ -941,7 +980,7 @@ export default function Trainer({
                 showTranslationLimit(
                     limitResponse?.waitTimeSeconds ?? e?.limitResponse?.waitTimeSeconds ?? 0,
                 );
-                return;
+                return {limit: limitResponse || e?.limitResponse || {waitTimeSeconds: 0}};
             }
 
             setIsQuickFeedbackPending(false);
@@ -954,7 +993,10 @@ export default function Trainer({
             )));
             if (exercise) {
                 setMode("check");
-                return;
+                return {error: translationFailureMessage(e, mobileText(
+                    "Не вдалося перевірити відповідь. Спробуйте ще раз.",
+                    "We couldn’t check your answer. Please try again.",
+                ))};
             }
             setIsError(true);
 
@@ -1003,7 +1045,7 @@ export default function Trainer({
     }
 
     async function advanceTranslation() {
-        if (isQuotaLocked) return;
+        if (isQuotaLocked) {showTranslationLimit(Math.max(0, Math.ceil((freeCheckAvailableAt-Date.now())/1000))); return;}
         activeTrainerAnimationRef.current?.animation.emit(TRAINER_ANIMATION_EVENTS.NEXT_SENTENCE);
         const previousSentence = textToTranslate;
         if (exercise) clearCurrentTaskCache();
@@ -1130,6 +1172,7 @@ export default function Trainer({
             setDifficulty(randomDifficulty(nextLevel));
             currentTaskCacheKeyRef.current = cacheKey;
             applyTask(resumedTask);
+            resumeEvaluation(cacheKey, resumedTask);
             setControlsDisabled(false);
             return;
         }
@@ -1277,6 +1320,7 @@ export default function Trainer({
                     onKeyDown={handleKeyDown}
                     locked={isQuotaLocked}
                     account={account}
+                    onSignIn={() => setQuotaLoginOpen(true)}
 
                     taskType={taskType}
                     gapOptions={gapOptions}
@@ -1320,6 +1364,7 @@ export default function Trainer({
                 />
             )}
 
+            {quotaLoginOpen && <LoginModal forceLogin theme={theme} account={account} open onClose={() => {setQuotaLoginOpen(false); void loadAccount();}} />}
             <LimitModal
                 waitTimeSeconds={waitTimeSeconds}
                 isLimitReached={true}

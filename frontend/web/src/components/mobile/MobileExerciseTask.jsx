@@ -3,7 +3,7 @@ import { useEffect, useId, useRef } from "react";
 import { mobileCopy as t } from "./mobileCopy.js";
 
 export default function MobileExerciseTask({ taskText, answer, setAnswer, textareaRef, onKeyDown, onAnswerFocus,
-    exerciseHints, exerciseContext, exerciseActions,
+    exerciseHints, exerciseContext, exerciseActions, quotaStatus,
     isInputDisabled, taskType, gapOptions, gapSelected, setGapSelected, loading,
     checking, buttonText, onMainButtonClick, actionDisabled }) {
     const answerId = useId();
@@ -45,6 +45,7 @@ export default function MobileExerciseTask({ taskText, answer, setAnswer, textar
                 {loading ? "Check answer" : checking ? t("Перевіряємо…", "Checking…") : buttonText}
             </button>
         </div>
+        {quotaStatus}
         {!loading && exerciseActions}
 
     </div>;

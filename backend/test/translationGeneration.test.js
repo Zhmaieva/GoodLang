@@ -986,3 +986,33 @@ test("interactive assessment keeps the evaluation model and uses low reasoning i
     assert.ok(report.ms.dictionary >= 0);
     assert.doesNotMatch(JSON.stringify(report), /goed|додому|feedback/);
 });
+
+
+test("error-free assessments request empty commentary while preserving More natural and diagnostic evidence", async () => {
+    const {evaluateTranslationPractice} = await import("../core/core.js");
+    const exercise = {focus: "grammar", rule: "PRESENT_PERFECT"};
+    for (const [grammar, answer, naturalAnswer] of [
+        ["correct", "I have already finished my work.", "I've already finished my work."],
+        ["untested", "I finished my work already.", ""],
+    ]) {
+        replies.push({meaning: "correct", grammar, feedback: "", naturalAnswer});
+        const result = await evaluateTranslationPractice({exercise, source: "Я вже закінчив роботу.", userEnglish: answer},
+            {verifySample: async () => null});
+        assert.equal(result.meaning, "correct");assert.equal(result.grammar, grammar);
+        assert.equal(result.feedback, "");assert.equal(result.naturalAnswer, naturalAnswer);
+        assert.match(lastPrompt(), /Leave feedback empty for error-free answers, including valid alternatives with an untested target/);
+        assert.match(lastPrompt(), /briefly explain actual errors or uncertainty/);
+        assert.match(lastPrompt(), /An optional naturalAnswer may improve an already correct/);
+        assert.doesNotMatch(lastPrompt(), /feedback.*about actual errors or an untested active target only/);
+    }
+    replies.push({meaning: "correct", grammar: "correct", feedback: "Use the definite article before table.",
+        otherGrammar: [{rule: "ARTICLES", outcome: "incorrect", fragment: "on table", correction: "on the table"}]});
+    const incidental = await evaluateTranslationPractice({exercise, source: "Я поклав її на стіл.", userEnglish: "I have put it on table."},
+        {verifySample: async () => null});
+    assert.equal(incidental.meaning, "correct");assert.equal(incidental.otherGrammar[0].rule, "ARTICLES");
+    assert.equal(incidental.feedback, "Use the definite article before table.");
+    replies.push({meaning: "uncertain", grammar: "untested", feedback: "Please clarify the intended meaning."});
+    const uncertain = await evaluateTranslationPractice({exercise, source: "Я вже закінчив роботу.", userEnglish: "Done that thing."},
+        {verifySample: async () => null});
+    assert.equal(uncertain.meaning, "uncertain");assert.equal(uncertain.feedback, "Please clarify the intended meaning.");
+});

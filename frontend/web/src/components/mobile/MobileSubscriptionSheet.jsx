@@ -35,7 +35,7 @@ export default function MobileSubscriptionSheet({ title, account, loading, price
                 {loading ? t("Відкриваємо…", "Opening…") : t("Оформити підписку", "Subscribe")}
             </button>
             <button type="button" className="gl-text-button gl-flow-secondary" disabled={loading} onClick={onSignIn}>
-                {account?.email ? t("Увійти в інший акаунт", "Use another account") : t("Уже маєте акаунт? Увійти", "Already have an account? Sign in")}
+                {account?.email ? t("Увійти в інший акаунт", "Use another account") : isLimitReached ? "Sign in to unlock 3 more free checks" : t("Уже маєте акаунт? Увійти", "Already have an account? Sign in")}
             </button>
         </div>}>
         <div hidden={isPaying}>

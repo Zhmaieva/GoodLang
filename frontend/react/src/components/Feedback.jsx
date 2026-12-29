@@ -1,6 +1,7 @@
+import {hasDistinctNaturalAnswer} from '../../../resources/naturalAnswer.mjs';
 import React from 'react';
 import {ScrollView, StyleSheet, Text, View} from 'react-native';
-import {Body, Button, Card, Divider, Icon, IconButton} from './ui';
+import {Body, Button, Card, Divider, Icon} from './ui';
 import {colors as c, fonts} from '../theme';
 import {feedbackPresentation, highlightedRuns} from '../services/presentation.mjs';
 function CorrectedText({text, answer, notes}) {
@@ -11,12 +12,12 @@ function CorrectedText({text, answer, notes}) {
     }));
     return <Body selectable style={styles.correctSentence}>{runs.map((run, index) => <Text key={index} style={run.kind && {fontFamily: fonts.bold}}>{run.text}</Text>)}</Body>;
 }
-export default function Feedback({state, controller, speech, onRetry}) {
+export default function Feedback({state, controller, onRetry}) {
     const {assessment, task, answer} = state;
     const {accepted, notes, feedback, title} = feedbackPresentation(assessment, task.exercise);
     const naturalAnswer = assessment.naturalAnswer?.trim();
-    const natural = naturalAnswer && naturalAnswer !== answer.trim()
-        && (accepted || naturalAnswer !== assessment.correctAnswer?.trim());
+    const natural = accepted ? hasDistinctNaturalAnswer(naturalAnswer, answer)
+        : hasDistinctNaturalAnswer(naturalAnswer, answer, assessment.correctAnswer);
     return <View style={{flex: 1}} testID="answer-feedback">
         <ScrollView style={{flex: 1}} showsVerticalScrollIndicator={false}><Card style={styles.content} testID="feedback-card">
             {!!task.exercise.context && <Body ui muted style={styles.original}>{task.exercise.context}</Body>}
@@ -38,9 +39,6 @@ export default function Feedback({state, controller, speech, onRetry}) {
             {natural && <View style={styles.block}>
                 <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
                     <Body ui weight="semibold" style={styles.correctLabel}>MORE NATURAL</Body>
-                    {speech && <IconButton name="volume-medium-outline" size={20} label="Listen to a more natural translation" onPress={() => {
-                        speech.stop(); speech.speak(naturalAnswer, {language: 'en-US', rate: 0.9});
-                    }} />}
                 </View>
                 <CorrectedText text={naturalAnswer} answer={answer} notes={[]} />
             </View>}
@@ -53,7 +51,6 @@ export default function Feedback({state, controller, speech, onRetry}) {
                     {note.fragment && note.correction ? ' → ' : ''}<Text style={{fontFamily: fonts.uiSemibold}}>{note.correction}</Text>
                     {note.explanation ? `${note.fragment || note.correction ? ' — ' : ''}${note.explanation}` : ''}</Body>
             </View>)}{!!feedback && <Body ui muted style={styles.note}>{feedback}</Body>}</>}
-            {!accepted && assessment.queuedPhrasalVerb && <Body ui muted style={styles.note}>The phrasal verb “{task.exercise.target?.word}” was added to Vocabulary → Needs practice.</Body>}
         </Card></ScrollView>
         <View style={styles.actions}>{!accepted && !assessment.revealed && <Button secondary onPress={onRetry || (() => controller.retry())} style={{flex: 1, paddingHorizontal: 10}}>Try again</Button>}
             <Button testID="continue" onPress={() => controller.continue()} style={{flex: 1, paddingHorizontal: 10}}>Continue</Button>

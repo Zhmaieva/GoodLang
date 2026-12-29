@@ -433,10 +433,10 @@ export async function callManageSubscriptionApi() {
         }
     });
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
 
     if (!res.ok) {
-        throw new Error("Server error: " + res.status);
+        throw Object.assign(new Error(data?.error || data?.message || "Could not open billing management. Please try again."), {status: res.status, code: data?.code});
     }
 
     // backend should return: { url: "https://billing.stripe.com/..." }

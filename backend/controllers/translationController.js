@@ -1,3 +1,4 @@
+import {publicFreePracticeQuota} from '../core/freePracticeLimits.js';
 import {createAssessmentTiming, measureAssessmentStage} from "../core/assessmentTiming.js";
 import {backgroundTasks} from "../core/backgroundTasks.js";
 import {getVerifiedInitialTranslationSample} from "../../shared/initialTranslationTask.mjs";
@@ -235,12 +236,14 @@ export const translationsController = {
             const availability = await measureAssessmentStage(timing, "quota_check", () => checkLimit(req.user.id, true));
             if (!availability.allowed) return send(429, {...availability, message: "Free translation limit reached."});
             const assessment = await measureAssessmentStage(timing, "assessment", () => evaluate({id, answer, timing}));
+            let quota = availability;
             if (assessment.meaning !== "uncertain") {
                 const remaining = await measureAssessmentStage(timing, "quota_consume", () => checkLimit(req.user.id, false));
                 if (!remaining.allowed) return send(429, {...remaining, message: "Free translation limit reached."});
-                await measureAssessmentStage(timing, "usage", () => recordUsage(req.user.id, 0));
+                quota = remaining;
+                if (!remaining.usageRecorded) await measureAssessmentStage(timing, "usage", () => recordUsage(req.user.id, 0));
             }
-            return send(200, {assessment, allowed: true});
+            return send(200, {assessment, allowed: true, ...publicFreePracticeQuota(quota)});
         } catch (error) {timing?.finish(res); next(error);}
     },
 
@@ -285,19 +288,21 @@ export const translationsController = {
                     userLocale, getModel: () => selectRuntimeModelForAccount(accountId), avoidSentence, practice: practiceData,
                     vocabularyWord: practiceData.target?.word || vocabularyWord || null});
                 return send(200, {...task, isAnswerCorrect: false, correctAnswer: "", tipIfWrong: "", score: 0,
-                    skip: currentSkip + 1, allowed: true, waitTimeSeconds: 0});
+                    skip: currentSkip + 1, allowed: true, waitTimeSeconds: 0, ...publicFreePracticeQuota(availability)});
             }
             const assessment = await measureAssessmentStage(timing, "assessment", () => evaluate({exercise: practiceData, source: textToTranslate,
                 userEnglish: translation, locale: userLocale, timing}));
+            let quota = availability;
             if (!skipCoach && assessment.meaning !== "uncertain") {
-                const {allowed, waitTimeSeconds} = await measureAssessmentStage(timing, "quota_consume", () => checkLimit(accountId, false));
-                if (!allowed) return send(429, {waitTimeSeconds, message: "Free translation limit reached."});
+                quota = await measureAssessmentStage(timing, "quota_consume", () => checkLimit(accountId, false));
+                const {allowed, waitTimeSeconds} = quota;
+                if (!allowed) return send(429, {...publicFreePracticeQuota(quota), waitTimeSeconds, message: "Free translation limit reached."});
                 // Quota/usage accounting stays synchronous to preserve limit enforcement.
-                await measureAssessmentStage(timing, "usage", () => recordUsage(accountId, 0));
+                if (!quota.usageRecorded) await measureAssessmentStage(timing, "usage", () => recordUsage(accountId, 0));
                 if (practiceData.focus === "grammar") background.run("Save marathon assessment progress",
                     () => saveProgress(accountId, practiceData.rule), {key: `marathon:${accountId}`});
             }
-            return send(200, {assessment, allowed: true, waitTimeSeconds: 0, skip: currentSkip + 1});
+            return send(200, {assessment, allowed: true, waitTimeSeconds: 0, skip: currentSkip + 1, ...publicFreePracticeQuota(quota)});
         } catch (error) {
             if (error?.code === "AI_PRACTICE_PAIR") return send(422, {code: error.code, message: error.message});
             timing?.finish(res);

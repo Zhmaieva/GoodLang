@@ -1,4 +1,6 @@
+import {freeChecksLabel, canUnlockRegistrationChecks, REGISTRATION_CHECKS_LABEL} from '../../../../resources/freePracticeQuota.mjs';
 import SentenceSkeleton from "./SentenceSkeleton.jsx";
+import {Lightbulb} from "../IonicIcons.jsx";
 import IonicText from "../IonicText.jsx";
 import {FONT_WEIGHTS} from "../../../../../shared/fontFamily.js";
 import { useEffect, useMemo, useState } from "react";
@@ -85,6 +87,7 @@ export default function TaskCard({
                                      locked = false,
                                      waitTimeSeconds = 0,
                                      account,
+                                     onSignIn,
                                      actionDisabled = false,
                                      reviewing = false,
 
@@ -150,6 +153,11 @@ export default function TaskCard({
         return `${hh}:${mm}:${ss}`;
     };
 
+    const quotaLabel = freeChecksLabel(account);
+    const quotaStatus = !loading && !actionDisabled && !reviewing && <div className="gl-free-checks-status">
+        {!locked && quotaLabel && <span>{quotaLabel}</span>}
+        {canUnlockRegistrationChecks(account) && onSignIn && <button type="button" className="gl-text-button" onClick={onSignIn}>{REGISTRATION_CHECKS_LABEL}</button>}
+    </div>;
     const isLockedNow = locked;
     const isActionBusy = loading || actionDisabled;
     const isCheckingAnswer = actionDisabled && !loading && !isLockedNow;
@@ -164,11 +172,12 @@ export default function TaskCard({
         ? t(...vocabularyExerciseInstruction({focus: exerciseFocus, target: exerciseTarget})) : grammarHint.required
         ? <span data-grammar-cue="required">Use <strong>{grammarHint.construction}</strong></span>
         : null;
-    const hintDescription = cleanHint || (!grammarHint.required && grammarHint.construction ? `Use ${grammarHint.construction}` : "");
+    const hintDescription = grammarHint.required ? "" : cleanHint || (grammarHint.construction ? `Use ${grammarHint.construction}` : "");
     const hintResetKey = `${taskText}:${targetRule || ""}:${exerciseVariantId || ""}:${hintDescription}`;
     const exerciseHints = !loading && (grammarInstruction || hintDescription) && (
         <div className="gl-task-hints">
             {grammarInstruction && <div className="gl-task-cue">
+                <Lightbulb size={19} aria-hidden="true" />
                 <span>{typeof grammarInstruction === "string" ? grammarInstruction.replace(/\.$/, "") : grammarInstruction}</span>
             </div>}
             {hintDescription && <ExerciseHint key={hintResetKey} open={isCompact ? openHintKey === hintResetKey : undefined}
@@ -339,7 +348,7 @@ export default function TaskCard({
         const noAnswer = taskType === "gap" ? gapSelected === null : !answer.trim();
         return <MobileExerciseTask taskText={taskText} answer={answer} setAnswer={setAnswer}
             exerciseHints={exerciseHints}
-            exerciseContext={exerciseContext} exerciseActions={exerciseActions}
+            exerciseContext={exerciseContext} exerciseActions={exerciseActions} quotaStatus={quotaStatus}
             textareaRef={textareaRef} onKeyDown={onKeyDown} onAnswerFocus={() => setOpenHintKey(null)} isInputDisabled={isInputDisabled}
             taskType={taskType} gapOptions={gapOptions} gapSelected={gapSelected} setGapSelected={setGapSelected}
             loading={loading} checking={isCheckingAnswer} buttonText={buttonText} onMainButtonClick={onMainButtonClick}
@@ -457,6 +466,7 @@ export default function TaskCard({
 
                     {exerciseActions}
                 </div>
+                {quotaStatus}
             </div>
         </div>
     );

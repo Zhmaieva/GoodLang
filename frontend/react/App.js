@@ -3,7 +3,6 @@ import {ActivityIndicator, AppState, Text, View} from 'react-native';
 import {StatusBar} from 'expo-status-bar';
 import {useFonts} from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
-import * as Speech from 'expo-speech';
 import {openBrowserAsync} from 'expo-web-browser';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
@@ -35,7 +34,7 @@ export default function App() {
     }, []);
     useEffect(() => {if (fontsLoaded || fontError) void SplashScreen.hideAsync().catch(() => {});}, [fontsLoaded, fontError]);
     return <SafeAreaProvider><StatusBar style="dark" />
-        {fontsLoaded ? <GoodLangNative controller={appController} api={api} speech={Speech} browser={openBrowserAsync} />
+        {fontsLoaded ? <GoodLangNative controller={appController} api={api} browser={openBrowserAsync} />
             : <View style={{flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center'}}>
                 {fontError ? <Text style={{padding: 30, color: colors.text}}>GoodLang could not load its fonts. Please restart the app.</Text>
                     : <ActivityIndicator color={colors.accent} />}</View>}

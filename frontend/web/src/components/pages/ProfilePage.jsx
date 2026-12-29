@@ -522,9 +522,9 @@ export default function ProfilePage({ theme }) {
                     shadowOffset={0}
                     style={billingPrimaryButtonStyle}
                     disabled={billingLoading}
-                    onClick={openBillingPortal}
+                    onClick={account?.canManageSubscription === false ? () => window.location.assign('mailto:goodlang.app@gmail.com?subject=GoodLang%20billing') : openBillingPortal}
                 >
-                    {billingLoading ? "Opening..." : "Manage subscription"}
+                    {billingLoading ? "Opening..." : account?.canManageSubscription === false ? "Contact support" : "Manage subscription"}
                 </Button>
                 {billingError && <p style={billingErrorStyle}>{billingError}</p>}
             </ProfileDialog>

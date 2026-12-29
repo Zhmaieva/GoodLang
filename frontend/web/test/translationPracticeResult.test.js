@@ -162,3 +162,18 @@ test("accepted meaning still shows feedback for actual errors and for uncertain 
     assert.match(uncertain, /Please clarify this translation/);
     assert.match(uncertain, /Needs another check/);
 });
+
+test("More natural omits punctuation, spacing and case duplicates of accepted or corrected translations", () => {
+    for (const isMobile of [true, false]) {
+        const answer = 'I am already used to cold coffee';
+        for (const naturalAnswer of [answer + '.', '  I AM ALREADY USED TO COLD COFFEE! ', 'I am  already used to cold coffee…']) {
+            const html = renderToStaticMarkup(createElement(Result, {isMobile, answer, source:'Я вже звик до холодної кави.',
+                exercise:{focus:'grammar',rule:'BE_USED_TO'},assessment:{meaning:'correct',grammar:'correct',naturalAnswer}}));
+            assert.doesNotMatch(html, /gl-answer-result-section is-natural/);
+            assert.match(html, /Accepted/);
+        }
+        const corrected = renderToStaticMarkup(createElement(Result, {isMobile, answer:'I already use to cold coffee',
+            exercise:{focus:'grammar',rule:'BE_USED_TO'},assessment:{meaning:'correct',grammar:'incorrect',correctAnswer:answer,naturalAnswer:answer+'.'}}));
+        assert.doesNotMatch(corrected, /gl-answer-result-section is-natural/);
+    }
+});

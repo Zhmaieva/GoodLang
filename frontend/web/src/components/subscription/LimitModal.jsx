@@ -626,7 +626,7 @@ export default function LimitModal({
                                     }}
                                     disabled={loading}
                                 >
-                                    {account?.email ? "Sign in with another account" : "Sign in or sign up"}
+                                    {account?.email ? "Sign in with another account" : isLimitReached ? "Sign in to unlock 3 more free checks" : "Sign in or sign up"}
                                 </Button>
                             </div>
                         </div>

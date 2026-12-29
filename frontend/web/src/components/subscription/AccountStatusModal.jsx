@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { callManageSubscriptionApi } from "../../services/api.js";
 import LoginModal from "./LoginModal.jsx";
 import { fmtDate } from "../pages/analyticsLogic.js";
@@ -14,22 +14,30 @@ import { mobileCopy as t } from "../mobile/mobileCopy.js";
 export default function AccountStatusModal({ accountInfo, theme, open, onClose, status, title }) {
     const [loginModalOpen, setLoginModalOpen] = useState(false);
     const [manageLoading, setManageLoading] = useState(false);
-    const [account] = useState(accountInfo);
+    const account = accountInfo;
+    const [manageError, setManageError] = useState("");
+    const [portalUnavailable, setPortalUnavailable] = useState(false);
+    useEffect(() => {if (open) {setManageError(""); setPortalUnavailable(false);}}, [open, accountInfo]);
+    const billingEligible = !marathonService.isInMarathon() && (status === "paid" || status === "attention") && !account?.isTrial;
+    const canManage = billingEligible && account?.canManageSubscription !== false && !portalUnavailable;
+    const contactSupport = () => window.location.assign('mailto:goodlang.app@gmail.com?subject=GoodLang%20billing');
     const isMobile = useMobileLayout();
 
     const onManage = async () => {
         if (manageLoading) return;
 
         setManageLoading(true);
+        setManageError("");
         try {
             const { url } = await callManageSubscriptionApi();
             if (!url) throw new Error("Subscription management URL was not returned");
             window.location.assign(url);
-            setManageLoading(false);
         } catch (e) {
-            console.error("Failed to open subscription management", e);
-            setManageLoading(false);
-        }
+            if (e.code === "BILLING_PORTAL_UNAVAILABLE") setPortalUnavailable(true);
+            setManageError(e.code === "BILLING_PORTAL_UNAVAILABLE"
+                ? "Online billing management is not available for this account. Contact goodlang.app@gmail.com for help."
+                : "We couldn’t open billing management. Try again, or contact goodlang.app@gmail.com for help.");
+        } finally {setManageLoading(false);}
     };
 
     const titleMap = {
@@ -44,7 +52,7 @@ export default function AccountStatusModal({ accountInfo, theme, open, onClose, 
             ? "Free account"
         : marathonService.isInMarathon()
             ? "7-day marathon. Subscription ends when the marathon finishes or if you drop out."
-            : "Monthly subscription";
+            : canManage ? "Monthly subscription" : "Paid access";
 
     const primaryButtonStyle = {
         justifyContent: "center",
@@ -63,18 +71,18 @@ export default function AccountStatusModal({ accountInfo, theme, open, onClose, 
     };
 
     if (isMobile) {
-        const canManage = !marathonService.isInMarathon() && (status === "paid" || status === "attention") && !account?.isTrial;
         const mobileSubtitle = account?.isTrial ? `${t("Пробний період до", "Trial ends on")} ${fmtDate(account.trialEndsOn)}`
             : status === "free" ? t("Безкоштовний акаунт", "Free account")
                 : marathonService.isInMarathon() ? t("Марафон на 7 днів. Підписка діє до його завершення або виходу з марафону.", "7-day marathon. Your subscription ends when the marathon finishes or if you leave it.")
-                    : t("Щомісячна підписка", "Monthly subscription");
+                    : canManage ? "Monthly subscription" : "Paid access";
         return <MobileSheet open={open} title={title || (status === "attention" ? t("Підписка завершується", "Subscription expiring")
             : status === "free" ? t("Ваш план", "Your plan") : t("Підписка активна", "You're subscribed"))}
             onClose={onClose} dismissible={!manageLoading} className="gl-subscription-sheet"
-            footer={<button type="button" className="gl-primary" disabled={manageLoading} onClick={canManage ? onManage : onClose}>
-                {manageLoading ? t("Відкриваємо…", "Opening…") : canManage ? t("Керувати підпискою", "Manage subscription") : t("Готово", "Done")}
+            footer={<button type="button" className="gl-primary" disabled={manageLoading} onClick={canManage ? onManage : billingEligible ? contactSupport : onClose}>
+                {manageLoading ? t("Відкриваємо…", "Opening…") : canManage ? t("Керувати підпискою", "Manage subscription") : billingEligible ? "Contact support" : t("Готово", "Done")}
             </button>}>
             <p className="gl-flow-description">{mobileSubtitle}</p>
+            {manageError && <p role="alert" style={{color: theme.error || '#bd432f'}}>{manageError}</p>}
             {status !== "free" && <SubscriptionBenefits items={[
                 ["Необмежені завдання", "Unlimited tasks"], ["Синхронізація прогресу", "Cloud progress sync"],
                 ["Доступ з усіх пристроїв", "Access from all devices"], ["Пріоритетна підтримка", "Priority support"],
@@ -156,7 +164,8 @@ export default function AccountStatusModal({ accountInfo, theme, open, onClose, 
                         gap: "12px",
                     }}
                 >
-                    {!marathonService.isInMarathon() && (status === "paid" || status === "attention") && !account?.isTrial && (
+                    {manageError && <p role="alert" style={{margin: 0, color: theme.error || '#bd432f'}}>{manageError}</p>}
+                    {billingEligible && (
                         <Button
                             variant="offset"
                             compact
@@ -165,9 +174,9 @@ export default function AccountStatusModal({ accountInfo, theme, open, onClose, 
                             shadowOffset={0}
                             style={primaryButtonStyle}
                             disabled={manageLoading}
-                            onClick={onManage}
+                            onClick={canManage ? onManage : contactSupport}
                         >
-                            {manageLoading ? "Opening..." : "Manage subscription"}
+                            {manageLoading ? "Opening..." : canManage ? "Manage subscription" : "Contact support"}
                         </Button>
                     )}
                 </div>

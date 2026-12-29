@@ -99,3 +99,25 @@ test("campaign AI checks use the same low effort as ordinary practice",async()=>
     await evaluate({...input,timing:cachedTiming});cachedTiming.finish({});
     assert.equal(report.path,"cached_assessment");assert.equal(report.ms.ai,undefined);
 });
+
+
+test("campaign accepts empty feedback for correct answers and preserves natural alternatives and error explanations", async () => {
+    const outputs = [
+        {meaning: "correct", grammar: "correct", feedback: "", naturalAnswer: "My phone died."},
+        {meaning: "correct", grammar: "incorrect", feedback: "Use the past participle died.", correctAnswer: "My phone has died."},
+        {meaning: "incorrect", grammar: "correct", feedback: "", correctAnswer: "My phone died."},
+    ];
+    let payload;
+    const evaluate = createCampaignEvaluator({cache: cacheFor("empty-feedback.json"), client: () => ({responses: {create: async request => {
+        payload = request; return {output_text: JSON.stringify(outputs.shift())};
+    }}})});
+    const accepted = await evaluate({id: "phone-battery", answer: "My mobile battery is completely flat."});
+    assert.equal(accepted.meaning, "correct");assert.equal(accepted.feedback, "");
+    assert.equal(accepted.naturalAnswer, "My phone died.");
+    assert.match(payload.input[0].content[0].text, /Leave feedback empty for error-free answers/);
+    const incorrect = await evaluate({id: "phone-battery", answer: "My phone has die."});
+    assert.equal(incorrect.grammar, "incorrect");assert.equal(incorrect.feedback, "Use the past participle died.");
+    assert.equal(incorrect.correctAnswer, "My phone has died.");
+    const unexplainedError = await evaluate({id: "phone-battery", answer: "My phone is fully charged."});
+    assert.equal(unexplainedError.meaning, "uncertain", "A diagnosed error still requires an explanation");
+});

@@ -1,4 +1,5 @@
-import {useEffect, useRef, useState} from "react";
+import {hasDistinctNaturalAnswer} from '../../../../resources/naturalAnswer.mjs';
+import {useEffect} from "react";
 import IonicText from "../IonicText.jsx";
 import {ArrowRight, BookOpen, Check, TextAa} from "../IonicIcons.jsx";
 import "../training/translationPractice.css";
@@ -31,44 +32,6 @@ function HighlightedAnswer({answer, notes}) {
     return parts;
 }
 
-function PronounceButton({text}) {
-    const [speaking, setSpeaking] = useState(false);
-    const utteranceRef = useRef(null);
-    const supported = typeof window !== "undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
-
-    useEffect(() => () => {
-        if (utteranceRef.current) {
-            utteranceRef.current.onend = null;
-            utteranceRef.current.onerror = null;
-            window.speechSynthesis.cancel();
-        }
-    }, []);
-
-    if (!supported) return null;
-    const toggle = () => {
-        window.speechSynthesis.cancel();
-        if (speaking) {utteranceRef.current = null; setSpeaking(false); return;}
-        const utterance = new window.SpeechSynthesisUtterance(text);
-        utterance.lang = "en-US";
-        utterance.rate = 0.9;
-        utterance.onend = utterance.onerror = () => {
-            if (utteranceRef.current !== utterance) return;
-            utteranceRef.current = null;
-            setSpeaking(false);
-        };
-        utteranceRef.current = utterance;
-        setSpeaking(true);
-        window.speechSynthesis.speak(utterance);
-    };
-    const label = speaking ? "Stop pronunciation" : "Listen to a more natural translation";
-    return <button type="button" className="gl-answer-pronounce" aria-label={label} title={label} aria-pressed={speaking} onClick={toggle}>
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M11 4 6 8H3v8h3l5 4V4Z" />
-            <path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" />
-        </svg>
-    </button>;
-}
-
 // One responsive feedback card for desktop and Expo WebView.
 export default function MobileAnswerFeedback({source, context, answer = "", correctAnswer, naturalAnswer,
     revealed, notes = [], feedback, notice, pending, disabled, onContinue, onRetry, children,
@@ -91,7 +54,6 @@ export default function MobileAnswerFeedback({source, context, answer = "", corr
     const row = (label, content, kind, lang) => <div className={`gl-answer-result-section is-${kind}`}>
         <div className="gl-answer-row-heading">
             <h2 className="gl-answer-row-label">{kind === "accepted" && <Check size="inline" />}{label}</h2>
-            {kind === "natural" && <PronounceButton text={naturalAnswer} />}
         </div>
         <div className="gl-answer-row-content">
             {kind === "original" && context && <p className="gl-answer-context" dir="auto">{context}</p>}
@@ -99,7 +61,7 @@ export default function MobileAnswerFeedback({source, context, answer = "", corr
         </div>
     </div>;
     const displayedAnswer = isAccepted ? answer : correctAnswer || answer;
-    const hasNatural = naturalAnswer?.trim() && naturalAnswer.trim() !== displayedAnswer.trim();
+    const hasNatural = hasDistinctNaturalAnswer(naturalAnswer, answer, displayedAnswer);
     const hasNotes = (!revealed && notes.length > 0) || feedback || notice || pending || children;
     return <section className={`gl-answer-result gl-answer-feedback ${className}`} aria-label="Answer feedback" aria-live="polite" aria-busy={pending}>
         <div className="gl-answer-result-scroll">

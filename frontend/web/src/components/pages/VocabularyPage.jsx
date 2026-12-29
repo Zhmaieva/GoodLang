@@ -1,3 +1,4 @@
+import {matchesVocabularySearch} from '../../../../resources/vocabularySearch.mjs';
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {MagnifyingGlass, Stack} from "../IonicIcons.jsx";
 import AppShell from "../AppShell.jsx";
@@ -103,11 +104,9 @@ export default function VocabularyPage({theme}) {
 
     const summary = useMemo(() => buildLocalVocabularySummary(words), [words]);
     const filteredWords = useMemo(() => {
-        const search = query.trim().toLocaleLowerCase();
         const filtered = words.filter((word) => matchesCatalogueLevel(word.level, filterLevel)
             && (!weakOnly || displayStatus(word) === "needsPractice")
-            && (!search || [word.word, word.meaning, getVocabularyTranslation(word, locale)]
-                .some((value) => String(value ?? "").toLocaleLowerCase().includes(search))));
+            && matchesVocabularySearch(word.word, getVocabularyTranslation(word, locale), query));
         return filtered.sort((a, b) => {
             const order = sortKey === "status" ? STATUS_ORDER[displayStatus(a)] - STATUS_ORDER[displayStatus(b)]
                 : sortKey === "name" ? 0 : (LEVEL_ORDER[String(a.level).toUpperCase()] ?? 999) - (LEVEL_ORDER[String(b.level).toUpperCase()] ?? 999);

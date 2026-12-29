@@ -50,24 +50,7 @@
 .gl-answer-feedback .gl-answer-result-section.is-natural { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 18px; }
 .gl-answer-feedback .is-natural .gl-answer-sentence { color: #4b4c48; font-size: 22px; font-weight: 500; line-height: 1.45; }
 .gl-answer-feedback .gl-answer-context { margin: 0 0 8px; color: var(--muted-text); font: 400 15px/1.5 var(--gl-font-label); }
-.gl-answer-feedback .gl-answer-pronounce {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 36px;
-    height: 36px;
-    margin: -8px 0;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    color: var(--muted-text);
-    cursor: pointer;
-}
-.gl-answer-feedback .gl-answer-pronounce:hover,
-.gl-answer-feedback .gl-answer-pronounce[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
-.gl-answer-feedback .gl-answer-pronounce:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 .gl-answer-feedback .gl-answer-result-notes { display: grid; gap: 20px; margin-top: 24px; border-top: 1px solid var(--border); padding-top: 22px; }
 .gl-answer-feedback .gl-answer-result-note { display: grid; gap: 8px; align-items: start; }
 .gl-answer-feedback .gl-answer-badge { justify-self: start; display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border: 1px solid transparent; border-radius: 999px; font: 600 12px/1.4 var(--gl-font-label); }

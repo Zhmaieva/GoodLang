@@ -1,3 +1,4 @@
+import {hasDistinctNaturalAnswer} from '../../../../resources/naturalAnswer.mjs';
 import IonicText from "../IonicText.jsx";
 import { useEffect } from "react";
 import { RULE_LABELS } from "../../utils/rules.js";
@@ -78,14 +79,7 @@ function renderInlineMarkdown(value) {
     return parts;
 }
 
-function normalizeAnswer(value) {
-    return String(value ?? "")
-        .trim()
-        .toLowerCase()
-        .replace(/[’]/g, "'")
-        .replace(/[.!?]+$/u, "")
-        .replace(/\s+/g, " ");
-}
+
 
 function normalizeRuleSearchText(value) {
     return String(value ?? "")
@@ -220,9 +214,7 @@ export default function ResultCard({
     const primaryRuleLabel = RULE_LABELS[primaryRule] || "this rule";
     const answerToShow = String(correctAnswer || (isCorrect ? userAnswer : "")).trim();
     const naturalAnswerText = String(naturalAnswer ?? "").trim();
-    const hasNaturalAnswer = isCorrect
-        && naturalAnswerText
-        && normalizeAnswer(naturalAnswerText) !== normalizeAnswer(answerToShow);
+    const hasNaturalAnswer = isCorrect && hasDistinctNaturalAnswer(naturalAnswerText, userAnswer, answerToShow);
     const explanationText = cleanHint || (
         isCorrect
             ? `Great job. You used ${primaryRuleLabel} correctly.`

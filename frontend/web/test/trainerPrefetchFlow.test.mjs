@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+import {build} from 'esbuild';
+const require=createRequire(import.meta.url);
+const {default:puppeteer}=await import(require.resolve('../../../backend/node_modules/puppeteer/lib/esm/puppeteer/puppeteer.js'));
+const bundle=await build({stdin:{resolveDir:fileURLToPath(new URL('../',import.meta.url)),loader:'jsx',contents:`
+import React from'react';import{createRoot}from'react-dom/client';import Trainer from'./src/components/training/Trainer.jsx';import{getTrainingLevel}from'./src/services/trainingDirector.js';
+localStorage.setItem('localization','uk-UA');localStorage.setItem('cookieConsent','accepted');
+window.__events=[];window.__generations=0;window.__checks=0;window.__finishGeneration={};window.__finishCheck=null;window.__calibration=()=>getTrainingLevel().isCalibration;
+function App(){const[route,setRoute]=React.useState('practice');window.__navigate=setRoute;return route==='practice'?<Trainer freeTraining nextLevel="managed" theme={{text:'#1c1c1a',dark:'#1c1c1a'}}/>:<p>{route}</p>;}createRoot(document.getElementById('root')).render(<App/>);
+`},bundle:true,write:false,format:'iife',jsx:'automatic',loader:{'.css':'empty','.svg':'text','.txt':'text','.woff2':'dataurl'},define:{'import.meta.env':'{}'},plugins:[{name:'mock-paid-services-and-decoration',setup(b){
+ b.onLoad({filter:/services\/api\.js$/},()=>({contents:`
+export const callAccountInfoApi=async()=>({status:'paid',email:'qa@example.test'});export const callAccountVerifyApi=async()=>({});export const callDataSyncApi=async()=>({isSuccess:true});
+export function callTranslateAPI(params){
+ if(params.textToTranslate){const n=++window.__checks;window.__events.push('check:'+n);return new Promise(resolve=>{window.__finishCheck=()=>resolve({allowed:true,assessment:{meaning:'correct',grammar:params.practice.focus==='grammar'?'correct':'untested',word:params.practice.focus==='word'?'correct':'untested',otherGrammar:[{rule:'ARTICLES',outcome:'incorrect',fragment:'home',correction:'the home'}],usedWords:[],otherWords:[]}});});}
+ const n=++window.__generations;window.__events.push('generate:'+n);return new Promise(resolve=>{window.__finishGeneration[n]=()=>resolve({allowed:true,textToTranslate:'Підготовлене речення '+n+'.',rules:params.rules,exercise:{...params.practice,id:'prepared-'+n,level:params.level,examples:['I went home.']},hint:'Past Simple: go → went.',skip:params.skip+1});});
+}`,loader:'js'}));
+ b.onLoad({filter:/marathonService\.js$/},()=>({contents:`export const readAccountInfoFromLS=()=>({status:'paid'});export const marathonService={isInMarathon:()=>false,isMarathonView:async()=>false,isMarathonViewSync:()=>false};`,loader:'js'}));
+ b.onLoad({filter:/gaService\.js$/},()=>({contents:'export const ensureAnalytics=()=>{};export const trackMetaCustomEvent=()=>{};export const trackPageView=()=>{};',loader:'js'}));
+ b.onLoad({filter:/logger\.js$/},()=>({contents:'export const logInfo=()=>{};export const logWarning=()=>{};export const logError=()=>{};',loader:'js'}));
+ b.onLoad({filter:/minimumEvaluationDuration\.mjs$/},()=>({contents:'export const withMinimumEvaluationDuration=fn=>fn();',loader:'js'}));
+ b.onLoad({filter:/shakespeareAnimation\.js$/},()=>({contents:`export const TRAINER_ANIMATION_EVENTS={START:'start',NEXT_SENTENCE:'next'};export const TRAINER_ANIMATION_PENDING_KEY='animation';export const createShakespeareTrainerAnimation=()=>({skeleton:{},animation:{reset(){},render(){},emit(){}}});`,loader:'js'}));
+ b.onLoad({filter:/busAnimation\.js$/},()=>({contents:'export const createBusTrainerAnimation=()=>({skeletons:{},animation:{reset(){},render(){},emit(){}}});',loader:'js'}));
+ b.onLoad({filter:/FrogEvaluationAnimation\.jsx$/},()=>({contents:'export default function Frog({active}){return active?<div data-testid="checking-frog">Checking</div>:null;}',loader:'jsx'}));
+ b.onLoad({filter:/(SkeletalAnimation|CookieConsentModal|MarathonInfoModal|LimitModal|TermsOfUseModal|LoginModal)\.jsx$/},()=>({contents:'export default function Decoration(){return null;}',loader:'jsx'}));
+}}]});
+for(const width of [390,1280])test(`actual Trainer ${width}px: calibration prepares on display and continuous practice consumes ready and pending choices`,async()=>{
+const browser=await puppeteer.launch({headless:true,args:['--no-sandbox']});
+try{
+ const page=await browser.newPage();await page.setViewport({width,height:900});const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ await page.setRequestInterception(true);page.on('request',req=>req.isNavigationRequest()?req.respond({status:200,contentType:'text/html',body:'<div id="root"></div>'}):req.abort());
+ await page.goto('https://goodlang.test');await page.addScriptTag({content:bundle.outputFiles[0].text});
+ await page.waitForSelector('textarea');assert.equal(await page.evaluate(()=>window.__calibration()),true);
+ await page.waitForFunction(()=>window.__generations===1,{timeout:3000});
+ assert.deepEqual(await page.evaluate(()=>window.__events),['generate:1'],'Preparation begins before typing or checking, including calibration');
+ await page.evaluate(()=>window.__finishGeneration[1]());
+ const click=label=>page.evaluate(label=>Array.from(document.querySelectorAll('button')).find(el=>el.textContent.trim()===label).click(),label);
+ await page.type('textarea','I went home.');await click('Check answer');await page.waitForFunction(()=>window.__checks===1);
+ assert.equal(await page.evaluate(()=>window.__generations),1,'Checking shares the existing ready task');
+ await page.evaluate(()=>window.__finishCheck());await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(el=>el.textContent.trim()==='Continue'));
+ await click('Continue');await page.waitForFunction(()=>document.querySelector('textarea')&&document.body.textContent.includes('Підготовлене речення 1.'));
+ await page.waitForFunction(()=>window.__generations===2);assert.deepEqual(await page.evaluate(()=>window.__events),['generate:1','check:1','generate:2']);
+ await page.type('textarea','I went home.');await click('Check answer');await page.waitForFunction(()=>window.__checks===2);
+ await page.evaluate(()=>window.__finishCheck());await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(el=>el.textContent.trim()==='Continue'));
+ await click('Continue');await page.waitForSelector('.gl-sentence-skeleton');
+ assert.equal(await page.evaluate(()=>window.__generations),2,'Continue waits for the original pending task without regeneration');
+ await page.evaluate(()=>window.__finishGeneration[2]());await page.waitForFunction(()=>document.body.textContent.includes('Підготовлене речення 2.'));
+ await page.waitForFunction(()=>window.__generations===3);
+ assert.deepEqual(await page.evaluate(()=>window.__events),['generate:1','check:1','generate:2','check:2','generate:3']);assert.deepEqual(errors,[]);
+}finally{await browser.close();}
+});
+
+for(const width of [390,1280])for(const finishAway of [false,true])test(`actual Trainer ${width}px: submitted check survives navigation, finishAway=${finishAway}`,async()=>{
+ const browser=await puppeteer.launch({headless:true,args:['--no-sandbox']});
+ try{
+ const page=await browser.newPage();await page.setViewport({width,height:900});const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ await page.setRequestInterception(true);page.on('request',req=>req.isNavigationRequest()?req.respond({status:200,contentType:'text/html',body:'<div id="root"></div>'}):req.abort());
+ await page.goto('https://goodlang.test');await page.addScriptTag({content:bundle.outputFiles[0].text});
+ await page.waitForSelector('textarea');await page.type('textarea','I went home.');
+ await page.evaluate(()=>Array.from(document.querySelectorAll('button')).find(el=>el.textContent.trim()==='Check answer').click());
+ await page.waitForFunction(()=>window.__checks===1);await page.waitForSelector('[data-testid="checking-frog"]');
+ await page.evaluate(()=>window.__navigate('grammar'));await page.waitForFunction(()=>document.body.textContent==='grammar');
+ await page.evaluate(()=>window.__navigate('vocabulary'));await page.waitForFunction(()=>document.body.textContent==='vocabulary');
+ if(finishAway){await page.evaluate(()=>window.__finishCheck());await page.waitForFunction(()=>Object.keys(localStorage).some(key=>key.startsWith('trainer_task_cache:')&&JSON.parse(localStorage.getItem(key))?.feedbackState?.mode==='next'));}
+ await page.evaluate(()=>window.__navigate('practice'));
+ if(!finishAway){await page.waitForSelector('[data-testid="checking-frog"]');assert.equal(await page.$eval('textarea',el=>el.value),'I went home.');assert.equal(await page.$eval('textarea',el=>el.disabled||el.readOnly),true);await page.evaluate(()=>window.__finishCheck());}
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(el=>el.textContent.trim()==='Continue'));
+ assert.equal(await page.evaluate(()=>window.__checks),1,'No repeated check or duplicate quota consumption');assert.equal(await page.$('[data-testid="checking-frog"]'),null);
+ await page.evaluate(()=>window.__navigate('grammar'));await page.waitForFunction(()=>document.body.textContent==='grammar');await page.evaluate(()=>window.__navigate('practice'));
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(el=>el.textContent.trim()==='Continue'));assert.equal(await page.evaluate(()=>window.__checks),1);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

@@ -24,7 +24,7 @@
 .gl-full-rule-note .gl-full-rule-prose { font-size: 15px; line-height: 1.55; }
 .gl-full-rule-practice { min-width: 0; margin-top: 26px; padding-top: 0; scroll-margin-top: calc(8px + var(--native-safe-top, env(safe-area-inset-top, 0px))); }
 .gl-full-rule-practice .gl-exercise-task { min-height: 0; }
-.gl-full-rule-practice .gl-exercise-prompt { padding-top: 12px; }
+.gl-full-rule-practice .gl-exercise-prompt { padding-top: 4px; }
 .gl-full-rule-practice .gl-exercise-answer { flex: 0 0 auto; }
 .gl-full-rule-practice .gl-exercise-answer textarea { flex: none; height: 150px; min-height: 150px; }
 .gl-full-rule-practice .gl-answer-result { flex: 0 0 auto; }

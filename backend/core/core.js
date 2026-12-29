@@ -716,7 +716,8 @@ is ambiguous; do not blame the learner for the exercise. Changed time references
 that prevents an acceptable translation are not correct meaning.
 An incorrect target requires a quoted malformed or misused fragment from the answer,
 with evidence {kind:"attempt_error",fragment:string}; otherwise use {kind:"alternative"|"none",fragment:string}.
-Give concise feedback in the requested locale about actual errors or an untested active target only.
+Leave feedback empty for error-free answers, including valid alternatives with an untested target.
+Otherwise briefly explain actual errors or uncertainty in the requested locale.
 Report up to three confidently identified errors in other grammar rules as otherGrammar:
 [{rule: a rule ID from the list below, outcome:"incorrect", fragment: exact incorrect wording from the answer,
 correction: that fragment with the grammar fixed}]. Report errors only, not correct or unused incidental rules.

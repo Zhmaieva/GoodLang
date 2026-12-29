@@ -1,4 +1,3 @@
-import IonicText from "../IonicText.jsx";
 import MobileAnswerFeedback from "../mobile/MobileAnswerFeedback.jsx";
 import { RULE_LABELS } from "../../utils/rules.js";
 import { mobileCopy as t } from "../mobile/mobileCopy.js";
@@ -85,7 +84,5 @@ export default function TranslationPracticeResult({ assessment, exercise, source
     return <MobileAnswerFeedback source={source} context={exercise.context} answer={answer}
         correctAnswer={correctAnswer} naturalAnswer={naturalAnswer} revealed={revealed} accepted={accepted}
         notes={notes} feedback={explanation} onContinue={onContinue} onRetry={onRetry}
-        className={isMobile ? "" : "translation-practice-result"} summary={summary} statusLabel={title}
-        notice={!accepted && !revealed && targetNotUsed && assessment.queuedPhrasalVerb
-            ? <>The phrasal verb <strong lang="en">{exercise.target.word}</strong> was added to Vocabulary <IonicText>{"→"}</IonicText> Needs practice.</> : null} />;
+        className={isMobile ? "" : "translation-practice-result"} summary={summary} statusLabel={title} />;
 }

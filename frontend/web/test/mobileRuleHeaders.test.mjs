@@ -27,6 +27,7 @@ try{
  const headers=await page.$$eval('.gl-rule-back-header',nodes=>nodes.map(el=>{
   const link=el.querySelector('a'),style=getComputedStyle(link),rect=el.getBoundingClientRect();return{height:rect.height,x:rect.x,width:rect.width,font:style.fontSize,line:style.lineHeight,weight:style.fontWeight,arrow:link.querySelector('svg').getBoundingClientRect().width};
  }));
+ assert.equal(await page.$eval('#practice .gl-rule-back-control span',el=>el.textContent),'Grammar');
  assert.equal(headers.length,2);assert.deepEqual(headers[0],headers[1]);
  assert.equal(headers[0].height,56);assert.equal(headers[0].font,'22px');assert.equal(headers[0].arrow,22);assert.equal(headers[0].weight,'700');
  assert.equal(await page.$eval('#gl-rule-page-title',el=>el.textContent),'1st Conditional');

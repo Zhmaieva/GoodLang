@@ -1,6 +1,7 @@
-.get-app-trigger {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:4px 8px;border:0;background:transparent;color:var(--muted-text,#767676);font:500 14px/1.3 Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer;flex-shrink:0;}
+.get-app-trigger {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:4px 8px;border:0;background:transparent;color:var(--muted-text,#767676);font:500 14px/1.3 Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer;flex-shrink:0;border-radius:10px;}
 .get-app-trigger:hover,.get-app-trigger[aria-expanded=true]{color:var(--accent,#597942);}
-.get-app-trigger:focus-visible {outline:2px solid #597942;outline-offset:3px;border-radius:6px;}
+.get-app-trigger:focus {outline:none;}
+.get-app-trigger:focus-visible {outline:2px solid #597942;outline-offset:-2px;}
 .app-download-sheet .gl-sheet-heading h2{font-size:24px;line-height:1.3;}
 .app-download-options{font:400 14px/1.5 Inter,system-ui,sans-serif;}
 .app-download-options p{margin:0 0 20px;color:#767676;}

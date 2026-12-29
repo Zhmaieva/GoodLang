@@ -58,7 +58,7 @@ async function renderNative(platform, {reducedMotion = true} = {}) {
     const text = node => typeof node==='string'?node:(node.children||[]).map(text).join('');
     const output = () => JSON.stringify(tree.toJSON());
     const press = async predicate => {const node=nodes().find(node=>node.type==='Pressable'&&predicate(node));assert.ok(node,'Native action exists');await act(async()=>{await node.props.onPress();});};
-    return {tree,controller,api,LanguageScreen,Sheet,EmailSheet,PlanScreen,Frog,appState,motion,nativeAnimationCalls,keyboard,CatalogueScreen,Feedback,RuleScreen,scrolls,output,nodes,text,press,directory,counts:()=>({generation,checks}),finish:assessment=>finish({assessment}),cleanup:async()=>{await act(async()=>{tree.unmount();controller.dispose();});await rm(directory,{recursive:true,force:true});}};
+    return {tree,controller,api,LanguageScreen,Sheet,EmailSheet,PlanScreen,Frog,appState,motion,nativeAnimationCalls,keyboard,CatalogueScreen,Feedback,RuleScreen,scrolls,output,nodes,text,press,directory,counts:()=>({generation,checks}),finish:(assessment,quota={})=>finish({assessment,...quota}),cleanup:async()=>{await act(async()=>{tree.unmount();controller.dispose();});await rm(directory,{recursive:true,force:true});}};
 }
 for(const platform of ['ios','android'])test(`${platform}: native tabs preserve pending checks and feedback; rule and profile navigation work`,async()=>{
     const ui=await renderNative(platform);
@@ -143,7 +143,7 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         await act(async()=>{await new Promise(resolve=>setImmediate(resolve));});
         assert.equal(ui.controller.getSnapshot().phase,'loading');
         const practiceHeader=ui.nodes().find(node=>node.props.testID==='practice-header');
-        assert.match(ui.text(practiceHeader),/Be from/);
+        assert.equal(ui.text(practiceHeader),'Grammar');
         assert.deepEqual(practiceHeader.props.style,ruleHeaderStyle,'Rule and practice share the same navigation header geometry');
         assert.doesNotMatch(ui.text(practiceHeader),/Back to rule|Rule practice/);
         const skeleton=ui.nodes().find(node=>node.props.testID==='sentence-skeleton');
@@ -240,7 +240,7 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         await ui.press(node=>node.props.accessibilityLabel==='Close dialog');
         await ui.press(node=>node.props.accessibilityLabel==='Practice');
         const prepared=ui.counts().generation;await ui.press(node=>node.props.testID==='continue');
-        assert.equal(ui.counts().generation,prepared+2,'Returning from a changed context loads a task and prepares one following task');assert.equal(ui.controller.getSnapshot().phase,'answer');
+        assert.equal(ui.counts().generation,prepared+1,'Returning consumes the original prepared task and only prepares the following one');assert.equal(ui.controller.getSnapshot().phase,'answer');
         assert.doesNotMatch(ui.output(),/WebView|iframe/);
     }finally{await ui.cleanup();}
 });
@@ -293,11 +293,14 @@ test('Feedback groups corrections beside outlined categories, pins actions, and 
         assert.ok(acceptedBox.props.style.some(style=>style?.backgroundColor==='#ebf2e1'));
         assert.doesNotMatch(output(),/PRAISE MUST BE HIDDEN/);
         assert.match(output(),/MORE NATURAL/);assert.match(ui.text(feedback.root),/We missed our train because of heavy traffic/);
-        for(const candidate of ['', '   ', acceptedState.answer, `  ${acceptedState.answer}  `]) {
+        for(const candidate of ['', '   ', acceptedState.answer, `  ${acceptedState.answer}  `, acceptedState.answer.replace(/\.$/, ''), acceptedState.answer.toUpperCase(), acceptedState.answer.replaceAll(' ', '  ')]) {
             await act(async()=>feedback.update(React.createElement(ui.Feedback,{state:{...acceptedState,assessment:{...acceptedState.assessment,naturalAnswer:candidate}},controller:ui.controller})));
             assert.doesNotMatch(output(),/MORE NATURAL|PRAISE MUST BE HIDDEN/);
             assert.match(output(),/Accepted/);
         }
+        await act(async()=>feedback.update(React.createElement(ui.Feedback,{state:{...acceptedState,answer:'I am already used to cold coffee',assessment:{...acceptedState.assessment,naturalAnswer:'I am already used to cold coffee.'}},controller:ui.controller})));
+        assert.doesNotMatch(output(),/MORE NATURAL/);
+        assert.match(output(),/Accepted/);
     } finally {if(feedback)await act(async()=>feedback.unmount());await ui.cleanup();}
 });
 
@@ -673,4 +676,58 @@ for(const platform of ['ios','android'])test(`${platform}: Grammar expands subto
         assert.equal(row('Zero Conditional, A2').props.accessibilityState.expanded,false);
         assert.equal(action('Read the rule'),undefined);
     }finally{if(catalogue)await act(async()=>catalogue.unmount());await ui.cleanup();}
+});
+
+for(const platform of ['ios','android'])test(`${platform}: vocabulary search ignores hidden definitions and keeps catalogue filters`,async()=>{
+    const ui=await renderNative(platform);let catalogue;
+    try{
+        const state={...ui.controller.getSnapshot(),words:[
+            {word:'call off',meaning:'скасовувати',definition:'cancel a planned event',status:'needsPractice',level:'B1'},
+            {word:'picnic',meaning:'пікнік',definition:'a meal eaten in a park',status:'needsPractice',level:'A2'},
+            {word:'cancel',meaning:'скасовувати',definition:'stop a planned event',status:'needsPractice',level:'A2'},
+            {word:'party',meaning:'вечірка',definition:'a social event',status:'learned',level:'A2'},
+        ]};
+        await act(async()=>{catalogue=renderer.create(React.createElement(ui.CatalogueScreen,{kind:'Vocabulary',state,onWord(){},onPractise(){}}));});
+        const action=label=>catalogue.root.findAll(node=>node.type==='Pressable'&&node.props.accessibilityLabel===label)[0];
+        const visible=()=>catalogue.root.findAll(node=>Array.isArray(node.props.data))[0].props.data.map(item=>item.word);
+        await act(async()=>action('Search').props.onPress());
+        const query=async value=>act(async()=>catalogue.root.findAll(node=>node.type==='TextInput'&&node.props.accessibilityLabel==='Search')[0].props.onChangeText(value));
+        await query('p');assert.deepEqual(visible(),['picnic']);
+        await query('pa');assert.deepEqual(visible(),[]);
+        await act(async()=>action('Weak only').props.onPress());assert.deepEqual(visible(),['party']);
+        await query('скас');assert.deepEqual(visible(),['call off','cancel']);
+        await act(async()=>action('Level').props.onPress());
+        await act(async()=>action('A1–A2').props.onPress());assert.deepEqual(visible(),['cancel']);
+    }finally{if(catalogue)await act(async()=>catalogue.unmount());await ui.cleanup();}
+});
+
+for(const platform of ['ios','android'])test(`${platform}: a required grammar construction has one cue without a duplicate optional hint`,async()=>{
+    const ui=await renderNative(platform);
+    try{
+        await act(async()=>ui.controller.practiseRule('IN_ORDER_TO_SO_THAT'));
+        assert.match(ui.output(),/Use |in order to|so that/);
+        assert.equal(ui.nodes().some(node=>node.props.accessibilityLabel==='Show hint'),false);
+        await act(async()=>ui.controller.revealHint(true));
+        assert.equal(ui.nodes().some(node=>node.props.testID==='hint-panel'),false);
+        assert.equal(ui.controller.getSnapshot().phase,'answer');
+    }finally{await ui.cleanup();}
+});
+
+for(const platform of ['ios','android'])test(`${platform}: free-check counter updates and the last check offers registration without losing feedback`,async()=>{
+    const ui=await renderNative(platform);
+    try{
+        ui.api.account=async()=>({status:'free',email:null,freeChecksLimit:5,freeChecksRemaining:5,freeCheckAvailableAt:null});
+        await act(async()=>ui.controller.refreshAccount());
+        assert.match(ui.output(),/5 free checks left/);
+        ui.controller.setAnswer('I went to the shop yesterday.');
+        let checking;await act(async()=>{checking=ui.controller.check();await Promise.resolve();});
+        await act(async()=>{ui.finish({meaning:'correct',grammar:'correct',word:'untested'}, {freeChecksLimit:5,freeChecksRemaining:0,freeCheckAvailableAt:Date.now()+3600000});await checking;});
+        assert.match(ui.output(),/Accepted/);assert.equal(ui.controller.getSnapshot().account.freeChecksRemaining,0);
+        await ui.press(node=>node.props.testID==='continue');
+        assert.match(ui.output(),/Sign in to unlock 3 more free checks/);
+        await ui.press(node=>ui.text(node)==='Sign in to unlock 3 more free checks');
+        assert.ok(ui.nodes().some(node=>node.props.testID==='email-address'));
+        assert.equal(ui.controller.getSnapshot().phase,'feedback');
+        assert.equal(ui.controller.getSnapshot().answer,'I went to the shop yesterday.');
+    }finally{await ui.cleanup();}
 });

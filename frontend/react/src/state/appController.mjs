@@ -24,9 +24,9 @@ export function recordAssessment(task, result, {locale, helped = false, now = Da
 
 // Owns requests and draft/result state independently of the visible native screen.
 export function createAppController({api, session, persistence, now = Date.now}) {
-    const listeners = new Set(), operations = new Set();
+    const listeners = new Set(), operations = new Set(), preparedOperations = new Set(), preparedTasks = new Map();
     let metadataRequested = new Set(), metadataJob = null;
-    let epoch = 0, sessions = {}, context = 'all', syncing = null, prefetch = null, generation = null;
+    let epoch = 0, sessions = {}, context = 'all', syncing = null, generation = null;
     let value = {ready: false, bootError: '', accountRefreshing: false, locale: null, account: null, accountError: '',
         ...emptyPractice(), freeCheckAvailableAt: null, fixedRule: null, fixedWord: null, campaignId: null, words: [], statistics: [], attemptsLeft: 7, vocabularyLevel: 'Still assessing'};
     const notify = () => listeners.forEach(listener => listener());
@@ -59,14 +59,31 @@ export function createAppController({api, session, persistence, now = Date.now})
         storage.setItem(SESSION_KEY, JSON.stringify(sessions));
     }
     function setPractice(next) {patch(next); save();}
+    function updateQuota(response) {
+        if (!Object.hasOwn(response || {}, 'freeChecksRemaining')) return;
+        const quota = Object.fromEntries(['freeChecksLimit','freeChecksRemaining','freeCheckAvailableAt'].map(key => [key, response[key]]));
+        const account = {...value.account, ...quota};
+        storage.setItem('account_info', JSON.stringify(account));
+        patch({account, freeCheckAvailableAt: quota.freeCheckAvailableAt || null});
+    }
     function requestFailure(error) {
+        updateQuota(error.data);
         const limit = error.status === 429 ? error.data || {} : null;
         const seconds = Number(limit?.waitTimeSeconds);
         const availableAt = Number.isFinite(seconds) && seconds > 0 ? now() + seconds * 1000 : null;
         return {error: availableAt ? '' : error.message, limit,
             ...(error.status === 429 && {freeCheckAvailableAt: availableAt})};
     }
-    function cancel() {if (value.accountRefreshing) patch({accountRefreshing: false}); epoch++; metadataRequested = new Set(); metadataJob = null; for (const operation of operations) operation.abort(); operations.clear(); prefetch = null; generation = null; syncing = null;}
+    function cancel({keepPrepared = false} = {}) {
+        if (value.accountRefreshing) patch({accountRefreshing: false});
+        epoch++; metadataRequested = new Set(); metadataJob = null;
+        for (const operation of operations) operation.abort();
+        operations.clear(); generation = null; syncing = null;
+        if (!keepPrepared) {
+            for (const operation of preparedOperations) operation.abort();
+            preparedOperations.clear(); preparedTasks.clear();
+        }
+    }
     function restore(nextContext) {
         context = nextContext;
         let saved = sessions[context];
@@ -85,7 +102,8 @@ export function createAppController({api, session, persistence, now = Date.now})
             if (run !== epoch) return;
             storage.setItem('account_info', JSON.stringify(account));
             patch({account, accountError: ''});
-            if (['paid', 'attention'].includes(account.status)) {
+            updateQuota(account);
+            if (['paid', 'attention'].includes(account.status) || account.freeChecksRemaining > 0) {
                 for (const saved of Object.values(sessions)) {
                     if (saved.limit) saved.error = '';
                     saved.limit = null;
@@ -148,19 +166,19 @@ export function createAppController({api, session, persistence, now = Date.now})
             if (locale && value.phase === 'idle') void load();
         } catch (error) {patch({ready: false, bootError: error.message});}
     }
-    async function fetchTask(previous = '', afterExercise = null) {
+    async function fetchTask(previous = '', afterExercise = null, background = false) {
         const settings = {knownWords: learning.getLocalVocabularyWords(value.locale), phrasalVerbs: learning.phrasalVerbs,
             locale: value.locale, fixedRule: value.fixedRule || undefined, previous,
             excluded: afterExercise && (afterExercise.focus === 'word' || !value.fixedRule) ? [afterExercise] : []};
         const target = value.fixedWord ? {focus: 'word', rule: null, target: value.fixedWord, reason: 'selected_word', recentSentences: previous ? [previous] : [], seenSentences: []} : learning.chooseTranslationTargets(settings);
         if (!target) throw new Error('You’re up to date. Try practising a specific grammar rule.');
-        const controller = new AbortController(); operations.add(controller);
+        const controller = new AbortController(), requests = background ? preparedOperations : operations; requests.add(controller);
         try {
             const seed = learning.getSeed();
             return await api.practice({practice: target, rules: target.focus === 'grammar' ? [target.rule] : [],
                 level: target.focus === 'grammar' ? levelFor(target.rule) : target.target?.level || (value.attemptsLeft ? 'A2' : learning.inferUserLevel().level) || 'A2', userLocale: value.locale, seed: seed.seed, skip: seed.skip,
                 task_type: '0', avoidSentence: previous}, {signal: controller.signal});
-        } finally {operations.delete(controller);}
+        } finally {requests.delete(controller);}
     }
     function show(task) {
         if (!task?.exercise?.id || !task.textToTranslate || task.allowed === false) throw new Error('GoodLang could not load an exercise. Please try again.');
@@ -172,7 +190,7 @@ export function createAppController({api, session, persistence, now = Date.now})
     async function load({force = false} = {}) {
         if (!value.locale || (!force && value.task)) return;
         if (generation) return generation;
-        const run = epoch, previous = value.task?.textToTranslate || '';
+        const run = epoch, runContext = context, previous = value.task?.textToTranslate || '';
         const previousPractice = Object.fromEntries(Object.keys(emptyPractice()).map(key => [key, value[key]]));
         setPractice({...emptyPractice(), phase: 'loading'});
         generation = (async () => {
@@ -182,7 +200,7 @@ export function createAppController({api, session, persistence, now = Date.now})
                 if (!value.fixedRule && !value.fixedWord && !value.campaignId && learning.readTranslationPractice().position === 0) {
                     task = learning.createInitialTranslationTask({locale: value.locale, id: learning.uuidv4(), skip: learning.getSeed().skip});
                 }
-                const prepared = prefetch; prefetch = null;
+                const prepared = preparedTasks.get(runContext);
                 if (!task && prepared) {
                     try {task = await prepared;} catch (error) {
                         if (error.name === 'AbortError' || run !== epoch) throw error;
@@ -191,7 +209,10 @@ export function createAppController({api, session, persistence, now = Date.now})
                 }
                 if (run !== epoch) return;
                 task ||= await fetchTask(previous);
-                if (run === epoch) show(task);
+                if (run === epoch) {
+                    if (preparedTasks.get(runContext) === prepared) preparedTasks.delete(runContext);
+                    show(task);
+                }
             } catch (error) {
                 if (run === epoch && error.name !== 'AbortError') setPractice({...previousPractice, phase: previousPractice.assessment ? 'feedback' : previousPractice.task ? 'answer' : 'error', ...requestFailure(error)});
             } finally {if (run === epoch) generation = null;}
@@ -199,10 +220,13 @@ export function createAppController({api, session, persistence, now = Date.now})
         return generation;
     }
     function prepareNext() {
-        if (prefetch || !value.task || value.campaignId || value.limit || value.freeCheckAvailableAt > now()) return;
-        prefetch = fetchTask(value.task.textToTranslate, value.task.exercise).catch(error => {throw error;});
-        // Observe rejections even when the learner stays on the result screen.
-        prefetch.catch(() => {});
+        if (preparedTasks.has(context) || !value.task || value.campaignId || value.limit || value.freeCheckAvailableAt > now()) return;
+        const preparedContext = context;
+        // Commit this choice now. Later answers affect the sentence after it, not this one.
+        const prepared = fetchTask(value.task.textToTranslate, value.task.exercise, true);
+        preparedTasks.set(preparedContext, prepared);
+        // Observe failures without retrying during Check answer; Continue owns recovery.
+        prepared.catch(() => {});
     }
     async function check() {
         if (value.freeCheckAvailableAt > now()) return;
@@ -222,6 +246,7 @@ export function createAppController({api, session, persistence, now = Date.now})
                     translation: answer, textToTranslate: task.textToTranslate, task_type: '0', userLocale: value.locale,
                     ...learning.getSeed()}, {signal: controller.signal}));
             if (run !== epoch) return;
+            updateQuota(response);
             if (!response.assessment) throw new Error('The answer check was incomplete. Please try again.');
             const assessment = value.campaignId ? response.assessment : recordAssessment(task, response.assessment, {locale: value.locale, helped, now: now()});
             setPractice({assessment, answer, phase: 'feedback', error: ''});
@@ -233,13 +258,13 @@ export function createAppController({api, session, persistence, now = Date.now})
     }
     async function changeContext(next) {
         if (next === context) return;
-        save(); cancel(); restore(next);
+        save(); cancel({keepPrepared: true}); restore(next);
         if (value.phase === 'idle') await load();
     }
     async function openCampaign(id) {
         const campaign = learning.getCampaignExercise(id);
         if (!campaign) return false;
-        save(); cancel(); context = `campaign:${id}`;
+        save(); cancel({keepPrepared: true}); context = `campaign:${id}`;
         if (!value.locale) {storage.setItem('localization', campaign.locale); patch({locale: campaign.locale});}
         restore(context);
         if (!value.task) show({textToTranslate: campaign.source, hint: campaign.hint, allowed: true,
@@ -257,6 +282,9 @@ export function createAppController({api, session, persistence, now = Date.now})
         retryLoading() {return load({force: true});},
         continue() {
             if (value.phase === 'checking' || value.phase === 'loading') return;
+            if (value.freeCheckAvailableAt > now()) {
+                setPractice({limit: {waitTimeSeconds: Math.ceil((value.freeCheckAvailableAt-now())/1000)}}); return;
+            }
             if (value.campaignId) return changeContext('all');
             return load({force: true});
         },
