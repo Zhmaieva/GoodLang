@@ -10,6 +10,7 @@ const timeline = frogSpriteTimeline(atlas);
 export default function FrogEvaluationAnimation() {
     const progress = useRef(new Animated.Value(0)).current;
     const dotProgress = useRef(new Animated.Value(0)).current;
+    const captionProgress = useRef(new Animated.Value(0)).current;
     const [{width, height}, setViewport] = useState({width: 0, height: 0});
     const [imageReady, setImageReady] = useState(false);
     const [reducedMotion, setReducedMotion] = useState(true);
@@ -40,6 +41,18 @@ export default function FrogEvaluationAnimation() {
         animation.start();
         return () => animation.stop();
     }, [dotProgress, reducedMotion, foreground]);
+    useEffect(() => {
+        captionProgress.setValue(0);
+        if (reducedMotion || !foreground) return;
+        const animation = Animated.loop(Animated.timing(captionProgress, {
+            toValue: 1, duration: 8000, easing: Easing.linear, useNativeDriver: true, isInteraction: false,
+        }));
+        animation.start();
+        return () => animation.stop();
+    }, [captionProgress, reducedMotion, foreground]);
+    const captionOpacities = useMemo(() => [
+        [1, 1, 0, 0, 1], [0, 0, 1, 1, 0],
+    ].map(outputRange => captionProgress.interpolate({inputRange: [0, .4375, .5, .9375, 1], outputRange})), [captionProgress]);
     const dotOpacities = useMemo(() => [
         [1, 0.35, 0.35, 1], [0.35, 1, 0.35, 0.35], [0.35, 0.35, 1, 0.35],
     ].map(outputRange => dotProgress.interpolate({inputRange: [0, 1, 2, 3], outputRange})), [dotProgress]);
@@ -65,9 +78,15 @@ export default function FrogEvaluationAnimation() {
                         {dotOpacities.map((opacity, index) => <Animated.View key={index} testID={`evaluation-dot-${index}`}
                             style={[styles.dot, {opacity: reducedMotion || !foreground ? [1, 0.65, 0.35][index] : opacity}]} />)}
                     </View>
-                    <Body ui weight="semibold" style={styles.title}>Checking your answer…</Body>
+                    <View style={styles.messages}>
+                        <Animated.View testID="evaluation-message-checking" style={[styles.messageOverlay, {opacity: reducedMotion || !foreground ? 1 : captionOpacities[0]}]}>
+                            <Body ui weight="semibold" style={styles.title}>Checking your answer…</Body>
+                        </Animated.View>
+                        <Animated.View testID="evaluation-message-adapting" style={{opacity: reducedMotion || !foreground ? 0 : captionOpacities[1]}}>
+                            <Body ui weight="semibold" style={styles.title}>Adapting practice to your mistakes…</Body>
+                        </Animated.View>
+                    </View>
                 </View>
-                <Body ui muted style={styles.detail}>Adapting practice to your mistakes.</Body>
             </View>
         </View>
     </View>;
@@ -76,12 +95,13 @@ const styles = StyleSheet.create({
     overlay: {position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 10,
         justifyContent: 'center', alignItems: 'center', paddingVertical: 16,
         backgroundColor: 'rgba(247, 247, 245, 0.88)', overflow: 'visible'},
-    caption: {position: 'absolute', top: '102.25%', left: 0, right: 0, alignItems: 'center', paddingHorizontal: 20, marginTop: 8, gap: 12},
+    caption: {position: 'absolute', top: '102.25%', left: 0, right: 0, alignItems: 'center', paddingHorizontal: 20, marginTop: 8},
     badge: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, maxWidth: '100%',
         minHeight: 48, paddingVertical: 12, paddingHorizontal: 20, borderRadius: 999, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface},
     dots: {flexDirection: 'row', gap: 4, flexShrink: 0},
     dot: {width: 6, height: 6, borderRadius: 3, backgroundColor: '#89a67b'},
     title: {fontSize: 15, lineHeight: 22, textAlign: 'center', flexShrink: 1},
-    detail: {fontSize: 14, lineHeight: 21, textAlign: 'center'},
+    messages: {position: 'relative', flexShrink: 1},
+    messageOverlay: {position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, justifyContent: 'center'},
     viewport: {width: '100%', aspectRatio: atlas.frameWidth / atlas.frameHeight, flexShrink: 1, minHeight: 0},
 });

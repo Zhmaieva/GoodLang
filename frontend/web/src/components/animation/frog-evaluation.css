@@ -59,7 +59,6 @@
     flex-direction: column;
     align-items: center;
     flex-shrink: 0;
-    gap: 12px;
     margin-top: 8px;
     padding: 0 20px;
     max-width: 100%;
@@ -116,6 +115,32 @@
     line-height: 22px;
 }
 
+/* Both labels occupy one grid cell, reserving room for the longer label.
+   Hold each for 3.5 seconds and cross-fade for 0.5 seconds, without layout shifts. */
+.gl-frog-evaluation-messages {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    min-width: 0;
+}
+.gl-frog-evaluation-messages strong {
+    grid-area: 1 / 1;
+    animation: gl-checking-message 8000ms linear infinite;
+}
+.gl-frog-evaluation-messages strong:nth-child(2) {
+    opacity: 0;
+    animation-name: gl-adapting-message;
+}
+.gl-frog-evaluation-messages[data-paused="true"] strong { animation-play-state: paused; }
+@keyframes gl-checking-message {
+    0%, 43.75%, 100% { opacity: 1; }
+    50%, 93.75% { opacity: 0; }
+}
+@keyframes gl-adapting-message {
+    0%, 43.75%, 100% { opacity: 0; }
+    50%, 93.75% { opacity: 1; }
+}
+
 @keyframes gl-frog-overlay-appear {
     from { opacity: 0; }
     to { opacity: 1; }
@@ -124,6 +149,8 @@
 @media (prefers-reduced-motion: reduce) {
     .gl-frog-evaluation { animation: none; }
     .gl-frog-evaluation-dots i { animation: none; }
+    .gl-frog-evaluation-messages strong,
+    .gl-frog-evaluation-messages strong:nth-child(2) { animation: none; }
     .gl-frog-evaluation-dots i:nth-child(2) { opacity: 0.65; }
     .gl-frog-evaluation-dots i:nth-child(3) { opacity: 0.35; }
 }
