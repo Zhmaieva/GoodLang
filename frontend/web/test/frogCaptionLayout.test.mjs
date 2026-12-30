@@ -16,7 +16,7 @@ createRoot(document.getElementById('root')).render(<>
 `},bundle:true,write:false,format:'iife',jsx:'automatic',loader:{'.css':'empty'},plugins:[{name:'static-frame',setup(b){
  b.onLoad({filter:/frog-eating\/frames\.js$/},()=>({contents:`export const frogFrames=['data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>'];export const frogAnimation={width:2215,height:1146,sourceWidth:1640,sourceHeight:2360,imageLeft:315,imageTop:-525};export const frogFrameAt=()=>0;`,loader:'js'}));
 }}]});
-for(const [width,height] of [[390,500],[1280,380],[390,220]])test(`caption stays below the frog enlarged by 10 percent at ${width}×${height}`,async()=>{
+for(const [width,height] of [[390,500],[1280,380],[390,220]])test(`caption stays below the resized frog at ${width}×${height}`,async()=>{
  const browser=await puppeteer.launch({headless:true,args:['--no-sandbox']});
  try{
   const page=await browser.newPage();await page.setViewport({width,height:900});await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
@@ -28,7 +28,7 @@ for(const [width,height] of [[390,500],[1280,380],[390,220]])test(`caption stays
    const current=box(document.querySelector('#current .gl-frog-evaluation-viewport')),baseline=box(document.querySelector('#baseline .gl-frog-evaluation-viewport'));
    return{current,baseline,offset:current.top-box(document.querySelector('#current')).top,baselineOffset:baseline.top-box(document.querySelector('#baseline')).top,caption:box(document.querySelector('.gl-frog-evaluation-caption')),text:document.querySelector('.gl-frog-evaluation-caption').textContent};
   });
-  for(const key of ['width','height'])assert.ok(Math.abs(geometry.current[key]-geometry.baseline[key]*1.1)<1,`${key}: ${JSON.stringify(geometry)}`);
+  for(const key of ['width','height'])assert.ok(Math.abs(geometry.current[key]-geometry.baseline[key]*1.045)<1,`${key}: ${JSON.stringify(geometry)}`);
   assert.ok(Math.abs((geometry.offset+geometry.current.height/2)-(geometry.baselineOffset+geometry.baseline.height/2))<1,'Scaling retains the animation center');
   assert.ok(geometry.caption.top>=geometry.current.bottom+7,'Both text lines stay below the animation');
   assert.equal(geometry.text,'Checking your answer…Adapting practice to your mistakes.');

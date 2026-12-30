@@ -379,7 +379,7 @@ for(const platform of ['ios','android'])test(`${platform}: frog loads once and u
         assert.deepEqual(ui.nativeAnimationCalls.filter(call=>call.event==='start').map(call=>call.config.duration),[1500],'Dots animate before the atlas decodes, using a separate native loop');
         assert.equal(ui.nativeAnimationCalls[0].config.useNativeDriver,true);
         const artwork=frog.root.findAll(node=>node.props.testID==='frog-artwork')[0];
-        assert.deepEqual(artwork.props.style.transform,[{scale:1.1}]);
+        assert.deepEqual(artwork.props.style.transform,[{scale:1.045}]);
         await act(async()=>{sprite().props.onLoad();});
         const start=ui.nativeAnimationCalls.at(-1);
         assert.equal(start.event,'start');assert.equal(start.config.useNativeDriver,true);

@@ -465,6 +465,7 @@ export default function ProfilePage({ theme }) {
                         {renderRow({key: "legal", icon: <LockKey size="navigation" />, title: "Legal",
                             subtitle: "Privacy, terms, and user data deletion", onClick: openLegalMenu})}
                     </section>
+                    <a href="/about/" style={{display: "inline-block", marginTop: 24, color: "var(--muted, #777)", textUnderlineOffset: 4}}>About GoodLang</a>
                 </section>
             </main>
             <ChooseLocaleModal

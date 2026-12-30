@@ -54,6 +54,7 @@ export default function MobileHeader({ theme, account, hideNavigation }) {
             <MobileSettingsRow label={t("Обліковий запис і підписка", "Account and subscription")} onClick={() => {
                 setSettingsOpen(false); navigate("/profile", {state: {returnTo: `${pathname}${search}${hash}`}});
             }} />
+            <MobileSettingsRow label="About GoodLang" href="/about/" />
             <MobileSettingsRow label="Open-source licenses" onClick={() => setFontLicenseOpen(true)} />
         </MobileSheet>
         <MobileSheet open={fontLicenseOpen} title="Open-source licenses" onClose={() => setFontLicenseOpen(false)}

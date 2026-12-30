@@ -52,7 +52,7 @@ export default function FrogEvaluationAnimation() {
         accessibilityLiveRegion="polite" accessibilityState={{busy: true}} style={styles.overlay}
         onStartShouldSetResponder={() => true}>
         <View testID="frog-viewport" style={styles.viewport} onLayout={({nativeEvent}) => setViewport(nativeEvent.layout)}>
-            {scale > 0 && <View testID="frog-artwork" style={{position: 'absolute', overflow: 'hidden', transform: [{scale: 1.1}],
+            {scale > 0 && <View testID="frog-artwork" style={{position: 'absolute', overflow: 'hidden', transform: [{scale: 1.045}],
                 width: atlas.frameWidth * scale, height: atlas.frameHeight * scale,
                 left: (width - atlas.frameWidth * scale) / 2, top: (height - atlas.frameHeight * scale) / 2}}>
                 <Animated.Image testID="frog-sprite" source={sprite} accessible={false} fadeDuration={0} resizeMode="stretch" resizeMethod="scale"
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     overlay: {position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 10,
         justifyContent: 'center', alignItems: 'center', paddingVertical: 16,
         backgroundColor: 'rgba(247, 247, 245, 0.88)', overflow: 'visible'},
-    caption: {position: 'absolute', top: '105%', left: 0, right: 0, alignItems: 'center', paddingHorizontal: 20, marginTop: 8, gap: 12},
+    caption: {position: 'absolute', top: '102.25%', left: 0, right: 0, alignItems: 'center', paddingHorizontal: 20, marginTop: 8, gap: 12},
     badge: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, maxWidth: '100%',
         minHeight: 48, paddingVertical: 12, paddingHorizontal: 20, borderRadius: 999, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface},
     dots: {flexDirection: 'row', gap: 4, flexShrink: 0},

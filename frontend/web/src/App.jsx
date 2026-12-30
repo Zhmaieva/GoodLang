@@ -9,6 +9,8 @@ import ProfilePage from "./components/pages/ProfilePage.jsx";
 import RulePage from "./components/pages/RulePage.jsx";
 import PaymentSuccess from "./components/subscription/PaymentSuccess.jsx";
 import PaymentCancel from "./components/subscription/PaymentCancel.jsx";
+import AboutPage from "./components/pages/AboutPage.jsx";
+import SearchMetadata from "./components/SearchMetadata.jsx";
 import SyncOnRouteChange from "./components/SyncOnRouteChange.jsx";
 
 import {
@@ -185,9 +187,11 @@ export default function App() {
     return (
         <section style={{overflowX: 'clip'}}>
             <AppDownloadPanel />
+            <SearchMetadata />
             <GaRouteTracker />
             <SyncOnRouteChange />
             <Routes>
+                <Route path="/about" element={<AboutPage />} />
                 <Route path="/download" element={<AppDownloadRoute />} />
                 {/* Landing pages */}
                 <Route path="/welcome" element={<GoodLangSchoolsLanding2 theme={legacyGlobalStyling} />} />
