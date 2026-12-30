@@ -13,6 +13,10 @@ export default function ExerciseHint({children, onReveal, open: controlledOpen, 
 
     if (!open) return <button type="button" className="gl-task-hint-trigger" ref={triggerRef}
         aria-expanded={false} aria-controls={panelId}
+        onPointerDown={(event) => {
+            // Keep the mobile layout stable until the click opens the hint and dismisses the keyboard.
+            if (window.innerWidth < 915 && document.activeElement?.matches('[data-goodlang-answer]')) event.preventDefault();
+        }}
         onClick={() => {onReveal?.(); setOpen(true);}}>
         <Lightbulb size="control" aria-hidden="true" />
         <span>Show hint</span>

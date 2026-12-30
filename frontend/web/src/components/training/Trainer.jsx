@@ -64,7 +64,6 @@ import {
     TRAINER_ANIMATION_PENDING_KEY,
 } from "../../animations/shakespeareAnimation.js";
 import { createBusTrainerAnimation } from "../../animations/busAnimation.js";
-import PracticeProgress from "../mobile/PracticeProgress.jsx";
 import MobileExerciseError from "../mobile/MobileExerciseError.jsx";
 import { mobileCopy as mobileText } from "../mobile/mobileCopy.js";
 
@@ -1279,7 +1278,6 @@ export default function Trainer({
             <SkeletalAnimation skeleton={shakespeareAnimation.skeleton} />
             <SkeletalAnimation skeleton={busAnimation.skeletons.busSkeleton} />
             <SkeletalAnimation skeleton={busAnimation.skeletons.peelSkeleton} />
-            {isMobileAnimation && freeTraining && !assessment && <PracticeProgress level={nextLevel} />}
             {loadError && <p role="alert">{loadError}</p>}
             <FrogEvaluationAnimation active={isEvaluating} />
             {((isMobileAnimation && !assessment) || mode === "check" || loading) && (

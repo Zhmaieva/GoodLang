@@ -107,6 +107,8 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         assert.equal(ui.counts().checks,1);
         const evaluationOverlay=ui.nodes().find(node=>node.props.testID==='frog-evaluation-animation');
         assert.ok(evaluationOverlay);
+        assert.match(ui.text(evaluationOverlay),/Checking your answer…/);
+        assert.match(ui.text(evaluationOverlay),/Adapting practice to your mistakes\./);
         assert.equal(evaluationOverlay.props.style.position,'absolute','The frog overlays the trainer without moving its content');
         assert.equal(evaluationOverlay.props.style.bottom,0);
         assert.equal(ui.nodes().find(node=>node.props.testID==='practice-editor').props.accessibilityElementsHidden,true);
@@ -374,7 +376,10 @@ for(const platform of ['ios','android'])test(`${platform}: frog loads once and u
         await act(async()=>{viewport.props.onLayout({nativeEvent:{layout:{width:335,height:174}}});});
         const sprite=()=>frog.root.findAll(node=>node.type==='AnimatedImage')[0];
         assert.ok(sprite());const source=sprite().props.source;
-        assert.equal(ui.nativeAnimationCalls.length,0,'Wait for the atlas to decode before starting');
+        assert.deepEqual(ui.nativeAnimationCalls.filter(call=>call.event==='start').map(call=>call.config.duration),[1500],'Dots animate before the atlas decodes, using a separate native loop');
+        assert.equal(ui.nativeAnimationCalls[0].config.useNativeDriver,true);
+        const artwork=frog.root.findAll(node=>node.props.testID==='frog-artwork')[0];
+        assert.deepEqual(artwork.props.style.transform,[{scale:1.1}]);
         await act(async()=>{sprite().props.onLoad();});
         const start=ui.nativeAnimationCalls.at(-1);
         assert.equal(start.event,'start');assert.equal(start.config.useNativeDriver,true);
@@ -386,6 +391,8 @@ for(const platform of ['ios','android'])test(`${platform}: frog loads once and u
         assert.equal(ui.nativeAnimationCalls.at(-1).event,'start');assert.equal(sprite().props.source,source);
         await act(async()=>{ui.motion.emit(true);});
         assert.equal(ui.nativeAnimationCalls.at(-1).event,'stop');
+        const dots=frog.root.findAll(node=>node.type==='AnimatedView'&&String(node.props.testID).startsWith('evaluation-dot-'));
+        assert.deepEqual(dots.map(node=>node.props.style[1].opacity),[1,0.65,0.35],'Reduce Motion keeps all dots static');
     } finally {if(frog)await act(async()=>frog.unmount());await ui.cleanup();}
 });
 

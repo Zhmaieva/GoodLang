@@ -31,14 +31,89 @@
     pointer-events: none;
 }
 
-.gl-frog-evaluation-viewport {
-    display: block;
+/* The caption is outside the animation's layout, preserving its original size. */
+.gl-frog-evaluation-visual {
+    position: relative;
     width: 100%;
-    height: auto;
     min-height: 0;
     flex-shrink: 1;
+}
+
+.gl-frog-evaluation-viewport {
+    transform: scale(1.1);
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
     overflow: hidden;
     pointer-events: none;
+}
+
+.gl-frog-evaluation-caption {
+    position: absolute;
+    top: 105%;
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 12px;
+    margin-top: 8px;
+    padding: 0 20px;
+    max-width: 100%;
+    box-sizing: border-box;
+    text-align: center;
+    font-family: var(--font-family-base, sans-serif);
+    color: var(--muted, #767676);
+    font-size: 14px;
+    line-height: 21px;
+}
+
+.gl-frog-evaluation-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    max-width: 100%;
+    min-height: 48px;
+    box-sizing: border-box;
+    padding: 12px 20px;
+    border: 1px solid var(--border, #e1e2dc);
+    border-radius: 999px;
+    background: var(--surface, #fff);
+}
+
+.gl-frog-evaluation-dots {
+    display: flex;
+    flex-shrink: 0;
+    gap: 4px;
+}
+
+.gl-frog-evaluation-dots i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #89a67b;
+}
+.gl-frog-evaluation-dots i {
+    animation: gl-checking-dot 1500ms linear infinite;
+}
+.gl-frog-evaluation-dots i:nth-child(2) { animation-delay: -1000ms; }
+.gl-frog-evaluation-dots i:nth-child(3) { animation-delay: -500ms; }
+.gl-frog-evaluation-dots[data-paused="true"] i { animation-play-state: paused; }
+
+@keyframes gl-checking-dot {
+    0%, 100% { opacity: 1; }
+    33.333%, 66.667% { opacity: 0.35; }
+}
+
+.gl-frog-evaluation-caption strong {
+    color: var(--text, #1c1c1a);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 22px;
 }
 
 @keyframes gl-frog-overlay-appear {
@@ -48,4 +123,7 @@
 
 @media (prefers-reduced-motion: reduce) {
     .gl-frog-evaluation { animation: none; }
+    .gl-frog-evaluation-dots i { animation: none; }
+    .gl-frog-evaluation-dots i:nth-child(2) { opacity: 0.65; }
+    .gl-frog-evaluation-dots i:nth-child(3) { opacity: 0.35; }
 }

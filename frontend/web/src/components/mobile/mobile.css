@@ -79,6 +79,17 @@
     .goodlang-practice-screen .gl-mobile-header { position: static; order: 0; flex: 0 0 var(--gl-header-height); }
     .goodlang-practice-screen .gl-mobile-header-spacer { display: none; }
     .goodlang-practice-screen .gl-mobile-nav { position: static; order: 2; flex-shrink: 0; }
+    html.goodlang-practice-screen:not(.goodlang-native).goodlang-answer-focused .gl-mobile-nav,
+    html.goodlang-practice-screen:not(.goodlang-native).goodlang-mobile-keyboard-open .gl-mobile-nav { display: none; }
+    .goodlang-practice-screen.goodlang-answer-focused .gl-practice-shell { padding-bottom: 8px !important; }
+    .goodlang-practice-screen.goodlang-answer-focused .gl-exercise-task,
+    .goodlang-practice-screen.goodlang-answer-focused .gl-exercise-editor { gap: 10px; }
+    .goodlang-practice-screen.goodlang-answer-focused .gl-exercise-prompt { padding: 8px 0 2px; }
+    .goodlang-practice-screen.goodlang-answer-focused .gl-exercise-sentence { font-size: 20px; line-height: 1.35; }
+    .goodlang-practice-screen.goodlang-answer-focused .gl-exercise-prompt .gl-task-hints { margin-top: 12px; }
+    .goodlang-practice-screen.goodlang-answer-focused .gl-exercise-answer { flex-basis: 80px; min-height: 80px; }
+    .goodlang-practice-screen.goodlang-answer-focused .gl-exercise-answer textarea { min-height: 80px; }
+    .goodlang-practice-screen.goodlang-answer-focused .gl-exercise-secondary-links { display: none; }
     .goodlang-native.goodlang-practice-screen .gl-practice-layout {
         --gl-covered-viewport: max(0px, calc(var(--native-full-viewport-height, var(--native-viewport-height, 100dvh)) - var(--native-viewport-height, 100dvh)));
         padding-bottom: max(0px, calc(var(--mobile-nav-clearance) - var(--gl-covered-viewport)));
@@ -96,14 +107,10 @@
     .gl-exercise-error-retry { display: inline-flex; align-items: center; justify-content: center; gap: 9px; flex-shrink: 0; min-height: 46px; padding: 10px 20px; border: 1px solid var(--gl-line); border-radius: 13px; background: var(--gl-surface); color: var(--accent); font: var(--font-weight-semibold) 16px/1.4 var(--gl-font-label); cursor: pointer; }
     .gl-exercise-error-retry:hover { background: var(--gl-soft); }
     .gl-exercise-error-retry:focus-visible { outline: 2px solid var(--gl-accent); outline-offset: 3px; }
-    .gl-practice-progress { flex-shrink: 0; margin: 0 0 12px; padding: 6px 0; color: var(--gl-muted); font-size: 12px; }
-    .gl-practice-progress > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .gl-practice-progress strong { font-weight: var(--font-weight-semibold); color: var(--gl-text); white-space: nowrap; }
-    .gl-progress-segments { display: flex; gap: 5px; margin-top: 8px; }
-    .gl-progress-segments span { flex: 1; height: 4px; border-radius: 4px; background: var(--gl-line); }
-    .gl-progress-segments .is-complete { background: var(--gl-accent); }
     .gl-eyebrow { margin: 0 0 14px; font: var(--font-weight-regular) 14px/1.4 var(--font-family-base); color: var(--gl-muted); }
-    .gl-exercise-task { display: flex; flex-direction: column; align-items: stretch; gap: 16px; min-height: 360px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+    .gl-exercise-task { display: flex; flex-direction: column; align-items: stretch; gap: 16px; min-height: 360px; min-width: 0; overflow: hidden; }
+    .gl-exercise-editor { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; min-width: 0; gap: 16px; overflow-y: auto; overscroll-behavior: contain; }
+    .gl-exercise-footer { display: flex; flex-direction: column; flex-shrink: 0; gap: 16px; }
     .gl-exercise-prompt { flex: 0 0 auto; padding: 24px 0 12px; border: 0; border-radius: 0; background: transparent; }
     .gl-exercise-prompt > p { margin: 0 0 10px; color: var(--gl-muted); font-size: var(--gl-type-support); line-height: 1.4; }
     .gl-exercise-sentence { color: var(--gl-text); font-family: var(--gl-font-ui); font-size: 24px; font-weight: var(--font-weight-bold); line-height: 1.3; letter-spacing: -.3px; overflow-wrap: anywhere; }
@@ -124,13 +131,11 @@
     .gl-exercise-options button { min-height: 48px; border: 1px solid var(--gl-line); border-radius: 14px; background: #fff; color: var(--gl-text); font: var(--font-weight-medium) var(--gl-type-body)/1.4 var(--gl-font-ui); overflow-wrap: anywhere; }
     .gl-exercise-options button[aria-pressed="true"] { background: var(--gl-soft); border-color: var(--gl-accent); color: var(--gl-accent); }
     .goodlang-practice-screen .gl-exercise-task { flex: 1 1 0; min-height: 0; }
-    .goodlang-practice-screen .gl-exercise-answer { flex: 0 0 148px; min-height: 0; }
-    .goodlang-practice-screen .gl-exercise-answer textarea { height: 100%; min-height: 0; flex: 1 1 0; border-radius: 13px; padding: 14px 16px; }
+    .goodlang-practice-screen .gl-exercise-answer { flex: 1 0 96px; min-height: 96px; }
+    .goodlang-practice-screen .gl-exercise-answer textarea { height: 100%; min-height: 96px; flex: 1 1 0; border-radius: 13px; padding: 14px 16px; }
     .gl-exercise-secondary-links { align-items: center; justify-content: center; gap: 4px 10px; padding-top: 2px; flex-shrink: 0; }
     .gl-exercise-secondary-links .gl-text-button { color: var(--muted-text); font: var(--font-weight-medium) 14px/1.4 var(--gl-font-label); }
     .gl-exercise-secondary-divider { display: inline; color: #c9ccc4; font: var(--font-weight-regular) 14px/1 var(--gl-font-label); }
-    .gl-progress-banner { display: flex; gap: 11px; align-items: center; background: var(--gl-soft); border-radius: 15px; padding: 14px; font-size: 13px; line-height: 1.4; }
-    .gl-progress-banner svg { color: var(--gl-accent); flex-shrink: 0; }
     .gl-search { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border-radius: 14px; background: var(--gl-surface-muted); color: var(--gl-muted); }
     .gl-search input { width: 100%; min-width: 0; padding: 12px 0; border: 0; outline: none; background: none; color: var(--gl-text); font: var(--font-weight-regular) 17px var(--font-family-base); }
     .gl-search input::placeholder { color: var(--gl-muted); opacity: 1; }
@@ -167,7 +172,6 @@
 }
 
 @media (max-width: 914px) and (max-height: 500px) {
-    .goodlang-practice-screen .gl-practice-progress { margin-bottom: 8px; padding: 2px 0; font-size: 11px; }
     .goodlang-practice-screen .gl-exercise-task { gap: 10px; }
     .goodlang-practice-screen .gl-exercise-prompt { padding: 12px 0 4px; }
     .goodlang-practice-screen .gl-exercise-answer { flex-basis: 110px; }

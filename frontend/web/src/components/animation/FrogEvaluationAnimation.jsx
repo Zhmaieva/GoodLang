@@ -4,6 +4,7 @@ import './frog-evaluation.css';
 
 export default function FrogEvaluationAnimation({active}) {
     const imageRef = useRef(null);
+    const dotsRef = useRef(null);
     useEffect(() => {
         // Warm the browser cache before the learner submits their answer.
         for (const source of frogFrames) {
@@ -26,6 +27,7 @@ export default function FrogEvaluationAnimation({active}) {
             request = requestAnimationFrame(tick);
         };
         const update = () => {
+            dotsRef.current?.setAttribute('data-paused', document.hidden ? 'true' : 'false');
             cancelAnimationFrame(request);
             currentFrame = 0;
             if (imageRef.current) imageRef.current.setAttribute('href', frogFrames[0]);
@@ -44,11 +46,20 @@ export default function FrogEvaluationAnimation({active}) {
         };
     }, [active]);
     if (!active) return null;
-    return <div className="gl-frog-evaluation" role="status" aria-label="Checking your translation">
-        <svg className="gl-frog-evaluation-viewport" aria-hidden="true" focusable="false"
-            viewBox={`0 0 ${frogAnimation.width} ${frogAnimation.height}`}>
-            <image ref={imageRef} href={frogFrames[0]} width={frogAnimation.sourceWidth} height={frogAnimation.sourceHeight}
-                transform={`translate(${frogAnimation.imageLeft + (frogAnimation.sourceWidth - frogAnimation.sourceHeight) / 2} ${frogAnimation.imageTop + (frogAnimation.sourceWidth + frogAnimation.sourceHeight) / 2}) rotate(-90)`} />
-        </svg>
+    return <div className="gl-frog-evaluation" role="status">
+        <div className="gl-frog-evaluation-visual" style={{aspectRatio: `${frogAnimation.width} / ${frogAnimation.height}`}}>
+            <svg className="gl-frog-evaluation-viewport" aria-hidden="true" focusable="false"
+                viewBox={`0 0 ${frogAnimation.width} ${frogAnimation.height}`}>
+                <image ref={imageRef} href={frogFrames[0]} width={frogAnimation.sourceWidth} height={frogAnimation.sourceHeight}
+                    transform={`translate(${frogAnimation.imageLeft + (frogAnimation.sourceWidth - frogAnimation.sourceHeight) / 2} ${frogAnimation.imageTop + (frogAnimation.sourceWidth + frogAnimation.sourceHeight) / 2}) rotate(-90)`} />
+            </svg>
+            <div className="gl-frog-evaluation-caption">
+                <div className="gl-frog-evaluation-badge">
+                    <span ref={dotsRef} className="gl-frog-evaluation-dots" aria-hidden="true"><i /><i /><i /></span>
+                    <strong>Checking your answer…</strong>
+                </div>
+                <span>Adapting practice to your mistakes.</span>
+            </div>
+        </div>
     </div>;
 }

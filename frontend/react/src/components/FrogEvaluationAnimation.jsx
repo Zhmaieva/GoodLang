@@ -3,10 +3,13 @@ import {AccessibilityInfo, Animated, AppState, Easing, StyleSheet, View} from 'r
 import atlas from '../../assets/animations/frog-atlas.json';
 import sprite from '../../assets/animations/frog-atlas.png';
 import {frogSpriteTimeline} from '../services/frogSprite.mjs';
+import {Body} from './ui';
+import {colors as c} from '../theme';
 const timeline = frogSpriteTimeline(atlas);
 
 export default function FrogEvaluationAnimation() {
     const progress = useRef(new Animated.Value(0)).current;
+    const dotProgress = useRef(new Animated.Value(0)).current;
     const [{width, height}, setViewport] = useState({width: 0, height: 0});
     const [imageReady, setImageReady] = useState(false);
     const [reducedMotion, setReducedMotion] = useState(true);
@@ -28,28 +31,57 @@ export default function FrogEvaluationAnimation() {
         animation.start();
         return () => animation.stop();
     }, [progress, imageReady, reducedMotion, foreground]);
+    useEffect(() => {
+        dotProgress.setValue(0);
+        if (reducedMotion || !foreground) return;
+        const animation = Animated.loop(Animated.timing(dotProgress, {
+            toValue: 3, duration: 1500, easing: Easing.linear, useNativeDriver: true, isInteraction: false,
+        }));
+        animation.start();
+        return () => animation.stop();
+    }, [dotProgress, reducedMotion, foreground]);
+    const dotOpacities = useMemo(() => [
+        [1, 0.35, 0.35, 1], [0.35, 1, 0.35, 0.35], [0.35, 0.35, 1, 0.35],
+    ].map(outputRange => dotProgress.interpolate({inputRange: [0, 1, 2, 3], outputRange})), [dotProgress]);
     const scale = Math.min(width / atlas.frameWidth, height / atlas.frameHeight);
     const transform = useMemo(() => [
         {translateX: progress.interpolate({inputRange: timeline.inputRange, outputRange: timeline.x.map(x => x * scale)})},
         {translateY: progress.interpolate({inputRange: timeline.inputRange, outputRange: timeline.y.map(y => y * scale)})},
     ], [progress, scale]);
-    return <View testID="frog-evaluation-animation" accessible accessibilityLabel="Checking your translation"
+    return <View testID="frog-evaluation-animation" accessible accessibilityLabel="Checking your answer. Adapting practice to your mistakes."
         accessibilityLiveRegion="polite" accessibilityState={{busy: true}} style={styles.overlay}
         onStartShouldSetResponder={() => true}>
         <View testID="frog-viewport" style={styles.viewport} onLayout={({nativeEvent}) => setViewport(nativeEvent.layout)}>
-            {scale > 0 && <View style={{position: 'absolute', overflow: 'hidden',
+            {scale > 0 && <View testID="frog-artwork" style={{position: 'absolute', overflow: 'hidden', transform: [{scale: 1.1}],
                 width: atlas.frameWidth * scale, height: atlas.frameHeight * scale,
                 left: (width - atlas.frameWidth * scale) / 2, top: (height - atlas.frameHeight * scale) / 2}}>
                 <Animated.Image testID="frog-sprite" source={sprite} accessible={false} fadeDuration={0} resizeMode="stretch" resizeMethod="scale"
                     onLoad={() => setImageReady(true)}
                     style={{position: 'absolute', width: atlas.width * scale, height: atlas.height * scale, transform}} />
             </View>}
+            <View style={styles.caption}>
+                <View style={styles.badge}>
+                    <View style={styles.dots} accessible={false}>
+                        {dotOpacities.map((opacity, index) => <Animated.View key={index} testID={`evaluation-dot-${index}`}
+                            style={[styles.dot, {opacity: reducedMotion || !foreground ? [1, 0.65, 0.35][index] : opacity}]} />)}
+                    </View>
+                    <Body ui weight="semibold" style={styles.title}>Checking your answer…</Body>
+                </View>
+                <Body ui muted style={styles.detail}>Adapting practice to your mistakes.</Body>
+            </View>
         </View>
     </View>;
 }
 const styles = StyleSheet.create({
     overlay: {position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 10,
         justifyContent: 'center', alignItems: 'center', paddingVertical: 16,
-        backgroundColor: 'rgba(247, 247, 245, 0.88)', overflow: 'hidden'},
-    viewport: {width: '100%', aspectRatio: atlas.frameWidth / atlas.frameHeight, overflow: 'hidden', flexShrink: 1, minHeight: 0},
+        backgroundColor: 'rgba(247, 247, 245, 0.88)', overflow: 'visible'},
+    caption: {position: 'absolute', top: '105%', left: 0, right: 0, alignItems: 'center', paddingHorizontal: 20, marginTop: 8, gap: 12},
+    badge: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, maxWidth: '100%',
+        minHeight: 48, paddingVertical: 12, paddingHorizontal: 20, borderRadius: 999, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface},
+    dots: {flexDirection: 'row', gap: 4, flexShrink: 0},
+    dot: {width: 6, height: 6, borderRadius: 3, backgroundColor: '#89a67b'},
+    title: {fontSize: 15, lineHeight: 22, textAlign: 'center', flexShrink: 1},
+    detail: {fontSize: 14, lineHeight: 21, textAlign: 'center'},
+    viewport: {width: '100%', aspectRatio: atlas.frameWidth / atlas.frameHeight, flexShrink: 1, minHeight: 0},
 });

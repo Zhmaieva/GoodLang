@@ -73,6 +73,9 @@
     .gl-locale-layout { gap: 20px; }
     .gl-locale-brand { font-size: 25px; }
     .gl-locale-dialog { max-width: 540px; height: 820px; padding: 24px 20px; border-radius: 22px; }
+    .gl-locale-backdrop.is-onboarding { padding-inline: 20px; }
+    .is-onboarding .gl-locale-dialog { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+    .is-onboarding .gl-locale-options-viewport[data-more="true"]::after { background: linear-gradient(transparent, var(--bg, #f7f7f5)); }
     .gl-locale-heading h2 { font-size: 28px; letter-spacing: -.3px; }
     .gl-locale-description { margin: 12px 0 20px; font-size: 14px; }
     .gl-locale-search { min-height: 48px; gap: 10px; padding-inline: 14px; border-radius: 12px; }

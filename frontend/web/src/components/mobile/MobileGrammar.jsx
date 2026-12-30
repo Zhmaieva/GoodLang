@@ -2,14 +2,12 @@ import IonicSummary from "../IonicSummary.jsx";
 import { useState } from "react";
 import { CaretRight, MagnifyingGlass } from "../IonicIcons.jsx";
 import MobileRuleSheet from "./MobileRuleSheet.jsx";
-import PracticeProgress from "./PracticeProgress.jsx";
 import { mobileCopy as t } from "./mobileCopy.js";
 import GrammarCoverage from "../GrammarCoverage.jsx";
 
 export default function MobileGrammar({ rows, query, setQuery, statusFilter, setStatusFilter, filterLevel, setFilterLevel, kpis }) {
     const [selectedRule, setSelectedRule] = useState(null);
     return <main className="gl-mobile-page gl-grammar-page">
-        <PracticeProgress banner />
         <label className="gl-search"><MagnifyingGlass size="control" aria-hidden="true" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("Знайти правило", "Find a grammar rule")} aria-label={t("Знайти правило", "Find a grammar rule")} /></label>
         <div className="gl-segments" aria-label={t("Фільтр тем", "Filter topics")}>
             <button aria-pressed={statusFilter === "all"} onClick={() => setStatusFilter("all")}>{t("Усі теми", "All topics")}</button>
