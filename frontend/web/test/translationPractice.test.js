@@ -14,6 +14,28 @@ import {getGrammarVariants} from "../../../shared/grammarVariants.mjs";
 const DAY = 86400000;
 const now = 50 * DAY;
 
+test("rule-only practice ignores word turns and rejects foreign cached targets before resume shortcuts", () => {
+    const state = {...readTranslationPractice(), nextFocus: "word"};
+    const settings = {state, fixedRule: "DEMONSTRATIVES", ruleOnly: true, now,
+        phrasalVerbs: [{word: "go back", meaning: "return to a place", level: "A1"}], random: () => 0};
+    for (let i = 0; i < 6; i++) {
+        const selected = chooseTranslationTargets(settings);
+        assert.equal(selected.focus, "grammar");
+        assert.equal(selected.rule, "DEMONSTRATIVES");
+        state.recent.push({...selected, id: `rule-${i}`, sentence: `Sentence ${i}`});
+    }
+    for (const exercise of [
+        {id: "word", focus: "word", target: {id: "go-back", word: "go back", meaning: "return"}},
+        {id: "other-rule", focus: "grammar", rule: "PAST_SIMPLE", variantId: "irregular"},
+    ]) {
+        state.recent.push(exercise);
+        assert.equal(canUseTranslationExercise(exercise, state, {...settings, resume: true}), false);
+        assert.equal(canUseTranslationExercise({...exercise, serverSelected: true}, state, settings), false);
+    }
+    const selected = chooseTranslationTargets(settings);
+    assert.equal(canUseTranslationExercise({...selected, id: "valid", serverSelected: true}, state, settings), true);
+});
+
 beforeEach(() => {
     const values = new Map();
     globalThis.localStorage = {

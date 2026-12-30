@@ -8,7 +8,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import GoodLangNative from './src/GoodLangNative';
 import LaunchSplash from './src/components/LaunchSplash';
-import {api, appController, subscriptionAnalytics} from './src/services/nativeEnvironment';
+import {api, appController, subscriptionAnalytics, applePurchases} from './src/services/nativeEnvironment';
 import {storage} from './src/services/storage.mjs';
 import {colors} from './src/theme';
 import {analytics} from './src/services/nativeAnalytics';
@@ -34,7 +34,10 @@ export default function App() {
     useEffect(() => {
         void appController.boot();
         const listener = AppState.addEventListener('change', next => {
-            if (next === 'active') void analytics.refresh().then(() => subscriptionAnalytics.refresh());
+            if (next === 'active') {
+                void analytics.refresh().then(() => subscriptionAnalytics.refresh());
+                void applePurchases.resume();
+            }
             if (next === 'active' && appController.getSnapshot().ready) void appController.refreshAccount();
             else void storage.flush().catch(() => {});
         });
@@ -44,6 +47,7 @@ export default function App() {
         if (fontsLoaded || fontError) void SplashScreen.hideAsync().catch(() => {})
             .then(() => analytics.start()).then(() => subscriptionAnalytics.refresh());
     }, [fontsLoaded, fontError]);
+    useEffect(() => {if (state.ready && state.account?.email) void applePurchases.resume();}, [state.ready,state.account?.email]);
     return <SafeAreaProvider><StatusBar style="dark" />
         <View style={{flex: 1, backgroundColor: colors.surface}}>
             {fontsLoaded ? <GoodLangNative controller={appController} api={api} browser={openBrowserAsync} />

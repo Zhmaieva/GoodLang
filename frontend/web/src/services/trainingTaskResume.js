@@ -8,8 +8,8 @@ export function getResumableTrainingTask(cacheKey) {
     const task = getCachedTrainingTask(cacheKey);
     if (task?.feedbackState || !task || task.allowed === false || Number(task.taskType ?? 0) !== 0 || !task.exercise?.id) return null;
     const state = readTranslationPractice();
-    if (!state.recent.some(({id}) => id === task.exercise.id)) return null;
-    return canUseTranslationExercise(task.exercise, state, {resume: true}) ? task : null;
+    if (!task.displayed && !state.recent.some(({id}) => id === task.exercise.id)) return null;
+    return canUseTranslationExercise(task.exercise, state, {resume: true, displayed: task.displayed}) ? task : null;
 }
 
 
@@ -23,6 +23,6 @@ export function getResumableTrainingFeedback(cacheKey) {
         || typeof task.draftAnswer !== "string"
         || (!state.assessment?.revealed && !["correct", "incorrect", "uncertain"].includes(state.assessment?.meaning))) return null;
     if (task.exercise.focus === "grammar" && !getGrammarVariant(task.exercise.rule, task.exercise.variantId)) return null;
-    if (!readTranslationPractice().recent.some(({id}) => id === task.exercise.id)) return null;
+    if (!task.displayed && !readTranslationPractice().recent.some(({id}) => id === task.exercise.id)) return null;
     return task;
 }

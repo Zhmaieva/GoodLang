@@ -1,7 +1,8 @@
 import jwt from 'jsonwebtoken';
 import {SECRET_KEY} from "../core/constants.js";
+import {reconcileExpiredAppleEntitlement} from '../database/repositories/paymentEntitlementRepository.js';
 
-export function authMiddleware(req, res, next) {
+export async function authMiddleware(req, res, next) {
     const token = req.header('Authorization'); // Expecting "Bearer <token>"
 
     if (!token) {
@@ -16,8 +17,8 @@ export function authMiddleware(req, res, next) {
             return res.status(401).json({ message: 'Invalid token' });
         }
 
-        next();
     } catch (err) {
-        res.status(401).json({ message: 'Invalid token' });
+        return res.status(401).json({ message: 'Invalid token' });
     }
+    try {await reconcileExpiredAppleEntitlement(req.user.id); next();} catch (error) {next(error);}
 }

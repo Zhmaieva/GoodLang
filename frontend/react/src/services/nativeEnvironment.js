@@ -8,6 +8,7 @@ import {createApiClient} from './api.mjs';
 import {createAppController} from '../state/appController.mjs';
 import {analytics} from './nativeAnalytics';
 import {createSubscriptionAnalytics} from './subscriptionAnalytics.mjs';
+import {createApplePurchases} from './applePurchases.mjs';
 
 const config = Constants.expoConfig;
 export const apiBaseUrl = resolveApiTarget({development: __DEV__, configured: config?.extra?.apiBaseUrl,
@@ -54,3 +55,16 @@ api.subscribe = async body => {
 };
 api.account = async () => {const result = await account(); void subscriptionAnalytics.refresh(); return result;};
 export const appController = createAppController({api, session, persistence});
+export const applePurchases = createApplePurchases({
+    enabled: Platform.OS === 'ios' && Constants.executionEnvironment !== 'storeClient',
+    loadStore: () => require('expo-iap'), credentials: () => session.get(),
+    api:{product:api.appleProduct,intent:api.appleIntent,verify:api.appleVerify},
+    onVerified: () => appController.refreshAccount(),
+    rememberReceipt: async receipt => {await subscriptionAnalytics.rememberApplePurchase(receipt); void subscriptionAnalytics.refresh();},
+    warn: message => console.warn(message),
+});
+api.appleBilling = Platform.OS === 'ios';
+api.appleProductDetails = () => applePurchases.product();
+api.appleSubscribe = async () => applePurchases.buy(await subscriptionAnalytics.campaign());
+api.appleRestore = () => applePurchases.restore();
+api.appleManage = () => applePurchases.manage();

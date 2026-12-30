@@ -87,3 +87,10 @@ test('an undeployed backend or temporary verification error leaves purchases que
     await f.tracker.refresh(); assert.equal(f.logged.length, 0);
     f.error(null); f.restart(); await f.tracker.refresh(); assert.equal(f.logged.length, 2);
 });
+test('Apple purchases queue only the sentence companion while Meta automatically logs StoreKit revenue',async()=>{
+    const f=fixture();
+    const receipt={id:'apple_Production_12345',amount:3.99,currency:'USD',sentenceId:'phone-battery',provider:'apple'};
+    await f.tracker.rememberApplePurchase(receipt);await f.tracker.refresh();
+    assert.equal(f.checked.length,0);assert.equal(f.logged.length,1);assert.equal(f.logged[0].sentenceOnly,true);
+    f.restart();await f.tracker.rememberApplePurchase(receipt);await f.tracker.refresh();assert.equal(f.logged.length,1);
+});

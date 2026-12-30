@@ -23,6 +23,13 @@ test("displayed unanswered exercise and draft restore synchronously", () => {
     const data = display();
     assert.deepEqual(getResumableTrainingTask(key()), data);
 });
+test("a trainer keeps its displayed draft after other trainers fill the recent feed", () => {
+    const data = display({...task(), displayed: true});
+    for (let i = 0; i < 20; i++) recordTranslationShown({id: `other-${i}`, focus: "grammar", rule: "DEMONSTRATIVES", variantId: "these"});
+    assert.deepEqual(getResumableTrainingTask(key()), data);
+    recordTranslationOutcome(data.exercise, {meaning: "correct", grammar: "correct"});
+    assert.equal(getResumableTrainingTask(key()), null, "The local display marker cannot reopen a completed exercise");
+});
 test("unshown prefetched exercises use normal queue validation", () => {
     setCachedTrainingTask(key(), task());
     assert.equal(getResumableTrainingTask(key()), null);

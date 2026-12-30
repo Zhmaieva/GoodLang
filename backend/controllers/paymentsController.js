@@ -37,6 +37,7 @@ export const paymentsController = {
                 const accountId = req.user.id;
 
                 const account = await getAccountById(accountId);
+                if (account?.payment_provider === 'apple') return res.json({url:'https://apps.apple.com/account/subscriptions'});
                 const customerId = account.stripe_customer_id;
 
                 if (!customerId) {
@@ -60,6 +61,10 @@ export const paymentsController = {
             try {
                 const accountId = req.user.id;
                 const account = await getAccountById(accountId);
+
+                if (account?.payment_provider === 'apple' && ['paid','attention'].includes(account.status)) {
+                    return res.status(409).json({code:'SUBSCRIPTION_EXISTS', error:'Manage your existing App Store subscription before starting another.'});
+                }
 
                 if (!accountId) {
                     return res.status(400).json({ error: "Missing accountId" });

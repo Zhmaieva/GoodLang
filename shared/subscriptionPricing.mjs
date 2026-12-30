@@ -1,0 +1,1 @@
+export const USD_MONTHLY_SUBSCRIPTION_PRICE = 3.99;

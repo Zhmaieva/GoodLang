@@ -33,7 +33,7 @@ export function createMetaAnalytics({enabled, loadSdk, permissions, warn = () =>
         start() {started = true; return update(true);},
         refresh() {return started ? update(false) : Promise.resolve(false);},
         async trackPurchase(purchase, {sentenceOnly = false} = {}) {
-            if (!started || !purchase || !/^cs_[A-Za-z0-9_]+$/.test(purchase.id)
+            if (!started || !purchase || !/^(cs_[A-Za-z0-9_]+|apple_(Production|Sandbox)_\d+)$/.test(purchase.id)
                 || !Number.isFinite(purchase.amount) || purchase.amount <= 0 || !/^[A-Z]{3}$/.test(purchase.currency)) return false;
             const sentenceEvent = campaignPurchaseEventName(purchase.sentenceId);
             if (sentenceOnly && !sentenceEvent) return false;

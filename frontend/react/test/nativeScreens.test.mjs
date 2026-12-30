@@ -579,6 +579,31 @@ test('plan screen waits for account refresh and offers billing management only w
     }finally{if(plan)await act(async()=>plan.unmount());await ui.cleanup();}
 });
 
+test('iOS plan displays StoreKit price, purchases/restores natively, and retains existing provider management',async()=>{
+    const ui=await renderNative('ios');let plan;
+    const calls=[],documents=[];
+    const api={appleBilling:true,appleProductDetails:async()=>({displayPrice:'$3.99'}),
+        appleSubscribe:async()=>{calls.push('apple-purchase');return {pending:true};},
+        appleRestore:async()=>{calls.push('restore');return {restored:true};},
+        appleManage:async()=>calls.push('apple-manage'),managePlan:async()=>{calls.push('stripe-manage');return {url:'https://billing.example.test'};},
+        subscribe:async()=>assert.fail('iOS must not create Stripe checkout')};
+    const screen=account=>React.createElement(ui.PlanScreen,{state:{account},api,onRefresh:async()=>calls.push('refresh'),
+        browser:async()=>calls.push('browser'),onDocument:value=>documents.push(value)});
+    const button=label=>plan.root.findAll(node=>node.type==='Pressable'&&ui.text(node)===label)[0];
+    try {
+        await act(async()=>{plan=renderer.create(screen({status:'free',email:'member@example.test',promo:{discountedPrice:99}}));});
+        assert.match(JSON.stringify(plan.toJSON()),/\$3.99/);assert.doesNotMatch(JSON.stringify(plan.toJSON()),/99.00|Stripe Checkout/);
+        await act(async()=>button('Subscribe monthly').props.onPress());
+        assert.ok(calls.includes('apple-purchase'));assert.match(JSON.stringify(plan.toJSON()),/Awaiting Apple/);
+        await act(async()=>button('Restore purchases').props.onPress());assert.ok(calls.includes('restore'));
+        await act(async()=>button('Privacy Policy').props.onPress());assert.deepEqual(documents,['privacy']);
+        await act(async()=>plan.update(screen({status:'paid',email:'member@example.test',canManageSubscription:true,paymentProvider:'apple'})));
+        await act(async()=>button('Manage subscription').props.onPress());assert.ok(calls.includes('apple-manage'));
+        await act(async()=>plan.update(screen({status:'paid',email:'member@example.test',canManageSubscription:true,paymentProvider:'stripe'})));
+        await act(async()=>button('Manage subscription').props.onPress());assert.ok(calls.includes('stripe-manage'));
+    } finally {if(plan)await act(async()=>plan.unmount());await ui.cleanup();}
+});
+
 test('changing email explains each step and confirms the current address before accepting a new one',async()=>{
     const ui=await renderNative('ios');let form,closed=0;const sent=[],verified=[];
     try {

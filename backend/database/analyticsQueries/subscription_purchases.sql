@@ -13,6 +13,6 @@ SELECT p.action_type, p.sentence_id, COUNT(al.action_type) AS purchases
 FROM purchase_actions p
 LEFT JOIN account_log al ON al.action_type = p.action_type
     AND al.created_at >= NOW() - INTERVAL '30 days'
-    AND al.source_event_id LIKE 'stripe_checkout:%'
+    AND (al.source_event_id LIKE 'stripe_checkout:%' OR al.source_event_id LIKE 'apple_transaction:%')
 GROUP BY p.action_type, p.sentence_id
 ORDER BY p.action_type;

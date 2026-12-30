@@ -439,6 +439,7 @@ export default function Trainer({
 
     function applyTask(data) {
         if (!mountedRef.current) return;
+        setCachedTrainingTask(buildTaskCacheKey(), {...data, displayed: true});
         setExercise(data.exercise || null);
         setAssessment(null);
         assistanceRef.current = data.exercise && data.allowed !== false
@@ -534,9 +535,10 @@ export default function Trainer({
     // -----------------------------
     // Reset/invalidate both tasks (used on Next sentence, and on hard mode switches)
     // -----------------------------
-    function invalidateBothTasks() {
+    function invalidateBothTasks({preserveUpcoming = false} = {}) {
         evaluationRunRef.current += 1;
-        upcomingTask.current.clear();
+        if (preserveUpcoming) upcomingTask.current.suspend();
+        else upcomingTask.current.clear();
         // current task UI
         setTaskType("translate");
         setTextToTranslate("");
@@ -632,7 +634,7 @@ export default function Trainer({
         const level = ruleLevel || (nextLevel === "managed" ? getTrainingLevel().level : selectedDifficulty) || "A1";
         const locale = localizationService.getLocale();
         return {
-            fixedRule, grammarStats: getAllStatistics(),
+            fixedRule, ruleOnly: Boolean(nextRule), grammarStats: getAllStatistics(),
             knownWords: taskType === 0 ? getLocalVocabularyWords(locale) : [],
             phrasalVerbs: taskType === 0 ? PHRASAL_VERBS : [], level, locale, previous: avoidSentence,
             // Before the answer is known, prepare another target instead of repeating the current one.
@@ -691,6 +693,8 @@ export default function Trainer({
     // -----------------------------
     async function loadNewTask(selectedDifficulty = difficulty, {overrideTaskType = null, avoidSentence = ""} = {}) {
         if (!selectedDifficulty && !nextRule) return;
+        const run = evaluationRunRef.current;
+        const isCurrent = () => mountedRef.current && run === evaluationRunRef.current;
 
         try {
             setControlsDisabled(true);
@@ -723,9 +727,12 @@ export default function Trainer({
                 if (!task || task.feedbackState || task.allowed === false || (!gapsAvailable && gap)) return false;
                 const settings = await getPracticeSettings({nextLevel, nextRule, selectedDifficulty, taskType: gap ? 1 : 0});
                 const target = task.exercise ?? (gap ? {focus: "grammar", rule: task.rules?.[0]} : null);
-                return canUseTranslationExercise(target, undefined, {...settings, resume: true});
+                return canUseTranslationExercise(target, undefined, {...settings, resume: true, displayed: task.displayed});
             };
-            const prepared = await upcomingTask.current.consume(cacheKey);
+            const candidate = await upcomingTask.current.consume(cacheKey);
+            if (!isCurrent()) return;
+            const prepared = candidate && (!nextRule || (candidate.exercise?.focus === "grammar"
+                && candidate.exercise.rule === nextRule)) ? candidate : null;
             if (prepared) {
                 setCachedTrainingTask(cacheKey, prepared);
                 const {seed, skip} = getSeed();
@@ -733,6 +740,7 @@ export default function Trainer({
             }
             const cachedTaskCandidate = prepared ?? getCachedTrainingTask(cacheKey);
             const cachedTask = prepared ?? (await isUsableTask(cachedTaskCandidate) ? cachedTaskCandidate : null);
+            if (!isCurrent()) return;
 
             if (cachedTaskCandidate && !cachedTask) {
                 clearCachedTrainingTask(cacheKey);
@@ -769,6 +777,7 @@ export default function Trainer({
                     }
                 });
 
+                if (!isCurrent()) return;
                 if (!task) throw requestError ?? new Error("Failed to load training task.");
 
                 setCachedTrainingTask(cacheKey, task);
@@ -803,6 +812,7 @@ export default function Trainer({
                 setNextOptions([]);
             }
         } catch (e) {
+            if (!isCurrent()) return;
             if (e?.code === "PRACTICE_QUEUE_EMPTY") {
                 setPracticeQueueEmpty(true);
                 return;
@@ -818,7 +828,7 @@ export default function Trainer({
             } catch {}
 
         } finally {
-            setControlsDisabled(false);
+            if (isCurrent()) setControlsDisabled(false);
         }
     }
 
@@ -1159,13 +1169,16 @@ export default function Trainer({
 
     useLayoutEffect(() => {
         // Restore a displayed, unanswered task before paint when this route remounts.
-        if (loadedLevelRef.current === nextLevel && !nextRule) return;
-
-        loadedLevelRef.current = nextLevel;
         const cacheKey = buildTaskCacheKey();
-        const resumedTask = getResumableTrainingFeedback(cacheKey) || getResumableTrainingTask(cacheKey);
+        if (loadedLevelRef.current === cacheKey) return;
 
-        invalidateBothTasks();
+        loadedLevelRef.current = cacheKey;
+        const candidate = getResumableTrainingFeedback(cacheKey) || getResumableTrainingTask(cacheKey);
+        const resumedTask = candidate && (!nextRule || (candidate.exercise?.focus === "grammar"
+            && candidate.exercise.rule === nextRule)) ? candidate : null;
+        if (candidate && !resumedTask) clearCachedTrainingTask(cacheKey);
+
+        invalidateBothTasks({preserveUpcoming: true});
         setLevel(nextLevel);
         if (resumedTask) {
             setDifficulty(randomDifficulty(nextLevel));

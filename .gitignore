@@ -10,3 +10,4 @@
 
 /backend/logs/
 /backend/.cache/
+**/*.p8

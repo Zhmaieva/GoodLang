@@ -114,9 +114,10 @@ function grammarCandidates({state, rulePool = [], fixedRule, grammarStats = [], 
 }
 
 export function canUseTranslationExercise(exercise, state = readTranslationPractice(), {
-    knownWords = getLocalVocabularyWords(), phrasalVerbs = [], now = Date.now(), fixedRule, rulePool = [...GRAMMAR_RULES], resume = false,
+    knownWords = getLocalVocabularyWords(), phrasalVerbs = [], now = Date.now(), fixedRule, ruleOnly = false, rulePool = [...GRAMMAR_RULES], resume = false, displayed = false,
 } = {}) {
     if (!["grammar", "word"].includes(exercise?.focus)) return false;
+    if (ruleOnly && (exercise.focus !== "grammar" || exercise.rule !== fixedRule)) return false;
     if (exercise.focus === "word" && (typeof exercise.target?.word !== "string" || !exercise.target.word.trim()
         || typeof exercise.target.meaning !== "string" || !exercise.target.meaning.trim())) return false;
     if (exercise.serverSelected) {
@@ -130,7 +131,7 @@ export function canUseTranslationExercise(exercise, state = readTranslationPract
     }
     if (exercise.focus === "word" && (isVocabularyExcluded(exercise.target) || legacyVocabularyTargetCorrection(exercise.target))) return false;
     const shown = state.recent.find(({id}) => id === exercise.id);
-    if (resume && shown) {
+    if (resume && (shown || displayed)) {
         if (exercise.focus === "grammar" && (!GRAMMAR_RULES.has(exercise.rule)
             || (exercise.variantId != null && !getGrammarVariant(exercise.rule, exercise.variantId)))) return false;
         const record = exercise.focus === "word" ? findVocabularyRecord(knownWords, {
@@ -169,7 +170,7 @@ export function canUseTranslationExercise(exercise, state = readTranslationPract
         if (skill?.status === "learned" && (skill.dueAt === null || skill.dueAt > now)) return false;
     }
     const nextFocus = rulePool
-        ? chooseTranslationTargets({state, rulePool, fixedRule, knownWords, phrasalVerbs, now})?.focus
+        ? chooseTranslationTargets({state, rulePool, fixedRule, ruleOnly, knownWords, phrasalVerbs, now})?.focus
         : state.nextFocus === "word" && lexical.length ? "word" : "grammar";
     return exercise.focus === nextFocus;
 }
@@ -281,10 +282,10 @@ export function recordTranslationOutcome(task, result, {
 }
 
 export function chooseTranslationTargets({
-    state = readTranslationPractice(), rulePool = [...GRAMMAR_RULES], fixedRule, grammarStats = [],
+    state = readTranslationPractice(), rulePool = [...GRAMMAR_RULES], fixedRule, ruleOnly = false, grammarStats = [],
     knownWords = getLocalVocabularyWords(), phrasalVerbs = [], previous = "", excluded = [], now = Date.now(), random = Math.random,
 }) {
-    const lexical = vocabularyCandidates({state, knownWords, phrasalVerbs, excluded, now});
+    const lexical = ruleOnly ? [] : vocabularyCandidates({state, knownWords, phrasalVerbs, excluded, now});
     const recentWords = new Set(state.recent.filter(({ targetId }) => targetId).slice(-3).map(({ targetId }) => targetId));
     const recentRules = state.recent.filter(({ rule }) => rule).slice(-3).map(({ rule }) => rule);
     const pick = (items) => items[Math.floor(random() * items.length)];

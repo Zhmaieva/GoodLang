@@ -1154,3 +1154,33 @@ DO $$ BEGIN
     END IF;
 END $$;
 COMMIT;
+
+-- Migration: apple_app_store_subscriptions
+BEGIN;
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM migrations_history WHERE id = 'apple_app_store_subscriptions') THEN
+        ALTER TABLE accounts ADD COLUMN IF NOT EXISTS payment_provider TEXT CHECK(payment_provider IN ('stripe','apple'));
+        ALTER TABLE accounts ADD COLUMN IF NOT EXISTS stripe_subscription_status TEXT;
+        ALTER TABLE accounts ADD COLUMN IF NOT EXISTS stripe_entitlement_status TEXT CHECK(stripe_entitlement_status IN ('free','paid','attention'));
+        ALTER TABLE accounts ADD COLUMN IF NOT EXISTS subscription_expires_at TIMESTAMPTZ;
+        UPDATE accounts SET payment_provider = 'stripe', stripe_entitlement_status = status, stripe_subscription_status = CASE
+            WHEN status = 'paid' THEN 'active' WHEN status = 'attention' THEN 'cancellation_requested' ELSE 'canceled' END
+            WHERE stripe_customer_id IS NOT NULL AND payment_provider IS NULL;
+        CREATE TABLE IF NOT EXISTS apple_purchase_intents (
+            token UUID PRIMARY KEY, account_id UUID NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+            product_id TEXT NOT NULL, sentence_id TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS apple_subscriptions (
+            environment TEXT NOT NULL CHECK(environment IN ('Production','Sandbox')),
+            original_transaction_id TEXT NOT NULL, account_id UUID NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+            product_id TEXT NOT NULL, transaction_id TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('free','paid','attention')),
+            entitled_until TIMESTAMPTZ NOT NULL, expires_at TIMESTAMPTZ NOT NULL,
+            auto_renew BOOLEAN NOT NULL, observed_at TIMESTAMPTZ NOT NULL, sentence_id TEXT, app_account_token UUID,
+            PRIMARY KEY(environment, original_transaction_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_apple_subscriptions_account ON apple_subscriptions(account_id, entitled_until DESC);
+        CREATE INDEX IF NOT EXISTS idx_apple_purchase_intents_account ON apple_purchase_intents(account_id);
+        INSERT INTO migrations_history(id, applied_on) VALUES('apple_app_store_subscriptions', NOW());
+    END IF;
+END $$;
+COMMIT;

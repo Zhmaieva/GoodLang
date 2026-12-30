@@ -71,6 +71,9 @@ export function createApiClient({baseUrl, session, fetchImpl = globalThis.fetch,
         managePlan: () => request('/payments/manage'),
         subscribe: body => request('/payments/create-checkout-session', {method: 'POST', body: {...body, client: 'native'}}),
         checkoutStatus: id => request(`/payments/checkout-status?session_id=${encodeURIComponent(id)}`),
+        appleProduct: () => request('/payments/apple/product'),
+        appleIntent: body => request('/payments/apple/intent', {method:'POST',body}),
+        appleVerify: body => request('/payments/apple/verify', {method:'POST',body}),
     };
 }
 

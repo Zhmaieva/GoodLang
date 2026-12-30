@@ -18,6 +18,18 @@ export function createSubscriptionAnalytics({store, prefix, getOwner, checkoutSt
             await store.setItem(`${prefix}:entry`, JSON.stringify({id, at: now()})); return true;
         });},
         campaign() {return serial(campaign);},
+        rememberApplePurchase(purchase) {return serial(async () => {
+            if (!/^apple_(Production|Sandbox)_\d+$/.test(purchase?.id)) return false;
+            const owner = await getOwner(); if (!owner) return false;
+            const key = `${prefix}:purchases:${owner}`, entries = await read(key) || [];
+            if (!entries.some(entry => entry.id === purchase.id)) {
+                // Meta's native SDK automatically records StoreKit purchases.
+                // Only queue the sentence companion; do not record revenue twice.
+                entries.push({id:purchase.id,purchase,purchaseLogged:true});
+                await store.setItem(key,JSON.stringify(entries));
+            }
+            return true;
+        });},
         remember(id) {return serial(async () => {
             if (!/^cs_[A-Za-z0-9_]+$/.test(id)) return false;
             const owner = await getOwner(); if (!owner) return false;

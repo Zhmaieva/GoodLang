@@ -117,22 +117,50 @@ function SettingsPage({children, footer}) {
         {footer && <View style={{padding: 20, borderTopWidth: 1, borderColor: c.border}}>{footer}</View>}
     </View>;
 }
-export function PlanScreen({state, api, onSignIn, browser, onRefresh}) {
+export function PlanScreen({state, api, onSignIn, browser, onRefresh, onDocument}) {
     const paid = ['paid','attention'].includes(state.account?.status), canManage = paid && state.account?.canManageSubscription === true, [busy, setBusy] = useState(false), [error, setError] = useState('');
+    const apple = Platform.OS === 'ios' && api.appleBilling === true;
+    const [product, setProduct] = useState(null), [notice,setNotice] = useState(''), [productAttempt,setProductAttempt] = useState(0);
+    useEffect(() => {
+        let active = true;
+        if (apple && !paid) {
+            setError('');
+            api.appleProductDetails().then(value => {if (active) setProduct(value);})
+                .catch(failure => {if (active) setError(failure.message);});
+        }
+        return () => {active = false;};
+    }, [apple,paid,api,productAttempt]);
     async function manage() {
         setBusy(true); setError('');
-        try {const response = await api.managePlan(); if (!response.url) throw new Error('Subscription management is unavailable.'); await openExternal(response.url, browser);}
+        try {
+            if (apple && state.account?.paymentProvider === 'apple') await api.appleManage();
+            else {const response = await api.managePlan(); if (!response.url) throw new Error('Subscription management is unavailable.'); await openExternal(response.url, browser);}
+        }
         catch {setError('We couldn’t open billing management. Try again, or contact goodlang.app@gmail.com for help.');} finally {setBusy(false);}
     }
     const amount = state.account?.promo?.discountedPrice;
-    const price = amount != null && Number.isFinite(Number(amount)) ? `$${Number(amount).toFixed(2)}` : null;
+    const price = apple ? product?.displayPrice : amount != null && Number.isFinite(Number(amount)) ? `$${Number(amount).toFixed(2)}` : null;
     async function subscribe() {
         if (busy) return;
         setBusy(true); setError('');
         try {
+            if (apple) {
+                const result = await api.appleSubscribe();
+                if (result.pending) setNotice('Awaiting Apple’s approval. Your plan updates after payment is verified.');
+                if (!result.cancelled) await onRefresh?.();
+                return;
+            }
             const result = await api.subscribe({promoCode: state.account?.promo?.promoCode || undefined});
             if (!result.url) throw new Error('Checkout is unavailable. Try again later.');
             await openExternal(result.url, browser); await onRefresh?.();
+        } catch (failure) {setError(failure.message);} finally {setBusy(false);}
+    }
+    async function restore() {
+        if (busy) return;
+        setBusy(true); setError(''); setNotice('');
+        try {
+            const result = await api.appleRestore(); await onRefresh?.();
+            setNotice(result.restored ? 'Your App Store purchases have been restored.' : 'No active subscription was found for this Apple Account.');
         } catch (failure) {setError(failure.message);} finally {setBusy(false);}
     }
     if (state.accountRefreshing) return <SettingsPage><View testID="plan-loading" style={{padding: 24, gap: 14, alignItems: 'center'}}>
@@ -150,10 +178,17 @@ export function PlanScreen({state, api, onSignIn, browser, onRefresh}) {
             <Body weight="bold" style={{fontSize: 23}}>Monthly subscription</Body>
             <Body ui style={{fontSize: 20}}>{price ? `${price} / month` : 'Price unavailable'}</Body>
             <Body ui muted>Unlimited practice · Cloud progress saving · Cancel anytime</Body>
-            {!price && <Button secondary onPress={onRefresh}>Refresh price</Button>}
+            {!price && <Button secondary onPress={apple ? () => setProductAttempt(value => value + 1) : onRefresh}>Refresh price</Button>}
         </Card>}
-        <Body ui muted style={{fontSize: 14}}>{paid ? canManage ? 'Manage your billing details and subscription in the billing portal.' : 'For questions about billing or cancellation, contact GoodLang support.'
-            : 'Choose your subscription here. Card details are entered in secure Stripe Checkout. Your plan updates after payment is confirmed.'}</Body>
+        <Body ui muted style={{fontSize: 14}}>{paid ? canManage ? state.account?.paymentProvider === 'apple' ? 'Manage renewal and cancellation in your Apple Account subscriptions.' : 'Manage your billing details and subscription in the billing portal.' : 'For questions about billing or cancellation, contact GoodLang support.'
+            : apple ? 'Payment is charged to your Apple Account. Your subscription renews monthly unless you cancel at least 24 hours before the current period ends. Manage or cancel in your Apple Account settings.'
+                : 'Choose your subscription here. Card details are entered in secure Stripe Checkout. Your plan updates after payment is confirmed.'}</Body>
+        {apple && <>
+            <Button secondary disabled={busy} onPress={state.account?.email ? restore : onSignIn}>Restore purchases</Button>
+            <Row title="Privacy Policy" onPress={() => onDocument?.('privacy')} />
+            <Row title="Terms of Service" onPress={() => onDocument?.('terms')} last />
+        </>}
+        {!!notice && <Body ui muted>{notice}</Body>}
         <ErrorMessage>{error}</ErrorMessage>
     </SettingsPage>;
 }

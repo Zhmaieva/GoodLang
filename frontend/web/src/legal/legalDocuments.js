@@ -17,9 +17,9 @@ export const PRIVACY_POLICY_SECTIONS = [
     {
         title: "Payments and Third-Party Services",
         paragraphs: [
-            "To process payments, we use the third-party payment service Stripe. We transfer only the user’s email address to Stripe and are not responsible for how Stripe processes this information.",
+            "To process payments on the website and Android app, we use the third-party payment service Stripe. We transfer only the user’s email address to Stripe and are not responsible for how Stripe processes this information. New subscriptions purchased in the iOS app are processed by Apple through the App Store.",
             "Other data that Stripe may collect on its payment page is governed by Stripe’s own policies and does not fall under the Terms of Use of this application.",
-            "Subscription management, payment processing, and charges are governed by the Stripe payment service. We do not directly control payment operations and are not responsible for technical aspects of Stripe’s operation.",
+            "Subscriptions purchased through Stripe are managed through Stripe. Subscriptions purchased through the App Store are managed through Apple Account settings. For App Store subscriptions, we store transaction and product identifiers, purchase-to-account associations, renewal status, and paid-through dates to verify access. We do not receive your Apple Account password or payment-card details.",
         ],
     },
     {
@@ -79,9 +79,9 @@ export const TERMS_OF_SERVICE_SECTIONS = [
         paragraphs: [
             ...PRIVACY_POLICY_SECTIONS[2].paragraphs,
             "Subscriptions renew automatically unless canceled before the end of the current billing cycle.",
-            "Subscription management, including cancellation, is available through the appropriate link to the Stripe page within the application, as well as by contacting us via email.",
-            "The user may cancel the subscription at any time at their own discretion. If the subscription is canceled, payments for the already paid period are non-refundable, but paid functionality remains available until the end of the current billing cycle.",
-            "We reserve the right to change the subscription price at any time in the national currency of Ukraine — the hryvnia, which is the primary currency of the service. If payment is made in another currency, conversion is performed by the Stripe payment service, and we are not responsible for the conversion rate or any additional fees that may apply.",
+            "Subscriptions purchased through Stripe can be managed using the billing link in the application or by contacting us via email. Subscriptions purchased through the App Store can be managed or canceled in Apple Account settings.",
+            "The user may cancel the subscription at any time at their own discretion. For subscriptions purchased through Stripe, payments for the already paid period are non-refundable, but paid functionality remains available until the end of the current billing cycle. For App Store subscriptions, access remains available through the paid period unless Apple refunds or revokes the purchase; refund requests are handled through Apple’s refund process.",
+            "For subscriptions purchased through Stripe, we reserve the right to change the subscription price in the national currency of Ukraine — the hryvnia, which is the primary currency of the service. If payment is made in another currency, conversion is performed by Stripe. App Store prices, local currencies, billing and renewal details are displayed by Apple before purchase.",
             "In the event of a price change for a specific subscription, we undertake to notify users with an active subscription via email before such changes take effect.",
             "When the subscription price changes, the new price applies only from the beginning of the next billing cycle, while the price for users with an active subscription remains unchanged until the end of the current payment period.",
             "We use third-party code libraries to ensure the functioning of the product. For generating PDF documents, we use Puppeteer (Apache 2.0 License). More information: https://github.com/puppeteer/puppeteer/blob/main/LICENSE.",
@@ -99,7 +99,7 @@ export const TERMS_OF_SERVICE_SECTIONS = [
         title: "8. Service Availability and Refunds",
         paragraphs: [
             "We do not guarantee uninterrupted or continuous availability of the service and are not responsible for temporary unavailability of the application.",
-            "Upon user request, we may review cases related to subscription cancellation or refund requests. We do not guarantee a full or partial refund. The refund amount may be less than the full billing cycle or may be denied at the discretion of the application administration.",
+            "For purchases processed through Stripe, upon user request, we may review cases related to subscription cancellation or refund requests. We do not guarantee a full or partial refund. The refund amount may be less than the full billing cycle or may be denied at the discretion of the application administration. App Store refund requests must be submitted to Apple through reportaproblem.apple.com and are handled under Apple’s applicable refund process.",
             "We do not provide refunds for products such as “Marathon” or other similar products with special access conditions, including cases where automatic termination of the service is specified.",
         ],
     },

@@ -5,13 +5,15 @@
   "type": "module",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node core/core.js"
+    "start": "node core/core.js",
+    "test:billing": "node --test test/apple*.test.js test/accountBillingCapability.test.js test/subscription*.test.js test/checkoutPresentation.test.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@apple/app-store-server-library": "^4.0.0",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
     "jsonwebtoken": "^9.0.2",
@@ -25,5 +27,8 @@
     "raw-body": "^3.0.1",
     "readline": "^1.3.0",
     "stripe": "^20.1.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4"
   }
 }

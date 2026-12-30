@@ -410,8 +410,48 @@ test('native restores old sentence formatting while retaining drafts and complet
         const state = f.controller.getSnapshot();
         assert.equal(state.task.textToTranslate,'Вчора я пішов у магазин.');
         assert.equal(state.answer,'My saved answer');assert.deepEqual(state.assessment,correct);
-        assert.equal(f.counts().checks,0);assert.equal(f.counts().generations,0);
+        assert.equal(f.counts().checks,0);assert.equal(f.counts().generations,1,'Restoring feedback also prepares one upcoming sentence');
         assert.equal(JSON.parse(storage.getItem('goodlang_native_practice_v1')).all.task.textToTranslate,state.task.textToTranslate);
+    } finally {f.controller.dispose();}
+});
+
+test('native rule trainers isolate their current and next sentences and persist each queue across restart', async () => {
+    const f = await fixture();
+    try {
+        const main = f.controller.getSnapshot().task;
+        f.controller.setAnswer('Main draft');
+        await f.controller.practiseRule('DEMONSTRATIVES'); await tick();
+        const demo = f.controller.getSnapshot().task;
+        assert.equal(demo.exercise.focus, 'grammar');assert.equal(demo.exercise.rule, 'DEMONSTRATIVES');
+        f.controller.setAnswer('These apples are tasty.');
+        await f.controller.practiseRule('ARTICLES'); await tick();
+        const article = f.controller.getSnapshot().task;
+        assert.equal(article.exercise.focus, 'grammar');assert.equal(article.exercise.rule, 'ARTICLES');
+        assert.equal(f.counts().generations, 5, 'Main and each opened rule have exactly one upcoming sentence');
+        await f.controller.practiseRule('DEMONSTRATIVES');
+        assert.equal(f.controller.getSnapshot().task.exercise.id,demo.exercise.id);
+        assert.equal(f.controller.getSnapshot().answer,'These apples are tasty.');
+        await f.controller.practiseAll();
+        assert.equal(f.controller.getSnapshot().task.exercise.id,main.exercise.id);
+        assert.equal(f.controller.getSnapshot().answer,'Main draft');
+        assert.equal(f.counts().generations,5);
+        await storage.flush();
+        const snapshot=JSON.parse(f.savedState.get('guest-test'));
+        const queues=JSON.parse(snapshot.goodlang_native_practice_v1);
+        for(const [key,rule] of [['rule:DEMONSTRATIVES','DEMONSTRATIVES'],['rule:ARTICLES','ARTICLES']]) {
+            assert.equal(queues[key].nextTask.task.exercise.focus,'grammar');
+            assert.equal(queues[key].nextTask.task.exercise.rule,rule);
+        }
+        f.controller.dispose();
+        const restarted=await fixture(snapshot);
+        try {
+            await restarted.controller.practiseRule('DEMONSTRATIVES');
+            assert.equal(restarted.controller.getSnapshot().task.exercise.id,demo.exercise.id);
+            assert.equal(restarted.counts().generations,0,'Restoring queues does not generate replacements');
+            await restarted.controller.continue();
+            assert.equal(restarted.controller.getSnapshot().task.exercise.id,queues['rule:DEMONSTRATIVES'].nextTask.task.exercise.id);
+            assert.equal(restarted.counts().generations,1,'Consuming the saved next task prepares only its successor');
+        } finally {restarted.controller.dispose();}
     } finally {f.controller.dispose();}
 });
 

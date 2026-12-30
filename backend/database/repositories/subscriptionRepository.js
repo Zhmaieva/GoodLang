@@ -1,132 +1,25 @@
-import { pool } from "../pool.js";
-import {ACTION_TYPES} from "../../core/constants.js";
+import {pool} from '../pool.js';
+import {projectPaymentEntitlement, stripeAccountStatus} from './paymentEntitlementRepository.js';
 
-/**
- * Maps Stripe subscription.status into our internal account statuses.
- *
- * Stripe statuses we care about:
- * - active               -> paid
- * - trialing             -> paid
- * - past_due             -> attention
- * - unpaid               -> attention
- * - incomplete           -> attention (payment attempt failed)
- * - incomplete_expired   -> free
- * - canceled             -> free
- *
- * @param stripeStatus
- * @returns {"paid"|"free"|"attention"}
- */
-function mapStripeStatus(stripeStatus) {
-    switch (stripeStatus) {
-        case "active":
-        case "trialing":
-            return "paid";
-
-        case "past_due":
-        case "unpaid":
-        case "incomplete":
-        case "cancellation_requested":
-            return "attention";
-
-        case "canceled":
-        case "incomplete_expired":
-        default:
-            return "free";
-    }
-}
-
-/**
- * Updates the status of an account based on Stripe subscription state.
- * Follows rules:
- *
- * - free users NEVER move to attention
- * - only paid/attention users may move to attention
- * - expired/canceled paid subscriptions revert to free
- *
- * Also logs an entry into account_log.
- *
- * @param {string} accountId
- * @param {object} stripeSubscription
- * @returns {Promise<{ oldStatus: string, newStatus: string }>}
- */
-export async function updateSubscriptionForAccount(accountId, stripeSubscription) {
+// Keep Stripe's existing status rules while projecting both providers onto
+// the shared account status. Late cancellation events cannot remove Apple access.
+export async function updateSubscriptionForAccount(accountId, subscription) {
     const client = await pool.connect();
     try {
-        await client.query("BEGIN");
-
-        const stripeStatus = stripeSubscription.status;
-        const mappedStatus = mapStripeStatus(stripeStatus);
-
-        // Load current account status
-        const acc = await client.query(
-            "SELECT status, stripe_customer_id FROM accounts WHERE id = $1 LIMIT 1;",
-            [accountId]
-        );
-
-        if (!acc.rows.length) {
-            throw new Error("Account not found: " + accountId);
-        }
-
-        const oldStatus = acc.rows[0].status;
-        const customerId = acc.rows[0].stripe_customer_id;
-        let newStatus = oldStatus;
-
-        // --- RULES ---
-
-        if (mappedStatus === "paid") {
-            // Always upgrade to paid
-            newStatus = "paid";
-        } else if (mappedStatus === "attention") {
-            // Only paid or attention accounts may become attention
-            if (oldStatus === "paid" || oldStatus === "attention") {
-                newStatus = "attention";
-            } else {
-                // free users stay free
-                newStatus = "free";
-            }
-        } else if (mappedStatus === "free") {
-            // Canceled / expired subscriptions revert to free
-            newStatus = "free";
-        }
-
-        if (stripeSubscription.customer_id) {
-            await client.query(
-                "UPDATE accounts SET stripe_customer_id = $1 WHERE id = $2;",
-                [stripeSubscription.customer_id, accountId]
-            );
-        }
-
-        // Update only if changed
-        if (newStatus !== oldStatus) {
-            await client.query(
-                "UPDATE accounts SET status = $1 WHERE id = $2;",
-                [newStatus, accountId]
-            );
-
-            // Log status transition
-            await client.query(
-                `
-                INSERT INTO account_log (account_id, action_type)
-                VALUES ($1, $2);
-                `,
-                [
-                    accountId,
-                    newStatus === "paid"
-                        ? ACTION_TYPES.UPDATE_ACCOUNT_STATUS_TO_PAID
-                        : newStatus === "attention"
-                            ? ACTION_TYPES.UPDATE_ACCOUNT_STATUS_TO_ATTENTION
-                            : ACTION_TYPES.UPDATE_ACCOUNT_STATUS_TO_FREE
-                ]
-            );
-        }
-
-        await client.query("COMMIT");
-
-        return { oldStatus, newStatus };
-    } catch (e) {
-        await client.query("ROLLBACK");
-        throw e;
-    } finally {
-        client.release();
-    }
+        await client.query('BEGIN');
+        const account = (await client.query(`SELECT status, stripe_customer_id, id, payment_provider,
+            stripe_subscription_status, stripe_entitlement_status FROM accounts WHERE id = $1 FOR UPDATE`, [accountId])).rows[0];
+        if (!account) throw new Error('Account not found');
+        account.id = accountId;
+        if (subscription.customer_id) account.stripe_customer_id = subscription.customer_id;
+        if (!account.payment_provider && account.stripe_customer_id) account.payment_provider = 'stripe';
+        const previousStripeStatus = account.stripe_entitlement_status || (account.payment_provider === 'stripe' ? account.status : 'free');
+        account.stripe_entitlement_status = stripeAccountStatus(subscription.status, previousStripeStatus);
+        account.stripe_subscription_status = subscription.status;
+        await client.query(`UPDATE accounts SET stripe_subscription_status = $2,
+            stripe_customer_id = COALESCE($3, stripe_customer_id), stripe_entitlement_status = $4 WHERE id = $1`,
+            [accountId, subscription.status, subscription.customer_id || null, account.stripe_entitlement_status]);
+        const result = await projectPaymentEntitlement(client, account);
+        await client.query('COMMIT'); return result;
+    } catch (error) {await client.query('ROLLBACK'); throw error;} finally {client.release();}
 }

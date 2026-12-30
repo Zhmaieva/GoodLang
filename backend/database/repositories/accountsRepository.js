@@ -3,6 +3,7 @@ import {readFreePracticeQuota} from './freePracticeQuota.js';
 import { pool } from '../pool.js';
 import {sendPromoEmail, sendVerificationEmail} from "../../core/emailSender.js";
 import {getLifetime10CouponId, stripe} from "../../integrations/stripeService.js";
+import {USD_MONTHLY_SUBSCRIPTION_PRICE} from '../../../shared/subscriptionPricing.mjs';
 import {nanoid} from "nanoid";
 
 /** Creates a guest account with five checks per rolling 24-hour window. */
@@ -59,6 +60,8 @@ export async function getAccountInfo(accountId, promoCode) {
             SELECT
                 email,
                 stripe_customer_id,
+                payment_provider,
+                subscription_expires_at,
                 status,
                 is_trial,
                 trial_ended_at,
@@ -281,8 +284,8 @@ export async function getAccountInfo(accountId, promoCode) {
             accountId: accountId,
             promoCode: null,
             expirationDate: null,
-            originalPrice: 3.99,
-            discountedPrice: 3.99,
+            originalPrice: USD_MONTHLY_SUBSCRIPTION_PRICE,
+            discountedPrice: USD_MONTHLY_SUBSCRIPTION_PRICE,
             discountPercentage: 0,
         };
     }
@@ -291,7 +294,10 @@ export async function getAccountInfo(accountId, promoCode) {
     return {
         ...publicFreePracticeQuota(quota),
         email: rows[0].email,
-        canManageSubscription: ['paid', 'attention'].includes(rows[0].status) && Boolean(rows[0].stripe_customer_id),
+        canManageSubscription: ['paid', 'attention'].includes(rows[0].status)
+            && (rows[0].payment_provider === 'apple' || Boolean(rows[0].stripe_customer_id)),
+        paymentProvider: rows[0].payment_provider || (rows[0].stripe_customer_id ? 'stripe' : null),
+        subscriptionExpiresAt: rows[0].subscription_expires_at || null,
         status: rows[0].status || "free",
         isTrial: rows[0].is_trial || false,
         trialEndsOn: rows[0].trial_ended_at,
@@ -322,6 +328,7 @@ export async function getAccountById(accountId) {
                 email,
                 status,
                 stripe_customer_id,
+                payment_provider,
                 created_at
             FROM accounts
             WHERE id = $1
@@ -710,6 +717,10 @@ export async function downgradeAttentionAccountsAfterMarathonAge() {
         FROM accounts a
         JOIN latest_marathon lm ON lm.account_id = a.id
         WHERE a.status = 'attention'
+          AND NOT EXISTS (
+            SELECT 1 FROM apple_subscriptions aps
+            WHERE aps.account_id = a.id AND aps.status IN ('paid','attention') AND aps.entitled_until > NOW()
+          )
           AND lm.created_at >= NOW() - INTERVAL '8 days'
           AND lm.created_at <  NOW() - INTERVAL '7 days'
       )

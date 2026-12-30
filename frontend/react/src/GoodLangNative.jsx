@@ -100,7 +100,8 @@ export default function GoodLangNative({controller, api, browser, initialTab = '
             {rulePage ? <RuleScreen id={page.id} state={state} onBack={() => {setPage(null); setTab('Grammar');}} onPractice={() => practise(page.id)} />
                 : settingsPage ? <SafeAreaView edges={['bottom']} style={{flex: 1, backgroundColor: c.surface}}>
                     {page.type === 'language' ? <LanguageScreen locale={state.locale} onSelect={locale => {Keyboard.dismiss(); setPage(page?.returnPage || null); setModal(null); void controller.setLocale(locale);}} />
-                        : page.type === 'plan' ? <PlanScreen state={state} api={api} browser={browser} onRefresh={() => controller.refreshAccount()} onSignIn={() => openModal('email')} />
+                        : page.type === 'plan' ? <PlanScreen state={state} api={api} browser={browser} onRefresh={() => controller.refreshAccount()} onSignIn={() => openModal('email')}
+                            onDocument={type => setPage({type,returnPage:page})} />
                             : <LegalScreen key={page.type} document={page.type} onDocument={openModal} />}
                 </SafeAreaView>
                     : (rulePractice || tab === 'Practice') ? <PracticeScreen onSignIn={() => {controller.clearLimit(); openModal('email');}} rulePractice={page?.type === 'rulePractice'} state={state} controller={controller} keyboardOpen={keyboardOpen} />

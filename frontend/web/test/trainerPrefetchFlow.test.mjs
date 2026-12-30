@@ -8,14 +8,14 @@ const {default:puppeteer}=await import(require.resolve('../../../backend/node_mo
 const bundle=await build({stdin:{resolveDir:fileURLToPath(new URL('../',import.meta.url)),loader:'jsx',contents:`
 import React from'react';import{createRoot}from'react-dom/client';import Trainer from'./src/components/training/Trainer.jsx';import{getTrainingLevel}from'./src/services/trainingDirector.js';
 localStorage.setItem('localization','uk-UA');localStorage.setItem('cookieConsent','accepted');
-window.__events=[];window.__generations=0;window.__checks=0;window.__finishGeneration={};window.__finishCheck=null;window.__calibration=()=>getTrainingLevel().isCalibration;
-function App(){const[route,setRoute]=React.useState('practice');window.__navigate=setRoute;return route==='practice'?<Trainer freeTraining nextLevel="managed" theme={{text:'#1c1c1a',dark:'#1c1c1a'}}/>:<p>{route}</p>;}createRoot(document.getElementById('root')).render(<App/>);
+window.__requests=[];window.__events=[];window.__generations=0;window.__checks=0;window.__finishGeneration={};window.__finishCheck=null;window.__calibration=()=>getTrainingLevel().isCalibration;
+function App(){const[route,setRoute]=React.useState('practice');window.__navigate=setRoute;return route==='practice'||route.startsWith('rule:')?<Trainer freeTraining nextLevel={route==='practice'?'managed':undefined} nextRule={route.startsWith('rule:')?route.slice(5):undefined} theme={{text:'#1c1c1a',dark:'#1c1c1a'}}/>:<p>{route}</p>;}createRoot(document.getElementById('root')).render(<App/>);
 `},bundle:true,write:false,format:'iife',jsx:'automatic',loader:{'.css':'empty','.svg':'text','.txt':'text','.woff2':'dataurl'},define:{'import.meta.env':'{}'},plugins:[{name:'mock-paid-services-and-decoration',setup(b){
  b.onLoad({filter:/services\/api\.js$/},()=>({contents:`
 export const callAccountInfoApi=async()=>({status:'paid',email:'qa@example.test'});export const callAccountVerifyApi=async()=>({});export const callDataSyncApi=async()=>({isSuccess:true});
 export function callTranslateAPI(params){
  if(params.textToTranslate){const n=++window.__checks;window.__events.push('check:'+n);return new Promise(resolve=>{window.__finishCheck=()=>resolve({allowed:true,assessment:{meaning:'correct',grammar:params.practice.focus==='grammar'?'correct':'untested',word:params.practice.focus==='word'?'correct':'untested',otherGrammar:[{rule:'ARTICLES',outcome:'incorrect',fragment:'home',correction:'the home'}],usedWords:[],otherWords:[]}});});}
- const n=++window.__generations;window.__events.push('generate:'+n);return new Promise(resolve=>{window.__finishGeneration[n]=()=>resolve({allowed:true,textToTranslate:'Підготовлене речення '+n+'.',rules:params.rules,exercise:{...params.practice,id:'prepared-'+n,level:params.level,examples:['I went home.']},hint:'Past Simple: go → went.',skip:params.skip+1});});
+ const n=++window.__generations;window.__requests.push(params.practice);window.__events.push('generate:'+n);return new Promise(resolve=>{window.__finishGeneration[n]=()=>resolve({allowed:true,textToTranslate:'Підготовлене речення '+n+'.',rules:params.rules,exercise:{...params.practice,id:'prepared-'+n,level:params.level,examples:['I went home.']},hint:'Past Simple: go → went.',skip:params.skip+1});});
 }`,loader:'js'}));
  b.onLoad({filter:/marathonService\.js$/},()=>({contents:`export const readAccountInfoFromLS=()=>({status:'paid'});export const marathonService={isInMarathon:()=>false,isMarathonView:async()=>false,isMarathonViewSync:()=>false};`,loader:'js'}));
  b.onLoad({filter:/gaService\.js$/},()=>({contents:'export const ensureAnalytics=()=>{};export const trackMetaCustomEvent=()=>{};export const trackPageView=()=>{};',loader:'js'}));
@@ -26,6 +26,44 @@ export function callTranslateAPI(params){
  b.onLoad({filter:/FrogEvaluationAnimation\.jsx$/},()=>({contents:'export default function Frog({active}){return active?<div data-testid="checking-frog">Checking</div>:null;}',loader:'jsx'}));
  b.onLoad({filter:/(SkeletalAnimation|CookieConsentModal|MarathonInfoModal|LimitModal|TermsOfUseModal|LoginModal)\.jsx$/},()=>({contents:'export default function Decoration(){return null;}',loader:'jsx'}));
 }}]});
+test('rule trainers keep independent current tasks, drafts and one upcoming sentence through mounted route changes', async()=>{
+ const browser=await puppeteer.launch({headless:true,args:['--no-sandbox']});
+ try {
+  const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.setRequestInterception(true);page.on('request',req=>req.isNavigationRequest()?req.respond({status:200,contentType:'text/html',body:'<div id="root"></div>'}):req.abort());
+  await page.goto('https://goodlang.test');await page.addScriptTag({content:bundle.outputFiles[0].text});
+  await page.waitForFunction(()=>window.__generations===1);
+  await page.type('textarea','Main draft');
+  await page.evaluate(()=>window.__navigate('rule:DEMONSTRATIVES'));
+  await page.waitForFunction(()=>window.__generations===2);
+  await page.evaluate(()=>window.__finishGeneration[2]());
+  await page.waitForFunction(()=>window.__generations===3);
+  await page.type('textarea','These are apples.');
+  await page.evaluate(()=>window.__navigate('rule:ARTICLES'));
+  await page.waitForFunction(()=>window.__generations===4);
+  await page.evaluate(()=>window.__finishGeneration[4]());
+  await page.waitForFunction(()=>window.__generations===5);
+  await page.evaluate(()=>{window.__finishGeneration[1]();window.__finishGeneration[3]();window.__finishGeneration[5]();});
+  for(const [route,text,draft] of [['rule:DEMONSTRATIVES','Підготовлене речення 2.','These are apples.'],['practice',null,'Main draft'],['rule:ARTICLES','Підготовлене речення 4.','']]) {
+   await page.evaluate(route=>window.__navigate(route),route);
+   await page.waitForFunction(draft=>document.querySelector('textarea')?.value===draft,{},draft);
+   if(text)assert.ok(await page.evaluate(text=>document.body.textContent.includes(text),text));
+   assert.equal(await page.evaluate(()=>window.__generations),5,'Each visited trainer keeps its one prepared sentence');
+  }
+  assert.deepEqual(await page.evaluate(()=>window.__requests.slice(1).map(p=>[p.focus,p.rule])),[['grammar','DEMONSTRATIVES'],['grammar','DEMONSTRATIVES'],['grammar','ARTICLES'],['grammar','ARTICLES']]);
+  await page.evaluate(()=>window.__navigate('rule:DEMONSTRATIVES'));
+  await page.waitForFunction(()=>document.querySelector('textarea')?.value==='These are apples.');
+  await page.evaluate(()=>Array.from(document.querySelectorAll('button')).find(el=>el.textContent.trim()==='Check answer').click());
+  await page.waitForFunction(()=>window.__checks===1);await page.evaluate(()=>window.__finishCheck());
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(el=>el.textContent.trim()==='Continue'));
+  await page.evaluate(()=>Array.from(document.querySelectorAll('button')).find(el=>el.textContent.trim()==='Continue').click());
+  await page.waitForFunction(()=>window.__generations===6);
+  assert.ok(await page.evaluate(()=>document.body.textContent.includes('Підготовлене речення 3.')));
+  assert.deepEqual(await page.evaluate(()=>[window.__requests[5].focus,window.__requests[5].rule]),['grammar','DEMONSTRATIVES']);
+  assert.deepEqual(errors,[]);
+ } finally {await browser.close();}
+});
+
 for(const width of [390,1280])test(`actual Trainer ${width}px: calibration prepares on display and continuous practice consumes ready and pending choices`,async()=>{
 const browser=await puppeteer.launch({headless:true,args:['--no-sandbox']});
 try{

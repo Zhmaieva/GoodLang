@@ -55,7 +55,7 @@ export function createAppController({api, session, persistence, now = Date.now})
         return metadataJob;
     }
     function save() {
-        sessions[context] = Object.fromEntries(Object.keys(emptyPractice()).map(key => [key, value[key]]));
+        sessions[context] = {...sessions[context], ...Object.fromEntries(Object.keys(emptyPractice()).map(key => [key, value[key]]))};
         storage.setItem(SESSION_KEY, JSON.stringify(sessions));
     }
     function setPractice(next) {patch(next); save();}
@@ -88,6 +88,9 @@ export function createAppController({api, session, persistence, now = Date.now})
         context = nextContext;
         let saved = sessions[context];
         if (!saved?.task?.exercise?.id) saved = null;
+        if (saved && context.startsWith('rule:') && (saved.task.exercise.focus !== 'grammar'
+            || saved.task.exercise.rule !== context.slice(5))) saved = null;
+        if (!saved) delete sessions[context];
         if (saved) {
             const task = learning.normalizeTrainingTask(saved.task);
             if (task !== saved.task) {
@@ -100,7 +103,12 @@ export function createAppController({api, session, persistence, now = Date.now})
             fixedRule: context.startsWith('rule:') ? context.slice(5) : null,
             fixedWord: context.startsWith('word:') ? JSON.parse(context.slice(5)) : null,
             campaignId: context.startsWith('campaign:') ? context.slice(9) : null});
-        if (value.phase === 'answer') prepareNext();
+        const next = saved?.nextTask;
+        if (next?.task?.exercise?.id && next.afterId === saved?.task?.exercise?.id
+            && (!value.fixedRule || (next.task.exercise.focus === 'grammar' && next.task.exercise.rule === value.fixedRule))) {
+            preparedTasks.set(context, Promise.resolve(next.task));
+        }
+        if (saved) prepareNext();
     }
     async function refreshAccount() {
         const run = epoch;
@@ -176,7 +184,7 @@ export function createAppController({api, session, persistence, now = Date.now})
     }
     async function fetchTask(previous = '', afterExercise = null, background = false) {
         const settings = {knownWords: learning.getLocalVocabularyWords(value.locale), phrasalVerbs: learning.phrasalVerbs,
-            locale: value.locale, fixedRule: value.fixedRule || undefined, previous,
+            locale: value.locale, fixedRule: value.fixedRule || undefined, ruleOnly: Boolean(value.fixedRule), previous,
             excluded: afterExercise && (afterExercise.focus === 'word' || !value.fixedRule) ? [afterExercise] : []};
         const target = value.fixedWord ? {focus: 'word', rule: null, target: value.fixedWord, reason: 'selected_word', recentSentences: previous ? [previous] : [], seenSentences: []} : learning.chooseTranslationTargets(settings);
         if (!target) throw new Error('You’re up to date. Try practising a specific grammar rule.');
@@ -220,6 +228,7 @@ export function createAppController({api, session, persistence, now = Date.now})
                 task ||= await fetchTask(previous);
                 if (run === epoch) {
                     if (preparedTasks.get(runContext) === prepared) preparedTasks.delete(runContext);
+                    if (sessions[runContext]) delete sessions[runContext].nextTask;
                     show(task);
                 }
             } catch (error) {
@@ -231,11 +240,17 @@ export function createAppController({api, session, persistence, now = Date.now})
     function prepareNext() {
         if (preparedTasks.has(context) || !value.task || value.campaignId || value.limit || value.freeCheckAvailableAt > now()) return;
         const preparedContext = context;
+        const afterId = value.task.exercise.id;
         // Commit this choice now. Later answers affect the sentence after it, not this one.
         const prepared = fetchTask(value.task.textToTranslate, value.task.exercise, true);
         preparedTasks.set(preparedContext, prepared);
         // Observe failures without retrying during Check answer; Continue owns recovery.
-        prepared.catch(() => {});
+        prepared.then(task => {
+            if (preparedTasks.get(preparedContext) !== prepared || task?.allowed === false || !task?.exercise?.id
+                || sessions[preparedContext]?.task?.exercise?.id !== afterId) return;
+            sessions[preparedContext].nextTask = {afterId, task};
+            storage.setItem(SESSION_KEY, JSON.stringify(sessions));
+        }).catch(() => {});
     }
     async function check() {
         if (value.freeCheckAvailableAt > now()) return;

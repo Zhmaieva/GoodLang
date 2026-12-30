@@ -16,7 +16,7 @@ module.exports = () => {
     base = (base || config.extra.apiBaseUrl).replace(/\/$/, '');
     const allowLocalHttpApi = base === 'http://192.168.0.15:3000';
     config.extra = {...config.extra, autoLocalApi: false, apiBaseUrl: base, allowLocalHttpApi};
-    config.plugins = [...(config.plugins || []), ['./plugins/withLocalApi', {enabled: allowLocalHttpApi}]];
+    config.plugins = [...(config.plugins || []), 'expo-iap', ['./plugins/withLocalApi', {enabled: allowLocalHttpApi}]];
     const metaAppId = (process.env.GOODLANG_META_APP_ID || '1806840787342154').trim();
     const metaClientToken = (process.env.GOODLANG_META_CLIENT_TOKEN || '').trim();
     const metaEnabled = process.env.GOODLANG_META_ENABLED !== '0' && Boolean(metaClientToken);
