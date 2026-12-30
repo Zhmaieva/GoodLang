@@ -1,3 +1,4 @@
+import "./site-design.css";
 import GetAppButton from "./AppDownloads.jsx";
 import {FONT_WEIGHTS} from "../../../../shared/fontFamily.js";
 import React, { useEffect, useState } from "react";
@@ -85,15 +86,15 @@ export default function SiteHeader({
             viewport?.height ?? 0,
         );
 
-        const isTextInputFocused = () => {
-            const activeElement = document.activeElement;
+        let focusFrame;
+        const isTextInputFocused = (activeElement) => {
             return activeElement instanceof HTMLElement
-                && activeElement.matches("input, textarea, select, [contenteditable='true']");
+                && activeElement.matches("input:not(:disabled):not([readonly]), textarea:not(:disabled):not([readonly]), select:not(:disabled), [contenteditable='true']");
         };
 
-        const updateKeyboardState = () => {
+        const updateKeyboardState = (event) => {
             const viewportHeight = viewport?.height ?? window.innerHeight;
-            const inputFocused = isTextInputFocused();
+            const inputFocused = isTextInputFocused(event?.type === "focusout" ? event.relatedTarget : document.activeElement);
 
             if (!inputFocused) {
                 fullViewportHeight = Math.max(fullViewportHeight, window.innerHeight, viewportHeight);
@@ -105,6 +106,11 @@ export default function SiteHeader({
             );
         };
 
+        const onFocusChange = (event) => {
+            updateKeyboardState(event);
+            cancelAnimationFrame(focusFrame);
+            focusFrame = requestAnimationFrame(updateKeyboardState);
+        };
         const resetViewportBaseline = () => {
             root.classList.remove("goodlang-mobile-keyboard-open");
             fullViewportHeight = Math.max(window.innerHeight, viewport?.height ?? 0);
@@ -113,14 +119,15 @@ export default function SiteHeader({
 
         updateKeyboardState();
         viewport?.addEventListener("resize", updateKeyboardState, {passive: true});
-        document.addEventListener("focusin", updateKeyboardState, {passive: true});
-        document.addEventListener("focusout", updateKeyboardState, {passive: true});
+        document.addEventListener("focusin", onFocusChange, {passive: true});
+        document.addEventListener("focusout", onFocusChange, {passive: true});
         window.addEventListener("orientationchange", resetViewportBaseline);
 
         return () => {
+            cancelAnimationFrame(focusFrame);
             viewport?.removeEventListener("resize", updateKeyboardState);
-            document.removeEventListener("focusin", updateKeyboardState);
-            document.removeEventListener("focusout", updateKeyboardState);
+            document.removeEventListener("focusin", onFocusChange);
+            document.removeEventListener("focusout", onFocusChange);
             window.removeEventListener("orientationchange", resetViewportBaseline);
             root.classList.remove("goodlang-mobile-keyboard-open");
         };
@@ -205,7 +212,7 @@ export default function SiteHeader({
             : undefined,
         minHeight: isNativeApp
             ? "calc(76px + var(--native-safe-top, 0px))"
-            : 76,
+            : "var(--gl-site-header-height, 76px)",
         position: isMobile ? "fixed" : "relative",
         top: isMobile ? 0 : undefined,
         left: isMobile ? 0 : undefined,
@@ -213,7 +220,7 @@ export default function SiteHeader({
         zIndex: isMobile ? 1001 : undefined,
         background: surface,
         borderBottom: `1px solid ${border}`,
-        boxShadow: "0 8px 28px rgba(28, 28, 26, 0.04)",
+        boxShadow: "var(--gl-site-header-shadow)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -241,7 +248,7 @@ export default function SiteHeader({
 
     const innerStyle = {
         width: "100%",
-        maxWidth: 1180,
+        maxWidth: "var(--gl-site-header-width, 1180px)",
         position: "relative",
         display: "flex",
         alignItems: "center",
@@ -303,11 +310,11 @@ export default function SiteHeader({
         justifyContent: "center",
         flex: "0 0 auto",
         color: theme?.text ?? APP_TEXT_COLOR,
-        fontFamily: 'Georgia, "Times New Roman", serif',
+        fontFamily: "var(--gl-site-logo-font)",
         fontWeight: FONT_WEIGHTS.bold,
-        fontSize: isMobile ? "1.28rem" : "1.48rem",
+        fontSize: "var(--gl-site-logo-size)",
         lineHeight: 1,
-        letterSpacing: "-0.035em",
+        letterSpacing: "var(--gl-site-logo-spacing)",
         whiteSpace: "nowrap",
     };
 
@@ -369,6 +376,7 @@ export default function SiteHeader({
                         >
                             <span style={logoWordmarkStyle}>GoodLang</span>
                         </button>
+                        <a className="gl-header-about" href="/about/" title="About GoodLang"><img src="/froggo-favicon.png" width="32" height="32" alt="About GoodLang" /></a>
 
                     </div>
 

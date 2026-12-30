@@ -1,0 +1,28 @@
+/* Shared typography and header geometry for the application and public pages. */
+@font-face {
+    font-family: "Source Serif 4";
+    src: url("../assets/fonts/source-serif-4/SourceSerif4Variable-Roman.ttf.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 200 900;
+    font-display: swap;
+}
+:root {
+    --gl-site-font: "Source Serif 4", Georgia, serif;
+    --gl-site-header-height: 76px;
+    --gl-site-header-width: 1180px;
+    --gl-site-header-padding: 28px;
+    --gl-site-logo-font: Georgia, "Times New Roman", serif;
+    --gl-site-logo-size: 1.48rem;
+    --gl-site-logo-spacing: -.035em;
+    --gl-site-header-shadow: 0 8px 28px rgba(28, 28, 26, .04);
+}
+@media (max-width:914px) {
+    :root {
+        --gl-site-header-height: calc(52px + var(--native-safe-top, env(safe-area-inset-top, 0px)));
+        --gl-site-header-padding: 16px;
+        --gl-site-logo-size: 24px;
+        --gl-site-logo-spacing: -.7px;
+        --gl-site-header-shadow: 0 4px 16px #1c1c1a05;
+    }
+}
+@media (max-width:360px) { :root { --gl-site-logo-size: 22px; } }

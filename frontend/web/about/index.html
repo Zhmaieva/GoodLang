@@ -17,17 +17,12 @@
   <meta name="twitter:description" content="English translation practice that adapts to your past mistakes." />
   <meta name="twitter:image" content="https://goodlang.app/froggo-social.png" />
   <link rel="icon" type="image/png" href="/froggo-favicon.png" />
-  <style>
-    @font-face{font-family:Source Serif;src:url('../src/assets/fonts/source-serif-4/SourceSerif4Variable-Roman.ttf.woff2') format('woff2');font-display:swap}
-    *{box-sizing:border-box}body{margin:0;background:#f7f7f5;color:#1c1c1a;font:18px/1.7 system-ui,sans-serif}a{color:#5d7c45;text-underline-offset:4px}a:focus-visible{outline:2px solid #5d7c45;outline-offset:5px}
-    header{background:white;border-bottom:1px solid #e1e2dc;padding:22px max(24px,calc((100vw - 1060px)/2));display:flex;align-items:center;justify-content:space-between;gap:24px}.logo{font:700 32px/1.1 'Source Serif',Georgia,serif;color:#1c1c1a;text-decoration:none}
-    main{max-width:760px;margin:64px auto 80px;padding:0 24px}h1,h2{font-family:'Source Serif',Georgia,serif;line-height:1.2}h1{font-size:clamp(32px,5vw,46px);margin:0 0 24px}h2{font-size:27px;margin:40px 0 12px}p{margin:0 0 20px}.intro{font-size:21px;color:#5a5d55}.cta{display:inline-block;background:#1c1c1a;color:white;border-radius:16px;padding:14px 26px;text-decoration:none;font-weight:600;margin-top:16px}footer{margin-top:48px;border-top:1px solid #e1e2dc;padding-top:24px;font-size:16px;color:#74776e}
-    @media(max-width:600px){header{padding:20px}.logo{font-size:28px}header>a:last-child{font-size:15px}main{margin-top:36px;padding:0 20px}.intro{font-size:19px}}
-  </style>
+  <link rel="stylesheet" href="../src/components/site-design.css" />
+  <link rel="stylesheet" href="../src/components/pages/about.css" />
 </head>
-<body>
-  <header><a class="logo" href="/">GoodLang</a><a href="/trainer">Go to practice</a></header>
-  <main>
+<body class="gl-about-page">
+  <header class="gl-about-header"><div class="gl-about-header-inner"><a class="gl-about-logo" href="/">GoodLang</a><a class="cta" href="/trainer">Start practising</a></div></header>
+  <main class="gl-about-main">
     <h1>English practice that learns from your mistakes</h1>
     <p class="intro">GoodLang helps you practise English by translating sentences from your native language. Your past answers help shape what you practise next.</p>
     <h2>More than a stream of random sentences</h2>

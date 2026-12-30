@@ -9,11 +9,11 @@ const bundle=await build({stdin:{resolveDir:fileURLToPath(new URL('../',import.m
 import React,{useState,useRef}from'react';import{createRoot}from'react-dom/client';import AppShell from './src/components/AppShell.jsx';import TaskCard from './src/components/training/TaskCard.jsx';import useExerciseViewport from './src/components/mobile/useExerciseViewport.js';
 const viewport=new EventTarget();viewport.height=740;viewport.width=390;viewport.offsetTop=0;Object.defineProperty(window,'visualViewport',{value:viewport});
 window.__viewport=(height,top=0)=>{viewport.height=height;viewport.offsetTop=top;viewport.dispatchEvent(new Event('resize'));viewport.dispatchEvent(new Event('scroll'));};
-function App(){const[text,setText]=useState('Вчора я пішов у магазин.'),[answer,setAnswer]=useState('');const field=useRef(null);window.__sentence=setText;window.__checks=window.__checks||0;useExerciseViewport(true);
+function App(){const[text,setText]=useState('Вчора я пішов у магазин.'),[answer,setAnswer]=useState('');const[loading,setLoading]=useState(false),[blocked,setBlocked]=useState(false);const field=useRef(null);window.__loading=setLoading;window.__blocked=setBlocked;window.__sentence=setText;window.__checks=window.__checks||0;useExerciseViewport(true);
 return <AppShell noPadding theme={{}}><div className="gl-practice-layout" style={{display:'flex',flexDirection:'column'}}>
 <header className="gl-mobile-header"><span>GoodLang</span></header><nav className="gl-mobile-nav"><button>Practice</button><button>Grammar</button><button>Vocabulary</button></nav>
 <div className="gl-practice-shell" style={{display:'flex'}}><main className="gl-practice-main" style={{display:'flex',flexDirection:'column'}}><section id="trainer" style={{display:'flex',flexDirection:'column'}} >
-<TaskCard theme={{}} taskText={text} answer={answer} setAnswer={setAnswer} textareaRef={field} exerciseFocus="grammar" targetRule="PAST_SIMPLE" hint="Past Simple: use the past form." loading={false} mainBtnText="Check answer" onMainButtonClick={()=>window.__checks++} onShowExample={()=>{}} onReplaceExercise={()=>{}}/>
+<TaskCard theme={{}} taskText={text} answer={answer} setAnswer={setAnswer} textareaRef={field} exerciseFocus="grammar" targetRule="PAST_SIMPLE" hint="Past Simple: use the past form." loading={loading} isInputDisabled={blocked} mainBtnText="Check answer" onMainButtonClick={()=>window.__checks++} onShowExample={()=>{}} onReplaceExercise={()=>setLoading(true)}/>
 </section></main></div></div></AppShell>}
 createRoot(document.getElementById('root')).render(<App/>);
 `},bundle:true,write:false,outfile:'keyboard.js',format:'iife',jsx:'automatic',loader:{'.css':'css','.svg':'text','.woff2':'dataurl'},define:{'import.meta.env':'{}'},plugins:[{name:'no-api',setup(b){b.onLoad({filter:/marathonService\.js$/},()=>({contents:'export const marathonService={isMarathonView:async()=>false};',loader:'js'}));}}]});
@@ -48,5 +48,44 @@ for(const width of [320,375,390])test(`mobile web ${width}px: Safari visual view
    assert.notEqual((await visible()).nav,'none');
   }
   assert.equal(await page.evaluate(()=>document.body.textContent.includes('Finding your level')),false);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+
+for(const width of [320,375,390,1280])test(`repeated taps while replacing a sentence cannot focus or leave a stale layout at ${width}px`,async()=>{
+ const browser=await puppeteer.launch({headless:true,args:['--no-sandbox']});
+ try{
+  const page=await browser.newPage();await page.setViewport({width,height:740});
+  await page.setContent('<div id="root"></div>');
+  await page.addStyleTag({content:bundle.outputFiles.find(file=>file.path.endsWith('.css')).text});
+  await page.addScriptTag({content:bundle.outputFiles.find(file=>file.path.endsWith('.js')).text});await page.waitForSelector('textarea');
+  const dimensions=()=>page.evaluate(()=>{const field=document.querySelector('textarea').getBoundingClientRect();const nav=document.querySelector('.gl-mobile-nav');return {fieldHeight:field.height,navDisplay:getComputedStyle(nav).display,navTop:nav.getBoundingClientRect().top,focused:document.documentElement.classList.contains('goodlang-answer-focused')};});
+  const before=await dimensions();
+  if(width<915){
+   await page.evaluate(()=>[...document.querySelectorAll('button')].find(el=>el.textContent==='Try another sentence').click());
+  }else await page.evaluate(()=>window.__loading(true));
+  await page.waitForFunction(()=>document.querySelector('textarea').disabled);
+  for(let i=0;i<8;i++){await page.click('textarea');await page.focus('textarea');}
+  assert.equal(await page.evaluate(()=>document.activeElement?.tagName==='TEXTAREA'),false);
+  assert.equal((await dimensions()).focused,false);
+  if(width<915)assert.notEqual((await dimensions()).navDisplay,'none');
+  await page.evaluate(()=>window.__loading(false));await page.waitForFunction(()=>!document.querySelector('textarea').disabled);
+  const restored=await dimensions();assert.ok(Math.abs(restored.fieldHeight-before.fieldHeight)<1,'Field size restored '+JSON.stringify({before,restored}));
+  if(width<915){
+   assert.equal(restored.navTop,before.navTop,'Navigation restored to its original position');
+   await page.focus('textarea');await page.evaluate(()=>window.__viewport(350,32));
+   await page.waitForFunction(()=>document.documentElement.classList.contains('goodlang-answer-focused'));
+   await page.evaluate(()=>document.activeElement.blur());
+   await page.waitForFunction(()=>!document.documentElement.classList.contains('goodlang-answer-focused'));
+   // No viewport event accompanies the focus change: it must clear on its own.
+   await page.evaluate(()=>window.__viewport(740));
+   await page.waitForFunction(()=>getComputedStyle(document.querySelector('.gl-mobile-nav')).display!=='none');
+   const closed=await dimensions();assert.ok(Math.abs(closed.fieldHeight-before.fieldHeight)<1,'Keyboard close restores field size');assert.equal(closed.navTop,before.navTop);
+   // Also lose focus when a pending load starts while the field is active.
+   await page.focus('textarea');await page.evaluate(()=>window.__loading(true));
+   await page.waitForFunction(()=>document.activeElement?.tagName!=='TEXTAREA'&&!document.documentElement.classList.contains('goodlang-answer-focused'));
+  }
+  await page.evaluate(()=>{window.__loading(false);window.__blocked(true)});
+  await page.waitForFunction(()=>document.querySelector('textarea').disabled);await page.focus('textarea');
+  assert.equal(await page.evaluate(()=>document.activeElement?.tagName==='TEXTAREA'),false);
  }finally{await browser.close();}
 });

@@ -36,6 +36,7 @@ export default function MobileHeader({ theme, account, hideNavigation }) {
                 aria-label={t("Назад", "Back")}><CaretLeft size="navigation" /></button>}
             <h1 className="gl-mobile-page-title">{title}</h1>
             <button type="button" className="gl-mobile-logo" onClick={() => navigate("/trainer")} aria-label="Go to GoodLang practice">GoodLang</button>
+            <a className="gl-header-about" href="/about/" title="About GoodLang"><img src="/froggo-favicon.png" width="32" height="32" alt="About GoodLang" /></a>
             <GetAppButton />
             <button type="button" className="gl-avatar" onClick={() => setSettingsOpen(true)} aria-label={t("Профіль і налаштування", "Profile and settings")}>{initial}</button>
         </header>

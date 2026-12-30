@@ -48,7 +48,7 @@ export default function GetAppButton() {
         return () => {observer.disconnect(); window.removeEventListener('resize', tryOpen);};
     }, []);
     if (window.__GOODLANG_NATIVE__?.isNativeApp) return null;
-    return <button type="button" ref={trigger} className="get-app-trigger" aria-haspopup="dialog" aria-expanded={open} onClick={openAppDownloadPanel}>
+    return <button type="button" ref={trigger} className="get-app-trigger" aria-label="Get the app" aria-haspopup="dialog" aria-expanded={open} onClick={openAppDownloadPanel}>
             <DeviceMobile size="control" aria-hidden="true" /><span>Get the app</span>
         </button>;
 }

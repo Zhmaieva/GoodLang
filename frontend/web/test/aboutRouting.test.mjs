@@ -54,7 +54,7 @@ test('React fallback renders the same About content on client-side navigation', 
         import Metadata from './src/components/SearchMetadata.jsx';
         function Harness(){const go=useNavigate();return <><Metadata/><button onClick={()=>go('/about')}>About</button><Routes><Route path='/about' element={<About/>}/></Routes></>}
         createRoot(document.getElementById('root')).render(<MemoryRouter><Harness/></MemoryRouter>);
-    `}, bundle: true, write: false, format: 'iife', jsx: 'automatic', loader: {'.html': 'text', '.woff2': 'dataurl'}});
+    `}, bundle: true, write: false, format: 'iife', jsx: 'automatic', loader: {'.html': 'text', '.woff2': 'dataurl', '.css': 'empty'}});
     const browser = await puppeteer.launch({headless: true, args: ['--no-sandbox']});
     try {
         const page = await browser.newPage();

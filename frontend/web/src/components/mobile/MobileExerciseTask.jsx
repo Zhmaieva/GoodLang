@@ -13,6 +13,9 @@ export default function MobileExerciseTask({ taskText, answer, setAnswer, textar
     const localAnswerRef = useRef(null);
     const answerRef = textareaRef || localAnswerRef;
     const frameRef = useRef(null);
+    useLayoutEffect(() => {
+        if (loading || isInputDisabled) answerRef.current?.blur();
+    }, [loading, isInputDisabled, answerRef]);
     const revealAnswer = useCallback(() => {
         const editor = editorRef.current, field = answerRef.current;
         if (!editor || !field || document.activeElement !== field) return;
@@ -62,7 +65,7 @@ export default function MobileExerciseTask({ taskText, answer, setAnswer, textar
                         onAnswerFocus?.();
                         cancelAnimationFrame(frameRef.current);
                         frameRef.current = requestAnimationFrame(revealAnswer);
-                    }} readOnly={loading || isInputDisabled} />}
+                    }} disabled={loading || isInputDisabled} />}
             </section>
 
         </div>

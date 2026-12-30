@@ -43,7 +43,7 @@
     :root {
         --gl-font-ui: "GoodLang Source Serif 4", Georgia, serif;
         --font-family-base: var(--gl-font-ui) !important;
-        --gl-header-height: calc(52px + var(--native-safe-top, env(safe-area-inset-top, 0px)));
+        --gl-header-height: var(--gl-site-header-height, calc(52px + var(--native-safe-top, env(safe-area-inset-top, 0px))));
         --mobile-nav-clearance: calc(49px + var(--mobile-nav-safe-bottom, env(safe-area-inset-bottom, 0px)));
     }
     html, body { margin: 0; overscroll-behavior-y: none; }
@@ -60,7 +60,7 @@
         background: var(--gl-surface); color: var(--gl-text); border-bottom: 1px solid var(--gl-line); box-shadow: 0 4px 16px #1c1c1a05;
     }
     .gl-mobile-header .gl-mobile-page-title { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .gl-mobile-logo { display: inline-flex; align-items: center; flex-shrink: 0; min-height: 44px; margin: 0; padding: 0; border: 0; background: transparent; color: var(--gl-text); font: var(--font-weight-bold) 24px/1 Georgia, "Times New Roman", serif; letter-spacing: -.7px; cursor: pointer; }
+    .gl-mobile-logo { display: inline-flex; align-items: center; flex-shrink: 0; min-height: 44px; margin: 0; padding: 0; border: 0; background: transparent; color: var(--gl-text); font: var(--font-weight-bold) var(--gl-site-logo-size, 24px)/1 var(--gl-site-logo-font, Georgia, "Times New Roman", serif); letter-spacing: var(--gl-site-logo-spacing, -.7px); cursor: pointer; }
     .gl-avatar { display: grid; place-items: center; flex-shrink: 0; margin-left: auto; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--gl-dark); color: #fff; font: var(--font-weight-semibold) 18px/1 var(--gl-font-ui); }
     .gl-mobile-header-spacer { height: var(--gl-header-height); flex: 0 0 var(--gl-header-height); }
     .gl-mobile-nav { --gl-nav-content-offset: min(10px, calc(var(--mobile-nav-safe-bottom, env(safe-area-inset-bottom, 0px)) * .3)); position: fixed; inset: auto 0 0; z-index: 1000; display: flex; justify-content: space-around; border-top: 1px solid var(--gl-line); background: #fff; padding: var(--gl-nav-content-offset) 0 calc(var(--mobile-nav-safe-bottom, env(safe-area-inset-bottom, 0px)) - var(--gl-nav-content-offset)); }

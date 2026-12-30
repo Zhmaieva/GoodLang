@@ -1,0 +1,35 @@
+.gl-about-page {
+    margin: 0; min-height: 100vh; background: var(--bg, #f7f7f5); color: var(--text, #1c1c1a);
+    font: 400 20px/1.5 var(--gl-site-font);
+    --font-family-base: var(--gl-site-font);
+}
+.gl-about-page *, .gl-about-page *::before, .gl-about-page *::after { box-sizing: border-box; }
+.gl-about-page a { color: var(--accent, #597942); text-underline-offset: 4px; }
+.gl-about-page a:focus-visible { outline: 2px solid var(--accent, #597942); outline-offset: 3px; }
+.gl-about-header {
+    height: var(--gl-site-header-height); padding: 0 var(--gl-site-header-padding); display: flex; align-items: center;
+    background: var(--surface, #fff); border-bottom: 1px solid var(--border, #e1e2dc); box-shadow: var(--gl-site-header-shadow);
+}
+.gl-about-header-inner { width: 100%; max-width: var(--gl-site-header-width); margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.gl-about-page .gl-about-logo { display: inline-flex; align-items: center; min-height: 44px; flex-shrink: 0; color: var(--text, #1c1c1a); text-decoration: none; font: 700 var(--gl-site-logo-size)/1 var(--gl-site-logo-font); letter-spacing: var(--gl-site-logo-spacing); }
+.gl-about-main { max-width: 760px; margin: 40px auto 80px; padding: 0 24px; }
+.gl-about-main h1 { margin: 0 0 24px; font-size: 1.65rem; font-weight: 700; line-height: 1.32; }
+.gl-about-main h2 { margin: 36px 0 12px; font-size: 24px; font-weight: 700; line-height: 1.32; }
+.gl-about-main p { margin: 0 0 20px; }
+.gl-about-main .intro { color: var(--muted-text, #767676); }
+.gl-about-page .cta { appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; border: 1px solid transparent; border-radius: 14px; padding: 12px 24px; background: var(--dark, #1c1c1a); color: #fff; font: 700 20px/1 var(--gl-site-font); text-decoration: none; white-space: nowrap; transition: transform 140ms ease; }
+.gl-about-page .cta:hover { transform: translateY(-1px); }
+.gl-about-main > .cta { margin-top: 16px; }
+.gl-about-header .cta { min-height: 40px; padding: 0 18px; font-size: .92rem; }
+.gl-about-main footer { margin-top: 48px; border-top: 1px solid var(--border, #e1e2dc); padding-top: 24px; color: var(--muted-text, #767676); font-size: 16px; }
+@media(max-width:914px) {
+    .gl-about-header { padding-top: var(--native-safe-top, env(safe-area-inset-top, 0px)); }
+    .gl-about-page { font-size: 17px; }
+    .gl-about-main { margin-top: 24px; padding: 0 20px; }
+    .gl-about-main h1 { font-size: 24px; }
+    .gl-about-main h2 { margin-top: 28px; font-size: 22px; }
+    .gl-about-main .cta { border-radius: 13px; font-size: 18px; }
+    .gl-about-header .cta { padding: 0 14px; }
+    .gl-about-main footer { font-size: 14px; }
+}
+@media(prefers-reduced-motion:reduce) { .gl-about-page .cta { transition: none; } }

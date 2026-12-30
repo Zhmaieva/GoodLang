@@ -4,7 +4,7 @@ import SentenceSkeleton from "./SentenceSkeleton.jsx";
 import {Lightbulb} from "../IonicIcons.jsx";
 import IonicText from "../IonicText.jsx";
 import {FONT_WEIGHTS} from "../../../../../shared/fontFamily.js";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import TaskModeSwitch from "./TaskModeSwitch.jsx";
 import { marathonService } from "../../services/marathonService.js";
 import { Button } from "../Buttons.jsx";
@@ -104,6 +104,12 @@ export default function TaskCard({
                                      taskModeLocked = false,
                                      taskModeLockReason = "",
                                  }) {
+    const localTextareaRef = useRef(null);
+    const answerInputRef = textareaRef || localTextareaRef;
+    useLayoutEffect(() => {
+        if (loading || isInputDisabled) answerInputRef.current?.blur();
+    }, [loading, isInputDisabled, answerInputRef]);
+
     // const loading = true;
     // ✅ card hover is styling-only
     const [cardHovered, setCardHovered] = useState(false);
@@ -338,7 +344,7 @@ export default function TaskCard({
         return <MobileExerciseTask taskText={taskText} answer={answer} setAnswer={setAnswer}
             exerciseHints={exerciseHints}
             exerciseContext={exerciseContext} exerciseActions={exerciseActions} quotaStatus={quotaStatus}
-            textareaRef={textareaRef} onKeyDown={onKeyDown} onAnswerFocus={() => setOpenHintKey(null)} isInputDisabled={isInputDisabled}
+            textareaRef={answerInputRef} onKeyDown={onKeyDown} onAnswerFocus={() => setOpenHintKey(null)} isInputDisabled={isInputDisabled}
             taskType={taskType} gapOptions={gapOptions} gapSelected={gapSelected} setGapSelected={setGapSelected}
             loading={loading} checking={isCheckingAnswer} buttonText={buttonText} onMainButtonClick={onMainButtonClick}
             actionDisabled={isActionBusy || isLockedNow || (!reviewing && noAnswer)} />;
@@ -402,7 +408,7 @@ export default function TaskCard({
                 ) : (
                     <textarea
                         className="highlight-input task-answer-input"
-                        ref={textareaRef}
+                        ref={answerInputRef}
                         placeholder="Translate into English..."
                         aria-label="Your translation"
                         autoComplete="off"
@@ -412,7 +418,7 @@ export default function TaskCard({
                         value={answer}
                         onChange={(e) => setAnswer(e.target.value)}
                         onKeyDown={onKeyDown}
-                        readOnly={loading || isInputDisabled}
+                        disabled={loading || isInputDisabled}
                         style={styles.textarea}
                     />
                 )}
