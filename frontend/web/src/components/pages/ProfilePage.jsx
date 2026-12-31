@@ -155,6 +155,7 @@ export default function ProfilePage({ theme }) {
     const billingStatus = account?.status === "active" || account?.isPaid
         ? "paid"
         : account?.status;
+    const planTitle = billingStatus === "free" ? "Upgrade plan" : "Current plan";
 
     const handlePlanOverview = () => {
         if (!billingStatus) return;
@@ -457,7 +458,7 @@ export default function ProfilePage({ theme }) {
                         {renderRow({key: "language", icon: <GlobeHemisphereWest size="navigation" />, title: "Language",
                             subtitle: "Choose your practice language pair", value: <IonicText>{languagePair}</IonicText>,
                             onClick: () => setLanguageVisible(true)})}
-                        {renderRow({key: "plan", icon: <CreditCard size="navigation" />, title: "Current plan",
+                        {renderRow({key: "plan", icon: <CreditCard size="navigation" />, title: planTitle,
                             subtitle: "Manage subscription & billing", value: planLabel, onClick: handlePlanOverview})}
                         {renderRow({key: "email", icon: <EnvelopeSimple size="navigation" />, title: "Email",
                             subtitle: isSignedIn ? "Change the email you use for sign-in" : "Sign in to sync your account",
@@ -485,7 +486,7 @@ export default function ProfilePage({ theme }) {
                 onClose={() => setEmailChangeVisible(false)}
             />
             <LimitModal
-                title="Current plan"
+                title={planTitle}
                 accountInfo={account}
                 isLimitReached={false}
                 theme={theme}
@@ -494,7 +495,7 @@ export default function ProfilePage({ theme }) {
             />
             {account && (
                 <AccountStatusModal
-                    title="Current plan"
+                    title={planTitle}
                     accountInfo={account}
                     theme={theme}
                     open={accountStatusVisible}

@@ -10,6 +10,7 @@ import {off, on} from "../../services/events.js";
 import { Button } from "../Buttons.jsx";
 import { Check, X } from "../IonicIcons.jsx";
 import MobileSubscriptionSheet from "../mobile/MobileSubscriptionSheet.jsx";
+import PriceSkeleton from "./PriceSkeleton.jsx";
 import useMobileLayout from "../mobile/useMobileLayout.js";
 
 let stripeLoaded = null;
@@ -89,7 +90,7 @@ export default function LimitModal({
                 await loadAccountInfo();
                 if (subscribeIntent) await callAccountVerifyApi(ACTION_TYPES.MODAL_SHOWN_DISCOUNT_SUBSCRIPTION);
             } catch {
-                // The mobile price state offers a retry without opening checkout.
+                // Leave the price empty when account pricing could not be loaded.
             }
         }, 200);
 
@@ -232,6 +233,7 @@ export default function LimitModal({
 
     const basePrice = promo?.originalPrice;
     const finalPrice = promo?.discountedPrice;
+    const hasPrice = !accountLoading && !accountError && finalPrice != null && finalPrice !== "" && Number.isFinite(Number(finalPrice));
     const percent = promo?.discountPercentage;
 
     const hoursLeft = promo?.expirationDate ? hoursLeftFromExpiration(promo.expirationDate) : null;
@@ -281,7 +283,7 @@ export default function LimitModal({
     if (isMobile) {
         return <>
             {!loginModalOpen && <MobileSubscriptionSheet title={title} account={account} loading={loading} priceLoading={accountLoading} accountError={accountError} checkoutError={checkoutError}
-                onRetry={() => loadAccountInfo().catch(() => {})} onSubscribe={handleSubscribe}
+                onSubscribe={handleSubscribe}
                 onSignIn={async () => {
                     try {
                         if (!account) await loadAccountInfo();
@@ -456,7 +458,8 @@ export default function LimitModal({
                                         </h2>
                                     )}
 
-                                    <p className="gl-plan-price" style={{
+                                    {accountLoading && <PriceSkeleton />}
+                                    {hasPrice && <p className="gl-plan-price" style={{
                                         marginBottom: 0,
                                         marginTop: 8,
                                         marginLeft: 0,
@@ -494,7 +497,7 @@ export default function LimitModal({
                                                 )}
                                             </>
                                         )}
-                                    </p>
+                                    </p>}
                                 </div>
 
                             </div>

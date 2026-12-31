@@ -121,7 +121,7 @@ export default function GoodLangNative({controller, api, browser, initialTab = '
         {activeModal?.type === 'word' && <WordDetails word={modal.word} onClose={close} onPractise={() => practiseWord(modal.word)} />}
         {activeModal?.type === 'email' && <EmailSheet state={state} controller={controller} api={api} onClose={close} />}
         {activeModal?.type === 'limit' && <Sheet title="Time for a short break" onClose={() => controller.clearLimit()} footer={<>{!state.account?.email && <Button onPress={() => {controller.clearLimit(); openModal('email');}}>{REGISTRATION_CHECKS_LABEL}</Button>}
-            <Button secondary={!state.account?.email} onPress={() => {controller.clearLimit(); openModal('plan');}}>Current plan</Button></>}>
+            <Button secondary={!state.account?.email} onPress={() => {controller.clearLimit(); openModal('plan');}}>{state.account?.status === 'free' ? 'Upgrade plan' : 'Current plan'}</Button></>}>
             <Body>You’ve reached the free practice limit. Your answer is saved, so you can return to it later.</Body>
             <FreeCheckCountdown availableAt={state.freeCheckAvailableAt} />
         </Sheet>}

@@ -1,0 +1,16 @@
+.gl-price-skeleton { display: inline-block; width: 148px; max-width: 100%; height: 44px; vertical-align: middle; }
+.gl-price-skeleton > span {
+    display: block;
+    height: 40px;
+    border-radius: 8px;
+    background: linear-gradient(100deg, #e1e3dc 25%, #f6f7f3 45%, #e1e3dc 65%);
+    background-size: 220% 100%;
+    animation: glPriceShimmer 1.8s ease-in-out infinite;
+}
+@keyframes glPriceShimmer {
+    from { background-position: 180% 0; }
+    to { background-position: -80% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .gl-price-skeleton > span { animation: none; background: #e1e3dc; }
+}

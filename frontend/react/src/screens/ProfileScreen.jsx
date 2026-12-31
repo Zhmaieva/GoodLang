@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {ActivityIndicator, Alert, Keyboard, Linking, Platform, Pressable, ScrollView, TextInput, View} from 'react-native';
-import {Body, Button, Card, ErrorMessage, Icon, Row, Sheet} from '../components/ui';
+import {Body, Button, Card, ErrorMessage, Icon, Row, Sheet, Skeleton} from '../components/ui';
 import {colors as c, fonts} from '../theme';
 import {languages} from '../services/languages.mjs';
 import content from '../generated/content.json';
@@ -13,7 +13,7 @@ export function SettingsSheet({state, controller, onModal, onClose}) {
     const account = state.account, language = languages.find(item => item.locale === state.locale)?.name || 'Language';
     return <Sheet variant="settings" title="Settings" onClose={onClose}>
         <Row compact title="Language" value={language} onPress={() => onModal('language')} />
-        <Row compact title="Current plan" value={['paid','attention'].includes(account?.status) ? account?.canManageSubscription ? 'Monthly subscription' : 'Paid access' : 'Free plan'} onPress={() => onModal('plan')} />
+        <Row compact title={account?.status === 'free' ? 'Upgrade plan' : 'Current plan'} value={['paid','attention'].includes(account?.status) ? account?.canManageSubscription ? 'Monthly subscription' : 'Paid access' : 'Free plan'} onPress={() => onModal('plan')} />
         <Row compact title={account?.email ? 'Change email' : 'Email'} value={account?.email || 'Sign in'} valueAction={!account?.email} onPress={() => onModal('email')} />
         <Row compact title="Legal" onPress={() => onModal('legal')} last />
         {state.accountError && <View style={{gap: 10, paddingTop: 12}}>
@@ -133,16 +133,20 @@ function SubscriptionBenefits({items}) {
 export function PlanScreen({state, api, onSignIn, browser, onRefresh, onClose = () => {}}) {
     const paid = ['paid','attention'].includes(state.account?.status), canManage = paid && state.account?.canManageSubscription === true, [busy, setBusy] = useState(false), [error, setError] = useState('');
     const apple = Platform.OS === 'ios' && api.appleBilling === true;
-    const [product, setProduct] = useState(null), [notice,setNotice] = useState(''), [productAttempt,setProductAttempt] = useState(0);
+    const [product, setProduct] = useState(null), [notice,setNotice] = useState('');
+    const [productLoading, setProductLoading] = useState(apple && !paid);
+    const priceLoading = !paid && (productLoading || state.accountRefreshing);
+    const planTitle = paid ? 'Current plan' : 'Upgrade plan';
     useEffect(() => {
         let active = true;
         if (apple && !paid) {
-            setError('');
+            setProductLoading(true);
             api.appleProductDetails().then(value => {if (active) setProduct(value);})
-                .catch(failure => {if (active) setError(failure.message);});
-        }
+                .catch(() => {if (active) setProduct(null);})
+                .finally(() => {if (active) setProductLoading(false);});
+        } else setProductLoading(false);
         return () => {active = false;};
-    }, [apple,paid,api,productAttempt]);
+    }, [apple,paid,api]);
     async function manage() {
         if (busy) return;
         setBusy(true); setError(''); setNotice('');
@@ -169,12 +173,12 @@ export function PlanScreen({state, api, onSignIn, browser, onRefresh, onClose = 
             await openExternal(result.url, browser); await onRefresh?.();
         } catch (failure) {setError(failure.message);} finally {setBusy(false);}
     }
-    if (state.accountRefreshing) return <Sheet variant="subscription" title="Current plan" onClose={onClose} busy={busy}><View testID="plan-loading" style={{padding: 24, gap: 14, alignItems: 'center'}}>
+    if (state.accountRefreshing && paid) return <Sheet variant="subscription" title={planTitle} onClose={onClose} busy={busy}><View testID="plan-loading" style={{padding: 24, gap: 14, alignItems: 'center'}}>
         <ActivityIndicator color={c.accent} /><Body ui muted>Checking your plan…</Body>
     </View></Sheet>;
-    if (!state.account?.status) return <Sheet variant="subscription" title="Current plan" onClose={onClose}><Body ui muted>We couldn’t load your plan.</Body><Button secondary onPress={onRefresh}>Try again</Button></Sheet>;
-    return <Sheet variant="subscription" title="Current plan" onClose={onClose} busy={busy} footer={<>
-        <Button busy={busy} disabled={!paid && !price} onPress={paid ? canManage ? manage : () => openExternal('mailto:goodlang.app@gmail.com?subject=GoodLang%20billing').catch(() => setError('Email goodlang.app@gmail.com for help.')) : state.account?.email ? subscribe : onSignIn}>
+    if (!state.account?.status && !state.accountRefreshing) return <Sheet variant="subscription" title={planTitle} onClose={onClose}><Body ui muted>We couldn’t load your plan.</Body><Button secondary onPress={onRefresh}>Try again</Button></Sheet>;
+    return <Sheet variant="subscription" title={planTitle} onClose={onClose} busy={busy} footer={<>
+        <Button busy={busy} disabled={!paid && (!price || priceLoading)} onPress={paid ? canManage ? manage : () => openExternal('mailto:goodlang.app@gmail.com?subject=GoodLang%20billing').catch(() => setError('Email goodlang.app@gmail.com for help.')) : state.account?.email ? subscribe : onSignIn}>
             {paid ? canManage ? 'Manage subscription' : 'Contact support' : 'Subscribe'}
         </Button>
         {!paid && !state.account?.email && <Pressable accessibilityRole="button" disabled={busy} onPress={onSignIn} style={{minHeight: 44, alignItems: 'center', justifyContent: 'center'}}>
@@ -184,13 +188,10 @@ export function PlanScreen({state, api, onSignIn, browser, onRefresh, onClose = 
         {paid ? <Body ui muted style={{fontSize: 15}}>{canManage ? 'Monthly subscription' : 'Paid access'}</Body>
             : <Card style={{padding: 18, gap: 12, borderRadius: 18, backgroundColor: '#f0f2ed'}}>
                 <Body ui muted style={{fontSize: 14}}>Monthly subscription</Body>
-                {price ? <View style={{flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap'}}>
+                {priceLoading ? <Skeleton variant="price" /> : price && <View style={{flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap'}}>
                     <Body ui weight="bold" style={{fontSize: 34, lineHeight: 44}}>{price}</Body>
                     <Body ui muted style={{fontSize: 16}}>/ month</Body>
-                </View> : <Body ui muted style={{fontSize: 15}}>{error || !apple ? 'Price unavailable' : 'Loading price…'}</Body>}
-                {!price && <Pressable accessibilityRole="button" onPress={apple ? () => setProductAttempt(value => value + 1) : onRefresh} style={{minHeight: 44, justifyContent: 'center'}}>
-                    <Body ui style={{fontSize: 14, color: c.accent}}>Refresh price</Body>
-                </Pressable>}
+                </View>}
             </Card>}
         <SubscriptionBenefits items={paid
             ? ['Unlimited tasks', 'Cloud progress sync', 'Access from all devices', 'Priority support']

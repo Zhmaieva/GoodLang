@@ -15,7 +15,9 @@ const sendError = (res, error) => res.status(error.status || 502).json({code: er
 export const applePaymentsController = {
     mapRoutes(app) {
         app.get('/payments/apple/product', authMiddleware, (_req, res) => {
-            try {getAppleStoreGateway(); res.json({productId: appleProductId(), billingPeriod: 'month', usdPrice:USD_MONTHLY_SUBSCRIPTION_PRICE});} catch (error) {sendError(res,error);}
+            // StoreKit retrieves the price directly from Apple; verification credentials
+            // are needed when creating/verifying a purchase, not for the public catalog.
+            res.json({productId: appleProductId(), billingPeriod: 'month', usdPrice:USD_MONTHLY_SUBSCRIPTION_PRICE});
         });
         app.post('/payments/apple/intent', authMiddleware, async (req,res) => {
             try {

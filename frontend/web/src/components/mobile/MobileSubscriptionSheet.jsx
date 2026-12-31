@@ -1,5 +1,6 @@
 import { Check } from "../IonicIcons.jsx";
 import MobileSheet from "./MobileSheet.jsx";
+import PriceSkeleton from "../subscription/PriceSkeleton.jsx";
 import { mobileCopy as t } from "./mobileCopy.js";
 import "./mobile-account-flows.css";
 
@@ -19,11 +20,10 @@ export function MobileCheckoutSheet({ title, containerId, onClose, dismissible }
     </MobileSheet>;
 }
 
-export default function MobileSubscriptionSheet({ title, account, loading, priceLoading, accountError, checkoutError, onRetry, onSubscribe, onSignIn, onClose,
+export default function MobileSubscriptionSheet({ title, account, loading, priceLoading, accountError, checkoutError, onSubscribe, onSignIn, onClose,
     isPaying, isLimitReached, timeLeft, hoursLeft, improvePct, hasEnoughEval }) {
     const promo = account?.promo;
     const price = priceLoading || accountError ? null : money(promo?.discountedPrice);
-    const priceUnavailable = accountError || (account && !priceLoading && !money(promo?.discountedPrice));
     const originalPrice = money(promo?.originalPrice);
     const hasDiscount = price && originalPrice && promo?.discountPercentage > 0;
 
@@ -44,11 +44,9 @@ export default function MobileSubscriptionSheet({ title, account, loading, price
             </p>}
             <div className="gl-subscription-price">
                 <p>{t("Щомісячна підписка", "Monthly subscription")}</p>
-                {price ? <div><strong>{price}</strong><span>{t("/ місяць", "/ month")}</span>
+                {priceLoading ? <PriceSkeleton /> : price && <div><strong>{price}</strong><span>{t("/ місяць", "/ month")}</span>
                     {hasDiscount && <><del>{originalPrice}</del><small>−{promo.discountPercentage}%</small></>}
-                </div> : <p className="gl-subscription-price-status" role="status">{priceUnavailable
-                    ? t("Не вдалося завантажити ціну.", "Couldn't load the price.") : t("Завантажуємо ціну…", "Loading price…")}</p>}
-                {priceUnavailable && <button type="button" className="gl-text-button" onClick={onRetry}>{t("Спробувати ще раз", "Try again")}</button>}
+                </div>}
                 {hasDiscount && hoursLeft != null && <p className="gl-subscription-offer">{t("Пропозиція діє ще", "Offer ends in")} {hoursLeft} {t("год.", hoursLeft === 1 ? "hour" : "hours")}</p>}
             </div>
             {hasEnoughEval && improvePct > 0 && <p className="gl-flow-description">{t("Прогноз покращення з підпискою:", "Estimated improvement with a subscription:")} {improvePct}%</p>}

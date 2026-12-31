@@ -109,7 +109,8 @@ export function SearchField({value, onChangeText, placeholder = 'Search', style}
             onChangeText={onChangeText} autoCapitalize="none" autoCorrect={false} returnKeyType="search" style={s.searchInput} />
         {!!value && <IconButton name="close-outline" label="Clear search" size={19} onPress={() => onChangeText('')} />}</View>;
 }
-export function Skeleton() {
+export function Skeleton({variant = 'sentence'}) {
+    const price = variant === 'price';
     const opacity = useRef(new Animated.Value(0.5)).current;
     useEffect(() => {
         let alive = true, animation;
@@ -120,10 +121,10 @@ export function Skeleton() {
         const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', start);
         return () => {alive = false; animation?.stop(); subscription.remove();};
     }, [opacity]);
-    return <View testID="sentence-skeleton" accessible accessibilityLabel="Loading a sentence" accessibilityLiveRegion="polite" accessibilityState={{busy: true}} style={{paddingVertical: 8}}>
+    return <View testID={price ? 'price-skeleton' : 'sentence-skeleton'} accessible accessibilityLabel={price ? 'Loading price' : 'Loading a sentence'} accessibilityLiveRegion="polite" accessibilityState={{busy: true}} style={{paddingVertical: price ? 2 : 8}}>
         <Animated.View style={{opacity, gap: 12}}>
-            <View style={[s.skeletonLine, {width: '94%'}]} />
-            <View style={[s.skeletonLine, {width: '66%'}]} />
+            <View style={[s.skeletonLine, price ? {width: 148, maxWidth: '100%', height: 40, borderRadius: 8} : {width: '94%'}]} />
+            {!price && <View style={[s.skeletonLine, {width: '66%'}]} />}
         </Animated.View>
     </View>;
 

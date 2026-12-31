@@ -209,9 +209,9 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         assert.ok(ui.nodes().some(node=>node.props.accessibilityRole==='radio'));
         await ui.press(node=>node.props.accessibilityLabel==='Back from language selection');
         assert.match(ui.output(),/Settings/);
-        await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node).includes('Current plan'));
+        await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node).includes('Upgrade plan'));
         assert.match(ui.output(),/Monthly subscription/);
-        assert.equal(ui.nodes().filter(node=>node.type==='Modal'&&node.props.visible).length,1,'Current plan uses the subscription sheet');
+        assert.equal(ui.nodes().filter(node=>node.type==='Modal'&&node.props.visible).length,1,'Upgrade plan uses the subscription sheet');
         await ui.press(node=>node.props.accessibilityLabel==='Close dialog');
         await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node).startsWith('Email'));
         assert.ok(ui.nodes().some(node=>node.type==='TextInput'&&node.props.testID==='email-address'));
