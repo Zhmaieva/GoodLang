@@ -57,9 +57,9 @@ export function NativeModalHost({visible, onClose, children}) {
         <ModalHostContext.Provider value={host}>{children}</ModalHostContext.Provider>
     </Modal>;
 }
-export function Sheet({title, onClose, children, footer, busy = false, back, testID, variant}) {
+export function Sheet({title, onClose, children, footer, busy = false, dismissible = true, back, testID, variant}) {
     const insets = useSafeAreaInsets();
-    const rounded = variant === 'auth' || variant === 'settings';
+    const rounded = variant === 'auth' || variant === 'settings' || variant === 'subscription';
     const hosted = useContext(ModalHostContext);
     const entrance = useRef(new Animated.Value(0)).current;
     useEffect(() => {
@@ -75,30 +75,31 @@ export function Sheet({title, onClose, children, footer, busy = false, back, tes
         return () => {active = false; animation?.stop();};
     }, [entrance]);
 
-    useEffect(() => {hosted?.setDismissible(!busy); return () => hosted?.setDismissible(true);}, [hosted, busy]);
+    const canDismiss = dismissible && !busy;
+    useEffect(() => {hosted?.setDismissible(canDismiss); return () => hosted?.setDismissible(true);}, [hosted, canDismiss]);
     const panel = <View style={s.backdrop} testID={testID}>
         <Animated.View testID="sheet-backdrop" pointerEvents="none" style={[StyleSheet.absoluteFill, {backgroundColor: '#1c1c1a55', opacity: entrance}]} />
-        <Pressable accessible={false} importantForAccessibility="no" disabled={busy} onPress={onClose} style={StyleSheet.absoluteFill} />
+        <Pressable accessible={false} importantForAccessibility="no" disabled={!canDismiss} onPress={onClose} style={StyleSheet.absoluteFill} />
         <KeyboardAvoidingView testID="sheet-keyboard-avoidance" behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             keyboardVerticalOffset={0} style={s.sheetKeyboard} pointerEvents="box-none">
             <Animated.View testID="sheet-panel" style={[s.sheetFrame, {paddingTop: insets.top + 12, opacity: entrance,
                 transform: [{translateY: entrance.interpolate({inputRange: [0, 1], outputRange: [36, 0]})}]}]} pointerEvents="box-none">
-                <View accessibilityViewIsModal onAccessibilityEscape={() => !busy && onClose()} style={[s.sheet, {paddingBottom: Math.max(insets.bottom, 16)}]}>
+                <View accessibilityViewIsModal onAccessibilityEscape={() => canDismiss && onClose()} style={[s.sheet, {paddingBottom: Math.max(insets.bottom, 16)}]}>
                     {rounded && <View accessible={false} style={{width: 32, height: 4, borderRadius: 2, backgroundColor: '#d1d2ce', alignSelf: 'center', marginTop: 8, marginBottom: 8}} />}
                     <View style={[s.sheetHeading, rounded && {borderBottomWidth: 0, paddingLeft: 18, paddingRight: 18, paddingTop: 12, paddingBottom: 4}, back && {paddingLeft: 10}]}>
                         {back && <IconButton name="chevron-back-outline" label="Back" onPress={back} />}
                         <Body weight="bold" accessibilityRole="header" numberOfLines={back ? 1 : undefined}
-                            adjustsFontSizeToFit={Boolean(back)} minimumFontScale={0.7} style={s.sheetTitle}>{title}</Body>
-                        <IconButton name="close-outline" label="Close dialog" onPress={() => !busy && onClose()} disabled={busy} style={rounded && {backgroundColor: c.background}} />
+                            adjustsFontSizeToFit={Boolean(back)} minimumFontScale={0.7} style={[s.sheetTitle, variant === 'subscription' && {fontSize: 28, lineHeight: 38}]}>{title}</Body>
+                        {dismissible && <IconButton name="close-outline" label="Close dialog" onPress={() => canDismiss && onClose()} disabled={busy} style={rounded && variant !== 'subscription' && {backgroundColor: c.background}} />}
                     </View>
                     <ScrollView testID="sheet-content" style={{flexShrink: 1}} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={false}
-                        contentInsetAdjustmentBehavior="never" contentContainerStyle={[s.sheetContent, rounded && {paddingHorizontal: 18, paddingTop: 4, gap: 14}, variant === 'settings' && {paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8, gap: 0}]} showsVerticalScrollIndicator={false}>{children}</ScrollView>
-                    {footer && <View testID="sheet-footer" style={[s.sheetFooter, variant === 'auth' && {borderTopWidth: 0, paddingTop: 10}]}>{footer}</View>}
+                        contentInsetAdjustmentBehavior="never" contentContainerStyle={[s.sheetContent, rounded && {paddingHorizontal: 18, paddingTop: 4, gap: 14}, variant === 'settings' && {paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8, gap: 0}, variant === 'subscription' && {paddingTop: 24, paddingBottom: 4}]} showsVerticalScrollIndicator={false}>{children}</ScrollView>
+                    {footer && <View testID="sheet-footer" style={[s.sheetFooter, variant === 'auth' && {borderTopWidth: 0, paddingTop: 10}, variant === 'subscription' && {borderTopWidth: 0, paddingTop: 24, paddingHorizontal: 18, gap: 14}]}>{footer}</View>}
                 </View>
             </Animated.View>
         </KeyboardAvoidingView>
         </View>;
-    return hosted ? panel : <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={() => !busy && onClose()}>{panel}</Modal>;
+    return hosted ? panel : <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={() => canDismiss && onClose()}>{panel}</Modal>;
 }
 export function SearchField({value, onChangeText, placeholder = 'Search', style}) {
     return <View style={[s.search, style]}><Icon name="search-outline" size={21} color={c.muted} />

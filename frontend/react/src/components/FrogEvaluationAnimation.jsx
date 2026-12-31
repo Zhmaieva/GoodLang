@@ -9,6 +9,9 @@ const timeline = frogSpriteTimeline(atlas);
 
 export default function FrogEvaluationAnimation() {
     const progress = useRef(new Animated.Value(0)).current;
+    // Keep frame selection discrete on the native driver; interpolating fractional
+    // frames briefly slides the entire atlas, especially when crossing a row.
+    const frame = useMemo(() => Animated.subtract(progress, Animated.modulo(progress, 1)), [progress]);
     const dotProgress = useRef(new Animated.Value(0)).current;
     const captionProgress = useRef(new Animated.Value(0)).current;
     const [{width, height}, setViewport] = useState({width: 0, height: 0});
@@ -58,9 +61,9 @@ export default function FrogEvaluationAnimation() {
     ].map(outputRange => dotProgress.interpolate({inputRange: [0, 1, 2, 3], outputRange})), [dotProgress]);
     const scale = Math.min(width / atlas.frameWidth, height / atlas.frameHeight);
     const transform = useMemo(() => [
-        {translateX: progress.interpolate({inputRange: timeline.inputRange, outputRange: timeline.x.map(x => x * scale)})},
-        {translateY: progress.interpolate({inputRange: timeline.inputRange, outputRange: timeline.y.map(y => y * scale)})},
-    ], [progress, scale]);
+        {translateX: frame.interpolate({inputRange: timeline.inputRange, outputRange: timeline.x.map(x => x * scale)})},
+        {translateY: frame.interpolate({inputRange: timeline.inputRange, outputRange: timeline.y.map(y => y * scale)})},
+    ], [frame, scale]);
     return <View testID="frog-evaluation-animation" accessible accessibilityLabel="Checking your answer. Adapting practice to your mistakes."
         accessibilityLiveRegion="polite" accessibilityState={{busy: true}} style={styles.overlay}
         onStartShouldSetResponder={() => true}>

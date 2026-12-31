@@ -26,14 +26,14 @@ export const Alert={alert(){}};
 const motionListeners=new Set();
 export const AccessibilityInfo={isReduceMotionEnabled:async()=>MOCK_REDUCED_MOTION,addEventListener:(_name,callback)=>{motionListeners.add(callback);return {remove(){motionListeners.delete(callback);}};},emit(value){for(const listener of motionListeners)listener(value);}};
 export const nativeAnimationCalls=[];export const Easing={linear:value=>value};
-export const Animated={Value:class {setValue(){} interpolate(){return 0;}},View:'AnimatedView',Image:'AnimatedImage',loop:animation=>({start(){nativeAnimationCalls.push({event:'start',config:animation.config});},stop(){nativeAnimationCalls.push({event:'stop'});}}),sequence:()=>({}),timing:(_value,config)=>({config,start(){},stop(){}})};
+export const Animated={Value:class {setValue(){} interpolate(){return 0;}},subtract:()=>({interpolate(){return 0;}}),modulo:()=>0,View:'AnimatedView',Image:'AnimatedImage',loop:animation=>({start(){nativeAnimationCalls.push({event:'start',config:animation.config});},stop(){nativeAnimationCalls.push({event:'stop'});}}),sequence:()=>({}),timing:(_value,config)=>({config,start(){},stop(){}})};
 export function FlatList({data,renderItem,ListHeaderComponent,ListFooterComponent,ListEmptyComponent,...props}){return React.createElement('FlatList',props,ListHeaderComponent,data.length?data.map((item,index)=>React.createElement(React.Fragment,{key:index},renderItem({item,index}))):ListEmptyComponent,ListFooterComponent);}
 `;
 async function renderNative(platform, {reducedMotion = true} = {}) {
     await mkdir(path.join(app, 'node_modules/.cache'), {recursive:true});
     const directory = await mkdtemp(path.join(app, 'node_modules/.cache/goodlang-native-'));
     const outfile = path.join(directory,'screens.cjs');
-    await build({stdin:{contents:`export {default} from '${app}/src/GoodLangNative.jsx';export {Keyboard as keyboard, AppState as appState, AccessibilityInfo as motion, nativeAnimationCalls} from 'react-native';export {default as Frog} from '${app}/src/components/FrogEvaluationAnimation.jsx';export {CatalogueScreen} from '${app}/src/screens/CatalogueScreens.jsx';export {default as Feedback} from '${app}/src/components/Feedback.jsx';export {default as RuleScreen} from '${app}/src/screens/RuleScreen.jsx';export {default as LanguageScreen} from '${app}/src/screens/LanguageScreen.jsx';export {Sheet} from '${app}/src/components/ui.jsx';export {EmailSheet,PlanScreen} from '${app}/src/screens/ProfileScreen.jsx';`,resolveDir:app,loader:'jsx'},outfile,bundle:true,platform:'node',format:'cjs',jsx:'automatic',external:['react','react/jsx-runtime'],loader:{'.png':'dataurl'},
+    await build({stdin:{contents:`export {default} from '${app}/src/GoodLangNative.jsx';export {Keyboard as keyboard, AppState as appState, AccessibilityInfo as motion, nativeAnimationCalls} from 'react-native';export {default as Frog} from '${app}/src/components/FrogEvaluationAnimation.jsx';export {CatalogueScreen} from '${app}/src/screens/CatalogueScreens.jsx';export {default as Feedback} from '${app}/src/components/Feedback.jsx';export {default as RuleScreen} from '${app}/src/screens/RuleScreen.jsx';export {default as LanguageScreen} from '${app}/src/screens/LanguageScreen.jsx';export {Sheet} from '${app}/src/components/ui.jsx';export {EmailSheet,PlanScreen,LegalScreen} from '${app}/src/screens/ProfileScreen.jsx';`,resolveDir:app,loader:'jsx'},outfile,bundle:true,platform:'node',format:'cjs',jsx:'automatic',external:['react','react/jsx-runtime'],loader:{'.png':'dataurl'},
         plugins:[{name:'native-hosts',setup(builder){
             builder.onResolve({filter:/^react-native$/},()=>({path:'native',namespace:'hosts'}));
             builder.onResolve({filter:/^react-native-safe-area-context$/},()=>({path:'safe',namespace:'hosts'}));
@@ -43,7 +43,7 @@ async function renderNative(platform, {reducedMotion = true} = {}) {
                 ? `export const SafeAreaView='SafeAreaView'; export const useSafeAreaInsets=()=>({top:24,bottom:24,left:0,right:0});`
                 : `export default 'Ionicons';`,loader:'js'}));
         }}]});
-    const {default:Native,keyboard,CatalogueScreen,Feedback,RuleScreen,LanguageScreen,Sheet,EmailSheet,PlanScreen,Frog,appState,motion,nativeAnimationCalls} = createRequire(outfile)(outfile);
+    const {default:Native,keyboard,CatalogueScreen,Feedback,RuleScreen,LanguageScreen,Sheet,EmailSheet,PlanScreen,LegalScreen,Frog,appState,motion,nativeAnimationCalls} = createRequire(outfile)(outfile);
     await storage.hydrate({read:async()=>JSON.stringify({localization:'uk-UA'}),write:async()=>{}});
     let generation=0, checks=0, finish;
     const api={token:async()=> 'test',account:async()=>({status:'free',email:null}),practice:async params=>{
@@ -58,7 +58,7 @@ async function renderNative(platform, {reducedMotion = true} = {}) {
     const text = node => typeof node==='string'?node:(node.children||[]).map(text).join('');
     const output = () => JSON.stringify(tree.toJSON());
     const press = async predicate => {const node=nodes().find(node=>node.type==='Pressable'&&predicate(node));assert.ok(node,'Native action exists');await act(async()=>{await node.props.onPress();});};
-    return {tree,controller,api,LanguageScreen,Sheet,EmailSheet,PlanScreen,Frog,appState,motion,nativeAnimationCalls,keyboard,CatalogueScreen,Feedback,RuleScreen,scrolls,output,nodes,text,press,directory,counts:()=>({generation,checks}),finish:(assessment,quota={})=>finish({assessment,...quota}),cleanup:async()=>{await act(async()=>{tree.unmount();controller.dispose();});await rm(directory,{recursive:true,force:true});}};
+    return {tree,controller,api,LanguageScreen,Sheet,EmailSheet,PlanScreen,LegalScreen,Frog,appState,motion,nativeAnimationCalls,keyboard,CatalogueScreen,Feedback,RuleScreen,scrolls,output,nodes,text,press,directory,counts:()=>({generation,checks}),finish:(assessment,quota={})=>finish({assessment,...quota}),cleanup:async()=>{await act(async()=>{tree.unmount();controller.dispose();});await rm(directory,{recursive:true,force:true});}};
 }
 for(const platform of ['ios','android'])test(`${platform}: native tabs preserve pending checks and feedback; rule and profile navigation work`,async()=>{
     const ui=await renderNative(platform);
@@ -210,10 +210,9 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         await ui.press(node=>node.props.accessibilityLabel==='Back from language selection');
         assert.match(ui.output(),/Settings/);
         await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node).includes('Current plan'));
-        assert.match(ui.output(),/Free plan/);
-        assert.equal(ui.nodes().filter(node=>node.type==='Modal'&&node.props.visible).length,0,'Current plan is a screen');
-        assert.equal(ui.nodes().filter(node=>node.props.accessibilityRole==='tab').length,0);
-        await ui.press(node=>node.props.accessibilityLabel==='Back to Settings');
+        assert.match(ui.output(),/Monthly subscription/);
+        assert.equal(ui.nodes().filter(node=>node.type==='Modal'&&node.props.visible).length,1,'Current plan uses the subscription sheet');
+        await ui.press(node=>node.props.accessibilityLabel==='Close dialog');
         await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node).startsWith('Email'));
         assert.ok(ui.nodes().some(node=>node.type==='TextInput'&&node.props.testID==='email-address'));
         const sendButton=()=>ui.nodes().find(node=>node.type==='Pressable'&&ui.text(node)==='Send code');
@@ -221,13 +220,8 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         const emailInput=ui.nodes().find(node=>node.type==='TextInput'&&node.props.testID==='email-address');
         await act(async()=>{emailInput.props.onChangeText('test@example.com');emailInput.props.onFocus();});
         assert.equal(sendButton().props.disabled,false);
-        assert.match(ui.output(),/By continuing you agree/);
-        const termsLink=ui.nodes().find(node=>node.type==='Text'&&node.props.accessibilityRole==='link'&&ui.text(node)==='Terms');
-        await act(async()=>termsLink.props.onPress());
-        assert.equal(ui.nodes().filter(node=>node.type==='Modal'&&node.props.visible).length,0,'Terms from sign-in use a real screen');
-        await ui.press(node=>node.props.accessibilityLabel==='Back to sign-in');
-        assert.equal(ui.nodes().find(node=>node.type==='TextInput'&&node.props.testID==='email-address').props.value,'test@example.com','Reading terms preserves the sign-in draft');
-
+        assert.doesNotMatch(ui.output(),/By continuing you agree/);
+        assert.equal(ui.nodes().filter(node=>node.type==='Text'&&node.props.accessibilityRole==='link').length,0,'Email entry has no policy links');
 
         await ui.press(node=>node.props.accessibilityLabel==='Close dialog');
         assert.match(ui.output(),/Settings/);
@@ -540,7 +534,7 @@ for(const platform of ['ios','android'])test(`${platform}: free-check countdown 
     } finally {await ui.cleanup();}
 });
 
-test('email code auto-verifies once, stays editable after failure, and pins its action outside scrolling content',async()=>{
+test('email code waits for an explicit button press, stays editable after failure, and pins its action outside scrolling content',async()=>{
     const ui=await renderNative('ios');let form,calls=0,closed=0;
     try {
         const props={state:{account:null},draft:{stage:'code',email:'learner@example.com'},api:{},
@@ -550,22 +544,49 @@ test('email code auto-verifies once, stays editable after failure, and pins its 
         assert.equal(input().props.autoFocus,true);assert.equal(input().props.placeholder,'••••••');
         assert.equal(input().props.returnKeyType,'default');
         await act(async()=>input().props.onChangeText('123 456'));
-        assert.equal(calls,1);assert.equal(input().props.value,'123456');assert.equal(input().props.editable,true);
+        assert.equal(calls,0,'Entering six digits does not verify');assert.equal(input().props.value,'123456');assert.equal(input().props.editable,true);
+        assert.equal(input().props.onSubmitEditing,undefined,'Code submission uses the visible button');
         await act(async()=>form.update(React.createElement(ui.EmailSheet,props)));
-        assert.equal(calls,1,'A failed code must not retry automatically forever');
+        assert.equal(calls,0,'Rendering does not verify the code');
         const button=form.root.findAll(node=>node.type==='Pressable'&&ui.text(node)==='Sign in')[0];
         for(let parent=button.parent;parent;parent=parent.parent)assert.notEqual(parent.type,'ScrollView');
+        await act(async()=>button.props.onPress());assert.equal(calls,1);
         await act(async()=>input().props.onChangeText('12345'));
         await act(async()=>input().props.onChangeText('123456'));
-        assert.equal(calls,2,'Editing the code permits another automatic check');
+        assert.equal(calls,1,'Editing the code does not verify');
+        await act(async()=>button.props.onPress());assert.equal(calls,2);
         let finish;
         props.controller.signIn=()=>{calls++;return new Promise(resolve=>{finish=resolve;});};
         await act(async()=>input().props.onChangeText('654321'));
+        await act(async()=>button.props.onPress());
         assert.equal(calls,3);assert.equal(input().props.editable,false);
-        await act(async()=>input().props.onSubmitEditing());
-        assert.equal(calls,3,'Submit cannot duplicate an automatic verification already in flight');
+        await act(async()=>button.props.onPress());
+        assert.equal(calls,3,'Duplicate button presses cannot repeat an in-flight verification');
         await act(async()=>finish({}));assert.equal(closed,1);
     }finally{if(form)await act(async()=>form.unmount());await ui.cleanup();}
+});
+
+for (const choice of ['Accept and continue', 'Reject']) test(`registration requires an explicit policy decision: ${choice}`,async()=>{
+    const ui=await renderNative('ios');let form,closed=0;const calls=[];
+    try {
+        const props={state:{account:null},draft:{stage:'code',email:'new@example.test',code:'123456'},api:{},
+            controller:{signIn:async body=>{calls.push(body);return body.termsAccepted?{}:{mustAcceptTerms:true};}},onClose(){closed++;}};
+        await act(async()=>{form=renderer.create(React.createElement(ui.EmailSheet,props));});
+        const button=label=>form.root.findAll(node=>node.type==='Pressable'&&ui.text(node)===label)[0];
+        assert.equal(calls.length,0,'A complete code does not submit itself');
+        assert.doesNotMatch(JSON.stringify(form.toJSON()),/Privacy Policy|By continuing you agree/);
+        await act(async()=>button('Sign in').props.onPress());
+        assert.equal(calls.length,1);assert.equal(calls[0].termsAccepted,undefined);
+        assert.match(JSON.stringify(form.toJSON()),/Terms of Use/);assert.match(JSON.stringify(form.toJSON()),/Privacy Policy/);
+        assert.equal(form.root.findAll(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Close dialog').length,0);
+        assert.equal(form.root.findAll(node=>node.props.accessibilityRole==='checkbox').length,0);
+        await act(async()=>form.root.findAll(node=>node.type==='Modal')[0].props.onRequestClose());
+        assert.equal(closed,0,'The decision modal cannot be dismissed without choosing');
+        await act(async()=>button(choice).props.onPress());
+        assert.equal(closed,1);
+        assert.equal(calls.length,choice==='Reject'?1:2);
+        if(choice!=='Reject')assert.equal(calls[1].termsAccepted,true);
+    } finally {if(form)await act(async()=>form.unmount());await ui.cleanup();}
 });
 
 test('plan screen waits for account refresh and offers billing management only when the server supports it',async()=>{
@@ -587,28 +608,30 @@ test('plan screen waits for account refresh and offers billing management only w
 });
 
 test('iOS plan displays StoreKit price, purchases/restores natively, and retains existing provider management',async()=>{
-    const ui=await renderNative('ios');let plan;
-    const calls=[],documents=[];
+    const ui=await renderNative('ios');let plan,legal;
+    const calls=[];
     const api={appleBilling:true,appleProductDetails:async()=>({displayPrice:'$3.99'}),
         appleSubscribe:async()=>{calls.push('apple-purchase');return {pending:true};},
         appleRestore:async()=>{calls.push('restore');return {restored:true};},
         appleManage:async()=>calls.push('apple-manage'),managePlan:async()=>{calls.push('stripe-manage');return {url:'https://billing.example.test'};},
         subscribe:async()=>assert.fail('iOS must not create Stripe checkout')};
     const screen=account=>React.createElement(ui.PlanScreen,{state:{account},api,onRefresh:async()=>calls.push('refresh'),
-        browser:async()=>calls.push('browser'),onDocument:value=>documents.push(value)});
+        browser:async()=>calls.push('browser')});
     const button=label=>plan.root.findAll(node=>node.type==='Pressable'&&ui.text(node)===label)[0];
     try {
         await act(async()=>{plan=renderer.create(screen({status:'free',email:'member@example.test',promo:{discountedPrice:99}}));});
         assert.match(JSON.stringify(plan.toJSON()),/\$3.99/);assert.doesNotMatch(JSON.stringify(plan.toJSON()),/99.00|Stripe Checkout/);
-        await act(async()=>button('Subscribe monthly').props.onPress());
+        await act(async()=>button('Subscribe').props.onPress());
         assert.ok(calls.includes('apple-purchase'));assert.match(JSON.stringify(plan.toJSON()),/Awaiting Apple/);
-        await act(async()=>button('Restore purchases').props.onPress());assert.ok(calls.includes('restore'));
-        await act(async()=>button('Privacy Policy').props.onPress());assert.deepEqual(documents,['privacy']);
+        assert.doesNotMatch(JSON.stringify(plan.toJSON()),/Restore purchases|Privacy Policy|Stripe Checkout|Free plan/);
+        await act(async()=>{legal=renderer.create(React.createElement(ui.LegalScreen,{state:{account:{email:'member@example.test'}},api,onDocument(){}}));});
+        await act(async()=>legal.root.findAll(node=>node.type==='Pressable'&&ui.text(node)==='Restore purchases')[0].props.onPress());
+        assert.ok(calls.includes('restore'));
         await act(async()=>plan.update(screen({status:'paid',email:'member@example.test',canManageSubscription:true,paymentProvider:'apple'})));
         await act(async()=>button('Manage subscription').props.onPress());assert.ok(calls.includes('apple-manage'));
         await act(async()=>plan.update(screen({status:'paid',email:'member@example.test',canManageSubscription:true,paymentProvider:'stripe'})));
         await act(async()=>button('Manage subscription').props.onPress());assert.ok(calls.includes('stripe-manage'));
-    } finally {if(plan)await act(async()=>plan.unmount());await ui.cleanup();}
+    } finally {if(plan)await act(async()=>plan.unmount());if(legal)await act(async()=>legal.unmount());await ui.cleanup();}
 });
 
 test('changing email explains each step and confirms the current address before accepting a new one',async()=>{
@@ -622,6 +645,8 @@ test('changing email explains each step and confirms the current address before 
         assert.match(output(),/Change email/);assert.match(output(),/Step /);assert.match(output(),/Confirm current email/);
         assert.match(output(),/Then you can enter your new address/);assert.doesNotMatch(output(),/Verify email/);
         await act(async()=>input().props.onChangeText('123456'));
+        assert.equal(verified.length,0);
+        await act(async()=>form.root.findAll(node=>node.type==='Pressable'&&ui.text(node)==='Confirm and continue')[0].props.onPress());
         assert.match(output(),/Enter new email/);assert.match(output(),/Your current email is confirmed/);
         assert.equal(input().props.autoFocus,true);assert.equal(input().props.style.letterSpacing,0);assert.equal(input().props.style.textAlign,'left');
         await act(async()=>input().props.onChangeText('new@example.com'));
@@ -631,6 +656,8 @@ test('changing email explains each step and confirms the current address before 
         assert.match(output(),/Confirm new email/);assert.match(output(),/Your email will change after confirmation/);
         assert.equal(closed,0);
         await act(async()=>input().props.onChangeText('123456'));
+        assert.equal(verified.length,1,'The new email code also waits for a button press');
+        await act(async()=>form.root.findAll(node=>node.type==='Pressable'&&ui.text(node)==='Save new email')[0].props.onPress());
         assert.equal(verified.length,2,'The same digits can be verified at distinct confirmation steps');
         assert.equal(verified[0].email,'old@example.com');assert.equal(verified[0].emailChangeStep,'current');
         assert.equal(verified[1].email,'new@example.com');assert.equal(closed,1);

@@ -1,5 +1,5 @@
 import {REGISTRATION_CHECKS_LABEL} from '../../resources/freePracticeQuota.mjs';
-import React, {useCallback, useEffect, useRef, useState, useSyncExternalStore} from 'react';
+import React, {useCallback, useEffect, useState, useSyncExternalStore} from 'react';
 import {BackHandler, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {BackHeader, Body, Button, EmptyState, Icon, IconButton, NativeModalHost, Sheet} from './components/ui';
@@ -13,13 +13,12 @@ import {EmailSheet, LegalScreen, PlanScreen, SettingsSheet} from './screens/Prof
 import {colors as c} from './theme';
 import {parseAppLink} from './services/presentation.mjs';
 import {storage} from './services/storage.mjs';
-const settingsPageTitles = {language: 'Language', plan: 'Current plan', legal: 'Legal', privacy: 'Privacy Policy', terms: 'Terms of Service', licenses: 'Open-source licenses'};
+const settingsPageTitles = {language: 'Language', legal: 'Legal', privacy: 'Privacy Policy', terms: 'Terms of Service', licenses: 'Open-source licenses'};
 const tabs = [{label: 'Practice', icon: 'create-outline'}, {label: 'Grammar', icon: 'book-outline'}, {label: 'Vocabulary', icon: 'albums-outline'}];
 export default function GoodLangNative({controller, api, browser, initialTab = 'Practice'}) {
     const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
     const [tab, setTab] = useState(initialTab), [page, setPage] = useState(null), [modal, setModal] = useState(null),
         [keyboardOpen, setKeyboardOpen] = useState(false), [storageError, setStorageError] = useState(false);
-    const emailDraft = useRef(null);
     const insets = useSafeAreaInsets();
     const selectTab = useCallback(next => {
         Keyboard.dismiss(); setPage(null); setModal(null); setTab(next);
@@ -28,11 +27,11 @@ export default function GoodLangNative({controller, api, browser, initialTab = '
     }, [controller]);
     const openModal = type => {
         Keyboard.dismiss();
-        if (type === 'email') emailDraft.current = null;
-        if (Object.hasOwn(settingsPageTitles, type)) {setModal(null); setPage({type, returnPage: page, returnSettings: ['language','plan','legal'].includes(type)}); return;}
+        if (type === 'plan') {setModal({type, returnModal: modal?.type === 'settings' ? modal : null}); return;}
+        if (Object.hasOwn(settingsPageTitles, type)) {setModal(null); setPage({type, returnPage: page, returnSettings: ['language','legal'].includes(type)}); return;}
         setModal(typeof type === 'string' ? {type} : type);
     };
-    const backFromSettingsPage = () => {Keyboard.dismiss(); setPage(page?.returnPage || null); if (page?.returnEmail) setModal({type: 'email'}); else if (page?.returnSettings) setModal({type: 'settings'});};
+    const backFromSettingsPage = () => {Keyboard.dismiss(); setPage(page?.returnPage || null); if (page?.returnSettings) setModal({type: 'settings'});};
     const practise = rule => {
         if (!rule) {selectTab('Practice'); return;}
         Keyboard.dismiss(); setModal(null); setTab('Grammar'); setPage({type: 'rulePractice', id: rule});
@@ -40,7 +39,7 @@ export default function GoodLangNative({controller, api, browser, initialTab = '
     };
     const backFromPractice = () => {Keyboard.dismiss(); setPage(null); setTab(page.type === 'wordPractice' ? 'Vocabulary' : 'Grammar');};
     const practiseWord = word => {Keyboard.dismiss(); setModal(null); setTab('Vocabulary'); setPage({type: 'wordPractice', word}); void controller.practiseWord(word);};
-    const close = () => {Keyboard.dismiss(); setModal(modal?.type === 'email' && !page ? {type: 'settings'} : null);};
+    const close = () => {Keyboard.dismiss(); setModal(modal?.returnModal || (modal?.type === 'email' && !page ? {type: 'settings'} : null));};
     useEffect(() => {
         const shown = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboardOpen(true));
         const hidden = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardOpen(false));
@@ -84,7 +83,7 @@ export default function GoodLangNative({controller, api, browser, initialTab = '
     const activeModal = state.limit ? {type: 'limit'} : modal;
     return <SafeAreaView edges={['top','left','right']} style={[styles.root, {backgroundColor: rulePage || rulePractice ? c.background : c.surface}]}>
         {!rulePage && !rulePractice && <View style={styles.header}>
-            {settingsPage ? <><IconButton name="chevron-back-outline" label={page.type === 'language' ? 'Back from language selection' : page.returnEmail ? 'Back to sign-in' : page.returnSettings ? 'Back to Settings' : 'Back to Legal'} onPress={backFromSettingsPage} />
+            {settingsPage ? <><IconButton name="chevron-back-outline" label={page.type === 'language' ? 'Back from language selection' : page.returnSettings ? 'Back to Settings' : 'Back to Legal'} onPress={backFromSettingsPage} />
                 <Body weight="bold" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{fontSize: 24, flex: 1}}>{settingsPageTitles[page.type]}</Body></>
                 : <Pressable accessibilityRole="button" accessibilityLabel="Go to GoodLang practice" onPress={() => selectTab('Practice')} style={{minHeight: 44, justifyContent: 'center'}}>
                     <Body weight="bold" style={styles.logo}>GoodLang</Body></Pressable>}
@@ -100,9 +99,8 @@ export default function GoodLangNative({controller, api, browser, initialTab = '
             {rulePage ? <RuleScreen id={page.id} state={state} onBack={() => {setPage(null); setTab('Grammar');}} onPractice={() => practise(page.id)} />
                 : settingsPage ? <SafeAreaView edges={['bottom']} style={{flex: 1, backgroundColor: c.surface}}>
                     {page.type === 'language' ? <LanguageScreen locale={state.locale} onSelect={locale => {Keyboard.dismiss(); setPage(page?.returnPage || null); setModal(null); void controller.setLocale(locale);}} />
-                        : page.type === 'plan' ? <PlanScreen state={state} api={api} browser={browser} onRefresh={() => controller.refreshAccount()} onSignIn={() => openModal('email')}
-                            onDocument={type => setPage({type,returnPage:page})} />
-                            : <LegalScreen key={page.type} document={page.type} onDocument={openModal} />}
+                        : <LegalScreen key={page.type} document={page.type} onDocument={openModal} state={state} api={api}
+                            onRefresh={() => controller.refreshAccount()} onSignIn={() => openModal('email')} />}
                 </SafeAreaView>
                     : (rulePractice || tab === 'Practice') ? <PracticeScreen onSignIn={() => {controller.clearLimit(); openModal('email');}} rulePractice={page?.type === 'rulePractice'} state={state} controller={controller} keyboardOpen={keyboardOpen} />
                         : <CatalogueScreen key={tab} kind={tab} state={state} onRule={id => {Keyboard.dismiss(); setPage({type: 'rule', id});}} onPractise={() => practise()} onPractiseRule={id => practise(id)}
@@ -118,8 +116,10 @@ export default function GoodLangNative({controller, api, browser, initialTab = '
         </View>}
         <NativeModalHost visible={Boolean(activeModal)} onClose={() => state.limit ? controller.clearLimit() : close()}>
         {activeModal?.type === 'settings' && <SettingsSheet state={state} controller={controller} onModal={openModal} onClose={close} />}
+        {activeModal?.type === 'plan' && <PlanScreen state={state} api={api} browser={browser} onClose={close}
+            onRefresh={() => controller.refreshAccount()} onSignIn={() => setModal({type: 'email', returnModal: modal})} />}
         {activeModal?.type === 'word' && <WordDetails word={modal.word} onClose={close} onPractise={() => practiseWord(modal.word)} />}
-        {activeModal?.type === 'email' && <EmailSheet draft={emailDraft.current} onDocument={(document, draft) => {emailDraft.current = draft; Keyboard.dismiss(); setModal(null); setPage({type: document, returnPage: page, returnEmail: true});}} state={state} controller={controller} api={api} onClose={close} />}
+        {activeModal?.type === 'email' && <EmailSheet state={state} controller={controller} api={api} onClose={close} />}
         {activeModal?.type === 'limit' && <Sheet title="Time for a short break" onClose={() => controller.clearLimit()} footer={<>{!state.account?.email && <Button onPress={() => {controller.clearLimit(); openModal('email');}}>{REGISTRATION_CHECKS_LABEL}</Button>}
             <Button secondary={!state.account?.email} onPress={() => {controller.clearLimit(); openModal('plan');}}>Current plan</Button></>}>
             <Body>You’ve reached the free practice limit. Your answer is saved, so you can return to it later.</Body>

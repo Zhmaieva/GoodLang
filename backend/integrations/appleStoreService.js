@@ -45,16 +45,13 @@ export function createAppleStoreGateway({client, verifier, productId, bundleId, 
 export function getAppleStoreGateway() {
     if (cached) return cached;
     const env = process.env;
-    if (env.APPLE_IAP_ENABLED !== '1' || !env.APPLE_IAP_ISSUER_ID || !env.APPLE_IAP_KEY_ID
+    if (!env.APPLE_IAP_ISSUER_ID || !env.APPLE_IAP_KEY_ID
         || !env.APPLE_IAP_PRIVATE_KEY_PATH?.endsWith('.p8')) {
         throw appleBillingError('APPLE_BILLING_NOT_CONFIGURED', 'App Store subscriptions are not available yet.', 503);
     }
     const environment = env.APPLE_IAP_ENVIRONMENT || Environment.PRODUCTION;
     if (![Environment.PRODUCTION, Environment.SANDBOX].includes(environment)) {
         throw appleBillingError('APPLE_BILLING_NOT_CONFIGURED', 'Invalid App Store environment configuration.', 503);
-    }
-    if (env.NODE_ENV === 'production' && environment !== Environment.PRODUCTION) {
-        throw appleBillingError('APPLE_BILLING_NOT_CONFIGURED', 'Sandbox purchases require a separate non-production backend.', 503);
     }
     const roots = ['AppleIncRootCertificate.cer','AppleRootCA-G2.cer','AppleRootCA-G3.cer']
         .map(name => readFileSync(new URL(`./apple-roots/${name}`, import.meta.url)));
