@@ -10,6 +10,7 @@ npm-debug.log*
 *.p12
 *.key
 *.mobileprovision
+*.ipa
 
 dist-ios/
 dist-android/

@@ -1,7 +1,7 @@
 const os = require('node:os');
-const app = require('./app.json');
-module.exports = () => {
-    const config = {...app.expo};
+module.exports = ({config: baseConfig} = {}) => {
+    // Use Expo's current config so EAS changes (including project linking) are retained.
+    const config = {...(baseConfig || require('./app.json').expo)};
     let base = process.env.EXPO_PUBLIC_API_BASE_URL || process.env.GOODLANG_API_BASE_URL;
     if (!base && process.env.GOODLANG_LOCAL === '1') {
         const interfaces = os.networkInterfaces();
@@ -16,7 +16,9 @@ module.exports = () => {
     base = (base || config.extra.apiBaseUrl).replace(/\/$/, '');
     const allowLocalHttpApi = base === 'http://192.168.0.15:3000';
     config.extra = {...config.extra, autoLocalApi: false, apiBaseUrl: base, allowLocalHttpApi};
-    config.plugins = [...(config.plugins || []), 'expo-iap', ['./plugins/withLocalApi', {enabled: allowLocalHttpApi}]];
+    config.plugins = [...(config.plugins || []),
+        ['expo-build-properties', {ios: {enableSceneSupport: true}}],
+        'expo-iap', ['./plugins/withLocalApi', {enabled: allowLocalHttpApi}]];
     const metaAppId = (process.env.GOODLANG_META_APP_ID || '1806840787342154').trim();
     const metaClientToken = (process.env.GOODLANG_META_CLIENT_TOKEN || '').trim();
     const metaEnabled = process.env.GOODLANG_META_ENABLED !== '0' && Boolean(metaClientToken);

@@ -2,12 +2,14 @@
   "expo": {
     "name": "GoodLang",
     "slug": "goodlang",
+    "owner": "artem.ovechko",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "scheme": "goodlang",
     "ios": {
+      "icon": "./assets/ios-icon.png",
       "supportsTablet": true,
       "bundleIdentifier": "app.goodlang",
       "associatedDomains": [
@@ -89,7 +91,13 @@
       "expo-secure-store"
     ],
     "extra": {
-      "apiBaseUrl": "http://192.168.0.15:3000"
+      "apiBaseUrl": "http://192.168.0.15:3000",
+      "autoLocalApi": false,
+      "allowLocalHttpApi": true,
+      "metaAnalyticsEnabled": false,
+      "eas": {
+        "projectId": "e49fa0d0-5712-49b9-986c-882bd56c4dd9"
+      }
     },
     "platforms": [
       "ios",

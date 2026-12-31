@@ -21,6 +21,8 @@ npm run ios      # Requires Xcode and an iOS simulator or device
 npm run android  # Requires Android Studio / SDK and an emulator or device
 ```
 
+iOS builds enable the UIKit scene lifecycle through `expo-build-properties` (`ios.enableSceneSupport` in `app.config.js`). This requires Expo 57.0.23 or newer and prevents the immediate “UIScene life cycle is required” launch failure when building with the iOS 27 SDK. Keep this setting enabled while using SDK 57. A native rebuild is required after changing it; an existing TestFlight binary cannot be repaired with a JavaScript update.
+
 ## Meta analytics on iOS
 
 The SDK configuration uses Meta App ID `1806840787342154`. Copy `.env.example` to `.env` in this directory and set `GOODLANG_META_CLIENT_TOKEN` to that app's **Client Token** from Meta's advanced app settings. Set `GOODLANG_META_ENABLED=1` for an analytics build so a missing token fails configuration. `GOODLANG_META_ENABLED=0` disables analytics; without a token it is disabled by default. Never put a Meta App Secret or account access token in these fields. The client token is embedded in the binary by the native config plugin.
