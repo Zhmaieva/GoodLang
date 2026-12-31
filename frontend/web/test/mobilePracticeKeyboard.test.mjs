@@ -78,7 +78,7 @@ for(const width of [320,375,390,1280])test(`repeated taps while replacing a sent
    await page.waitForFunction(()=>!document.documentElement.classList.contains('goodlang-answer-focused'));
    // No viewport event accompanies the focus change: it must clear on its own.
    await page.evaluate(()=>window.__viewport(740));
-   await page.waitForFunction(()=>getComputedStyle(document.querySelector('.gl-mobile-nav')).display!=='none');
+   await page.waitForFunction(()=>getComputedStyle(document.querySelector('.gl-mobile-nav')).display!=='none'&&document.documentElement.style.getPropertyValue('--exercise-viewport-height')==='740px');
    const closed=await dimensions();assert.ok(Math.abs(closed.fieldHeight-before.fieldHeight)<1,'Keyboard close restores field size');assert.equal(closed.navTop,before.navTop);
    // Also lose focus when a pending load starts while the field is active.
    await page.focus('textarea');await page.evaluate(()=>window.__loading(true));
@@ -88,4 +88,20 @@ for(const width of [320,375,390,1280])test(`repeated taps while replacing a sent
   await page.waitForFunction(()=>document.querySelector('textarea').disabled);await page.focus('textarea');
   assert.equal(await page.evaluate(()=>document.activeElement?.tagName==='TEXTAREA'),false);
  }finally{await browser.close();}
+});
+
+test('focus alone never changes layout; dismissing the keyboard restores navigation while input retains focus',async()=>{
+ const browser=await puppeteer.launch({headless:true,args:['--no-sandbox']});
+ try{
+  const page=await browser.newPage();await page.setViewport({width:375,height:740});await page.setContent('<div id="root"></div>');
+  await page.addStyleTag({content:bundle.outputFiles.find(file=>file.path.endsWith('.css')).text});await page.addScriptTag({content:bundle.outputFiles.find(file=>file.path.endsWith('.js')).text});await page.waitForSelector('textarea');
+  const layout=()=>page.evaluate(()=>{const box=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return{top:r.top,height:r.height,bottom:r.bottom};};return{input:box('textarea'),prompt:box('.gl-exercise-prompt'),button:box('.gl-exercise-actions button'),nav:box('.gl-mobile-nav'),navDisplay:getComputedStyle(document.querySelector('.gl-mobile-nav')).display};});
+  const before=await layout();await page.focus('textarea');await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.deepEqual(await layout(),before,'A tap before keyboard resize must not jump the field or hide navigation');
+  await page.evaluate(()=>window.__viewport(350,32));await page.waitForFunction(()=>getComputedStyle(document.querySelector('.gl-mobile-nav')).display==='none');
+  await page.evaluate(()=>window.__viewport(740,24));
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.gl-mobile-nav')).display!=='none');
+  assert.equal(await page.evaluate(()=>document.activeElement?.tagName),'TEXTAREA','Safari may keep focus after keyboard dismissal');
+  assert.deepEqual(await layout(),before,'Restoring viewport also restores original layout, even with focus and a stale Safari viewport offset');
+ }finally{await browser.close()}
 });

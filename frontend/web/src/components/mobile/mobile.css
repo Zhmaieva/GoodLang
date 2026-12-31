@@ -79,8 +79,7 @@
     .goodlang-practice-screen .gl-mobile-header { position: static; order: 0; flex: 0 0 var(--gl-header-height); }
     .goodlang-practice-screen .gl-mobile-header-spacer { display: none; }
     .goodlang-practice-screen .gl-mobile-nav { position: static; order: 2; flex-shrink: 0; }
-    html.goodlang-practice-screen:not(.goodlang-native).goodlang-answer-focused .gl-mobile-nav,
-    html.goodlang-practice-screen:not(.goodlang-native).goodlang-mobile-keyboard-open .gl-mobile-nav { display: none; }
+    html.goodlang-practice-screen:not(.goodlang-native).goodlang-answer-focused .gl-mobile-nav { display: none; }
     .goodlang-practice-screen.goodlang-answer-focused .gl-practice-shell { padding-bottom: 8px !important; }
     .goodlang-practice-screen.goodlang-answer-focused .gl-exercise-task,
     .goodlang-practice-screen.goodlang-answer-focused .gl-exercise-editor { gap: 10px; }

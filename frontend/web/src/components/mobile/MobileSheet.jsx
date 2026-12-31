@@ -23,7 +23,7 @@ export default function MobileSheet({ open = true, title, children, footer, onCl
         if (!open) return;
         keepFieldVisible(panelRef.current?.querySelector(".gl-sheet-content"), document.activeElement);
     }, [open, viewport]);
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (!open) return;
         const visualViewport = window.visualViewport;
         const update = () => setViewport({
@@ -42,7 +42,7 @@ export default function MobileSheet({ open = true, title, children, footer, onCl
             window.removeEventListener("resize", update);
         };
     }, [open]);
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (!open) return;
         const previousFocus = document.activeElement;
         const previousOverflow = document.body.style.overflow;

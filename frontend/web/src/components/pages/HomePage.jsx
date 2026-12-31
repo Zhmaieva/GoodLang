@@ -35,6 +35,8 @@ export default function HomePage({ theme }) {
     const location = useLocation();
 
     useLayoutEffect(() => {
+        // Mobile practice owns its viewport and scroll lock in useExerciseViewport.
+        if (isMobile && !localeSelectionRequired) return;
         const previousScrollRestoration = window.history.scrollRestoration;
         const scrollToTop = () => {
             window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -50,7 +52,7 @@ export default function HomePage({ theme }) {
             window.cancelAnimationFrame(frame);
             window.history.scrollRestoration = previousScrollRestoration;
         };
-    }, [location.pathname]);
+    }, [location.pathname, isMobile, localeSelectionRequired]);
 
     const gridStyle = {
         display: "flex",

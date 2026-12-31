@@ -1,7 +1,7 @@
 import "./site-design.css";
 import GetAppButton from "./AppDownloads.jsx";
 import {FONT_WEIGHTS} from "../../../../shared/fontFamily.js";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "./Buttons.jsx";
 import LocaleButton from "./LocaleButton.jsx";
@@ -66,7 +66,7 @@ export default function SiteHeader({
         };
     }, []);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         const root = document.documentElement;
         if (!isMobile) {
             root.classList.remove("goodlang-mobile-keyboard-open");
