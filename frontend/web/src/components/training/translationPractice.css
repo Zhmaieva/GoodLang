@@ -88,3 +88,15 @@
     .gl-answer-feedback .gl-answer-result-actions { margin-top: 16px; gap: 10px; padding: 0 0 4px; }
     .gl-answer-feedback .gl-answer-result-actions button { padding: 12px; min-height: 52px; }
 }
+
+/* A revealed example is a reading card, with no correctness verdict. */
+.gl-answer-feedback.is-revealed .gl-answer-result-card { border-radius: 16px; box-shadow: 0 2px 6px #1c1c1a08; }
+.gl-answer-feedback.is-revealed .is-correct .gl-answer-row-heading { display: none; }
+.gl-answer-feedback.is-revealed .is-correct .gl-answer-sentence { font-weight: 700; font-size: 30px; line-height: 1.35; }
+.gl-answer-feedback.is-revealed .gl-answer-result-actions .gl-primary { flex: 1.5; }
+@media (max-width:914px) {
+    .gl-answer-feedback.is-revealed .gl-answer-result-card { padding: 22px 20px; }
+    .gl-answer-feedback.is-revealed .is-correct .gl-answer-sentence { font-size: 24px; }
+    .gl-answer-feedback.is-revealed .gl-answer-result-actions { flex-direction: column; }
+    .gl-answer-feedback.is-revealed .gl-answer-result-actions button { flex: none; width: 100%; }
+}

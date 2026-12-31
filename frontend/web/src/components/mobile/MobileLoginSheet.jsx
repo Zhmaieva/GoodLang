@@ -13,7 +13,7 @@ const ERROR_MESSAGES = {
 };
 
 export default function MobileLoginSheet({ step, emailChangeStage, emailChange, email, onEmailChange, code, onCodeChange,
-    onEmailSubmit, onVerify, onEditEmail, loading, error, onClose }) {
+    onEmailSubmit, onVerify, loading, error, onClose }) {
     const inputId = useId();
     const errorId = useId();
     const codeRef = useRef(null);
@@ -63,8 +63,5 @@ export default function MobileLoginSheet({ step, emailChangeStage, emailChange, 
                     aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined} />}
             {error && <p className="gl-flow-error" id={errorId} role="alert">{errorMessage}</p>}
         </form>
-        {isCode && !isCurrentEmail && <button type="button" className="gl-text-button gl-auth-edit" onClick={onEditEmail} disabled={loading}>
-            {t("Змінити адресу email", "Use a different email")}
-        </button>}
     </MobileSheet>;
 }

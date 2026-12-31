@@ -937,14 +937,14 @@ export default function Trainer({
                 updateQuota(data);
                 const result = data.assessment;
                 if (exercise.focus === "word" && result.target) setExercise({...exercise, target: result.target});
-                const wordHint = assistanceRef.current === "wordHint";
-                const grammarHint = assistanceRef.current === "grammarHint";
+                const wordHint = assistanceRef.current === "wordHint" || assistanceRef.current === "revealed";
+                const grammarHint = assistanceRef.current === "grammarHint" || assistanceRef.current === "revealed";
                 const evaluatedAt = Date.now();
                 const prevAttemptsLeft = (exercise.focus === "grammar" && ["correct", "incorrect"].includes(result.grammar))
                     || result.otherGrammar?.length || result.usedGrammar?.length
                     ? getOverallAccuracy()?.attemptsLeft : undefined;
                 const recorded = recordTranslationOutcome({ ...exercise, sentence: textToTranslate }, result, {
-                    wordHint, grammarHint, now: evaluatedAt, locale: localizationService.getLocale(),
+                    assisted: assistanceRef.current === "revealed", wordHint, grammarHint, now: evaluatedAt, locale: localizationService.getLocale(),
                 });
                 const primaryGrammarResult = recorded.grammarResults?.[exercise.rule];
                 const primaryOutcome = primaryGrammarResult?.outcome || result.grammar;
@@ -1310,8 +1310,10 @@ export default function Trainer({
                     exerciseExamples={exercise?.examples}
                     exerciseVariantId={exercise?.variantId}
                     onHint={exercise?.focus === "grammar" ? () => {
-                        assistanceRef.current = "grammarHint";
-                        recordTranslationHelp(exercise.id, "grammarHint");
+                        if (assistanceRef.current !== "revealed") {
+                            assistanceRef.current = "grammarHint";
+                            recordTranslationHelp(exercise.id, "grammarHint");
+                        }
                     } : undefined}
                     onShowExample={exercise && !loading && !isEvaluating && mode === "check" ? showTranslationExample : undefined}
                     onReplaceExercise={exercise && !loading && !isEvaluating && mode === "check" ? advanceTranslation : undefined}
@@ -1351,7 +1353,7 @@ export default function Trainer({
                     isMobile={isMobileAnimation}
                     assessment={assessment} exercise={exercise} source={textToTranslate} answer={answer}
                     onContinue={advanceTranslation}
-                    onRetry={!assessment.revealed ? retryCurrentTask : undefined}
+                    onRetry={retryCurrentTask}
                 />
             )}
 

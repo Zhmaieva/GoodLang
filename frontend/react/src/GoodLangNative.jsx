@@ -130,6 +130,6 @@ export default function GoodLangNative({controller, api, browser, initialTab = '
 }
 const styles = StyleSheet.create({root: {flex: 1, backgroundColor: c.background}, loading: {flex: 1, justifyContent: 'center', alignItems: 'center', gap: 22},
     header: {height: 56, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, borderBottomWidth: 1, borderColor: c.border, backgroundColor: c.surface, gap: 8},
-    logo: {fontSize: 29, lineHeight: 40}, avatar: {backgroundColor: c.text, width: 40, height: 40, borderRadius: 22, alignItems: 'center', justifyContent: 'center'},
+    logo: {fontSize: 26, lineHeight: 40}, avatar: {backgroundColor: c.text, width: 40, height: 40, borderRadius: 22, alignItems: 'center', justifyContent: 'center'},
     tabs: {backgroundColor: c.surface, flexDirection: 'row', borderTopWidth: 1, borderColor: c.border},
     tab: {flex: 1, minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 3, paddingTop: 6, paddingBottom: 4}});

@@ -443,7 +443,7 @@ export default function LoginForm({
         onEmailChange={(value) => { setError(""); setEmailInput(value); }} code={code.join("")}
         onCodeChange={(value) => { setError(""); setCode(Array.from({length: 6}, (_, index) => value[index] || "")); }}
         onEmailSubmit={handleEmailSubmit} onVerify={handleVerify} loading={loading} error={error} onClose={onClose}
-        onEditEmail={() => { setError(""); setCode(new Array(6).fill("")); setStep("email"); }} />;
+        />;
 
     return (
         <>

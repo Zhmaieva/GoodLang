@@ -1,5 +1,7 @@
-// Piecewise-constant offsets let the native animation driver step through a
-// single decoded texture. Repeated slots retain the source animation's pauses.
+// Repeated input boundaries make the native driver jump directly between
+// complete sprite cells. Never leave a linear transition between cells: iOS
+// interpolates display ticks, including on 120Hz screens. Repeated slots retain
+// the source animation's pauses; the loop resets to the first cell.
 export function frogSpriteTimeline(atlas) {
     const inputRange = [], x = [], y = [];
     const add = (time, slot) => {
@@ -7,7 +9,6 @@ export function frogSpriteTimeline(atlas) {
         x.push(-(slot % atlas.columns * (atlas.frameWidth + atlas.gutter * 2) + atlas.gutter));
         y.push(-(Math.floor(slot / atlas.columns) * (atlas.frameHeight + atlas.gutter * 2) + atlas.gutter));
     };
-    atlas.frames.forEach((slot, index) => {add(index, slot); add(index + 0.999, slot);});
-    add(atlas.frames.length, atlas.frames[0]);
+    atlas.frames.forEach((slot, index) => {add(index, slot); add(index + 1, slot);});
     return {inputRange, x, y, duration: atlas.frames.length / atlas.fps * 1000};
 }

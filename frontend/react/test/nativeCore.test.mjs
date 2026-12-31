@@ -473,3 +473,17 @@ for(const [first,second,locale,source] of [
         assert.equal(f.controller.getSnapshot().locale,locale);
     }finally{f.controller.dispose();}
 });
+
+test('retry after revealing retains the current task and assistance without a new request',async()=>{
+    const f=await fixture();
+    try {
+        const task=f.controller.getSnapshot().task;
+        f.controller.setAnswer('My draft');f.controller.reveal();
+        const counts=f.counts();f.controller.retry();
+        const state=f.controller.getSnapshot();assert.equal(state.task.exercise.id,task.exercise.id);assert.equal(state.answer,'');assert.equal(state.assessment,null);assert.equal(state.phase,'answer');
+        assert.equal(state.answerRevealed,true);assert.equal(state.helped,true);assert.deepEqual(f.counts(),counts);
+        f.controller.setAnswer(task.exercise.examples[0]);const check=f.controller.check();await tick();f.finish(correct);await check;
+        assert.equal(f.counts().checks,counts.checks+1);assert.equal(f.controller.getSnapshot().answerRevealed,true);
+        await f.controller.continue();assert.equal(f.controller.getSnapshot().answerRevealed,false,'A fresh task resets reveal assistance');
+    }finally{f.controller.dispose();}
+});

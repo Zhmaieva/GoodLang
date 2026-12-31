@@ -37,7 +37,7 @@ export default function MobileAnswerFeedback({source, context, answer = "", corr
     revealed, notes = [], feedback, notice, pending, disabled, onContinue, onRetry, children,
     summary, statusLabel, accepted = false, className = ""}) {
     const isAccepted = accepted && !revealed && !pending;
-    const canRetry = Boolean(onRetry && !revealed && !isAccepted);
+    const canRetry = Boolean(onRetry && !isAccepted);
     useEffect(() => {
         const handleKey = event => {
             if (disabled || pending || event.defaultPrevented || event.isComposing || event.repeat
@@ -52,7 +52,7 @@ export default function MobileAnswerFeedback({source, context, answer = "", corr
     }, [disabled, pending, onContinue, onRetry, canRetry]);
 
     const row = (label, content, kind, lang) => <div className={`gl-answer-result-section is-${kind}`}>
-        <div className="gl-answer-row-heading">
+        <div className="gl-answer-row-heading" hidden={revealed && kind === "correct"}>
             <h2 className="gl-answer-row-label">{kind === "accepted" && <Check size="inline" />}{label}</h2>
         </div>
         <div className="gl-answer-row-content">
@@ -61,9 +61,9 @@ export default function MobileAnswerFeedback({source, context, answer = "", corr
         </div>
     </div>;
     const displayedAnswer = isAccepted ? answer : correctAnswer || answer;
-    const hasNatural = hasDistinctNaturalAnswer(naturalAnswer, answer, displayedAnswer);
-    const hasNotes = (!revealed && notes.length > 0) || feedback || notice || pending || children;
-    return <section className={`gl-answer-result gl-answer-feedback ${className}`} aria-label="Answer feedback" aria-live="polite" aria-busy={pending}>
+    const hasNatural = !revealed && hasDistinctNaturalAnswer(naturalAnswer, answer, displayedAnswer);
+    const hasNotes = !revealed && (notes.length > 0 || feedback || notice || pending || children);
+    return <section className={`gl-answer-result gl-answer-feedback${revealed ? " is-revealed" : ""} ${className}`} aria-label="Answer feedback" aria-live="polite" aria-busy={pending}>
         <div className="gl-answer-result-scroll">
             <div className="gl-answer-result-card">
                 {summary && <div className="gl-answer-accessible-summary">{summary}</div>}
@@ -90,8 +90,9 @@ export default function MobileAnswerFeedback({source, context, answer = "", corr
             </div>
         </div>
         <div className={`gl-answer-result-actions${canRetry ? " has-retry" : ""}`}>
-            {canRetry && <button type="button" className="gl-answer-retry" disabled={disabled || pending} aria-keyshortcuts="R" onClick={onRetry}>Try again</button>}
+            {canRetry && !revealed && <button type="button" className="gl-answer-retry" disabled={disabled || pending} aria-keyshortcuts="R" onClick={onRetry}>Try again</button>}
             <button type="button" className="gl-primary" disabled={disabled || pending} aria-keyshortcuts="Enter" onClick={onContinue}>Continue</button>
+            {canRetry && revealed && <button type="button" className="gl-answer-retry" disabled={disabled || pending} aria-keyshortcuts="R" onClick={onRetry}>Try it myself</button>}
         </div>
     </section>;
 }

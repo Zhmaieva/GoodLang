@@ -7,11 +7,11 @@ import {withMinimumEvaluationDuration} from '../../../resources/animations/minim
 
 const SESSION_KEY = 'goodlang_native_practice_v1';
 const levelFor = rule => Object.entries(learning.LEVEL_RULES).find(([, rules]) => rules.includes(rule))?.[0] || 'A2';
-const emptyPractice = () => ({task: null, answer: '', assessment: null, phase: 'idle', error: '', hintOpen: false, helped: false, limit: null});
-export function recordAssessment(task, result, {locale, helped = false, now = Date.now()} = {}) {
+const emptyPractice = () => ({task: null, answer: '', assessment: null, phase: 'idle', error: '', hintOpen: false, helped: false, answerRevealed: false, limit: null});
+export function recordAssessment(task, result, {locale, helped = false, answerRevealed = false, now = Date.now()} = {}) {
     const exercise = {...task.exercise, sentence: task.textToTranslate};
     const recorded = learning.recordTranslationOutcome(exercise, result, {locale, now,
-        grammarHint: helped && exercise.focus === 'grammar', wordHint: helped && exercise.focus === 'word'});
+        assisted: answerRevealed, grammarHint: helped && exercise.focus === 'grammar', wordHint: helped && exercise.focus === 'word'});
     const scored = new Map();
     if (recorded.grammar) scored.set(exercise.rule, recorded.grammarResults?.[exercise.rule]?.outcome || result.grammar);
     for (const rule of recorded.otherGrammar || []) scored.set(rule, 'incorrect');
@@ -257,7 +257,7 @@ export function createAppController({api, session, persistence, now = Date.now})
         if (!value.task || ['checking','loading'].includes(value.phase)) return;
         if (!value.answer.trim()) {setPractice({error: 'Enter your translation before checking.'}); return;}
         if (value.answer.trim().length >= 200) return;
-        const run = epoch, task = value.task, answer = value.answer.trim(), helped = value.helped;
+        const run = epoch, task = value.task, answer = value.answer.trim(), helped = value.helped, answerRevealed = value.answerRevealed;
         setPractice({phase: 'checking', error: ''});
         prepareNext();
         const controller = new AbortController(); operations.add(controller);
@@ -272,7 +272,7 @@ export function createAppController({api, session, persistence, now = Date.now})
             if (run !== epoch) return;
             updateQuota(response);
             if (!response.assessment) throw new Error('The answer check was incomplete. Please try again.');
-            const assessment = value.campaignId ? response.assessment : recordAssessment(task, response.assessment, {locale: value.locale, helped, now: now()});
+            const assessment = value.campaignId ? response.assessment : recordAssessment(task, response.assessment, {locale: value.locale, helped, answerRevealed, now: now()});
             setPractice({assessment, answer, phase: 'feedback', error: ''});
             refreshLearning();
             void sync();
@@ -302,7 +302,7 @@ export function createAppController({api, session, persistence, now = Date.now})
         boot, check, refreshAccount, refreshLearning, refreshVocabularyLevels, sync,
         setAnswer(answer) {setPractice({answer: answer.slice(0, 199), error: ''});},
         revealHint(open) {setPractice({hintOpen: open, helped: value.helped || open});},
-        retry() {setPractice({phase: 'answer', answer: '', assessment: null, error: ''});},
+        retry() {setPractice({phase: 'answer', answer: '', assessment: null, error: '', hintOpen: false, helped: value.helped || Boolean(value.assessment?.revealed), answerRevealed: value.answerRevealed || Boolean(value.assessment?.revealed)});},
         retryLoading() {return load({force: true});},
         continue() {
             if (value.phase === 'checking' || value.phase === 'loading') return;
@@ -318,7 +318,7 @@ export function createAppController({api, session, persistence, now = Date.now})
             if (!correctAnswer || value.phase !== 'answer') return;
             if (!value.campaignId) learning.recordTranslationOutcome({...value.task.exercise, sentence: value.task.textToTranslate},
                 {meaning: 'untested', grammar: 'untested', word: 'untested', revealed: true}, {assisted: true, locale: value.locale});
-            setPractice({assessment: {revealed: true, correctAnswer, meaning: 'untested'}, phase: 'feedback'});
+            setPractice({assessment: {revealed: true, correctAnswer, meaning: 'untested'}, phase: 'feedback', helped: true, answerRevealed: true});
             prepareNext();
         },
         practiseRule(rule) {if (Object.hasOwn(learning.RULE_LABELS, rule)) return changeContext(`rule:${rule}`);},

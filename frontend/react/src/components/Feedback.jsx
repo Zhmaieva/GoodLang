@@ -14,6 +14,19 @@ function CorrectedText({text, answer, notes}) {
 }
 export default function Feedback({state, controller, onRetry}) {
     const {assessment, task, answer} = state;
+    if (assessment.revealed) return <View style={{flex: 1}} testID="answer-feedback">
+        <ScrollView style={{flex: 1}} showsVerticalScrollIndicator={false}>
+            <Card style={[styles.content, styles.revealedCard]} testID="revealed-answer-card">
+                {!!task.exercise.context && <Body ui muted style={styles.original}>{task.exercise.context}</Body>}
+                <Body ui selectable muted style={styles.revealedOriginal}>{task.textToTranslate}</Body>
+                <Body selectable weight="bold" style={styles.revealedSentence}>{assessment.correctAnswer}</Body>
+            </Card>
+        </ScrollView>
+        <View style={[styles.actions, styles.revealedActions]}>
+            <Button testID="continue" onPress={() => controller.continue()}>Continue</Button>
+            <Button testID="try-it-myself" secondary onPress={onRetry || (() => controller.retry())}>Try it myself</Button>
+        </View>
+    </View>;
     const {accepted, notes, feedback, title} = feedbackPresentation(assessment, task.exercise);
     const naturalAnswer = assessment.naturalAnswer?.trim();
     const natural = accepted ? hasDistinctNaturalAnswer(naturalAnswer, answer)
@@ -58,6 +71,10 @@ export default function Feedback({state, controller, onRetry}) {
     </View>;
 }
 const styles = StyleSheet.create({content: {padding: 18, gap: 16, paddingBottom: 22}, original: {fontSize: 14, lineHeight: 21},
+    revealedCard: {borderRadius: 16, padding: 20, gap: 16},
+    revealedOriginal: {fontSize: 16, lineHeight: 24},
+    revealedSentence: {fontSize: 24, lineHeight: 33},
+    revealedActions: {flexDirection: 'column'},
     answerBox: {padding: 15, borderRadius: 9, backgroundColor: '#f1f2ee', gap: 10}, answerLabel: {fontSize: 12, lineHeight: 18},
     acceptedBox: {backgroundColor: c.accentSoft}, acceptedHeading: {flexDirection: 'row', alignItems: 'center', gap: 8},
     block: {gap: 8, paddingHorizontal: 3}, correctLabel: {color: c.accent, fontSize: 10, lineHeight: 16, letterSpacing: 0.8},

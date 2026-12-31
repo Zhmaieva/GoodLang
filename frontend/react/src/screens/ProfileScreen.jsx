@@ -14,7 +14,7 @@ export function SettingsSheet({state, controller, onModal, onClose}) {
     return <Sheet variant="settings" title="Settings" onClose={onClose}>
         <Row compact title="Language" value={language} onPress={() => onModal('language')} />
         <Row compact title="Current plan" value={['paid','attention'].includes(account?.status) ? account?.canManageSubscription ? 'Monthly subscription' : 'Paid access' : 'Free plan'} onPress={() => onModal('plan')} />
-        <Row compact title={account?.email ? 'Change email' : 'Email'} value={account?.email || 'Sign in'} accent={!account?.email} onPress={() => onModal('email')} />
+        <Row compact title={account?.email ? 'Change email' : 'Email'} value={account?.email || 'Sign in'} valueAction={!account?.email} onPress={() => onModal('email')} />
         <Row compact title="Legal" onPress={() => onModal('legal')} last />
         {state.accountError && <View style={{gap: 10, paddingTop: 12}}>
             <ErrorMessage>{state.accountError}</ErrorMessage>
@@ -107,6 +107,10 @@ export function EmailSheet({state, api, controller, onClose, draft}) {
             onSubmitEditing={isCode ? undefined : send} style={{borderWidth: 1, borderColor: focused ? c.accent : c.border, padding: 17, borderRadius: 12, minHeight: 48,
                 color: c.text, fontFamily: fonts.ui, fontSize: isCode ? 25 : 16, letterSpacing: isCode ? 7 : 0, textAlign: isCode ? 'center' : 'left'}} /></View>
         <ErrorMessage>{error}</ErrorMessage>
+
+        {!changing && !isCode && <Body ui muted style={{fontSize: 12, lineHeight: 19, textAlign: 'center'}}>
+            By continuing you agree to the <Body ui muted accessibilityRole="link" onPress={() => readDocument('terms')} style={{fontSize: 12, textDecorationLine: 'underline'}}>Terms</Body> and <Body ui muted accessibilityRole="link" onPress={() => readDocument('privacy')} style={{fontSize: 12, textDecorationLine: 'underline'}}>Privacy Policy</Body>.
+        </Body>}
         {stage === 'current' ? <Pressable accessibilityRole="button" disabled={busy} style={{minHeight: 44, justifyContent: 'center'}} onPress={() => {setError(''); setBusy(true); api.sendCode({email}).catch(failure => setError(failure.message)).finally(() => setBusy(false));}}><Body ui style={{fontSize: 14, color: c.accent}}>Resend code</Body></Pressable>
             : isCode && <Pressable accessibilityRole="button" disabled={busy} onPress={() => {setStage(changing ? 'newEmail' : 'email'); setCode(''); setError('');}} style={{minHeight: 44, justifyContent: 'center'}}>
                 <Body ui style={{fontSize: 14, color: c.accent}}>Use a different email</Body></Pressable>}

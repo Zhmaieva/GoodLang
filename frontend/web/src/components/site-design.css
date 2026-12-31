@@ -12,7 +12,7 @@
     --gl-site-header-width: 1180px;
     --gl-site-header-padding: 28px;
     --gl-site-logo-font: Georgia, "Times New Roman", serif;
-    --gl-site-logo-size: 1.48rem;
+    --gl-site-logo-size: 1.35rem;
     --gl-site-logo-spacing: -.035em;
     --gl-site-header-shadow: 0 8px 28px rgba(28, 28, 26, .04);
 }
@@ -20,9 +20,9 @@
     :root {
         --gl-site-header-height: calc(52px + var(--native-safe-top, env(safe-area-inset-top, 0px)));
         --gl-site-header-padding: 16px;
-        --gl-site-logo-size: 24px;
+        --gl-site-logo-size: 22px;
         --gl-site-logo-spacing: -.7px;
         --gl-site-header-shadow: 0 4px 16px #1c1c1a05;
     }
 }
-@media (max-width:360px) { :root { --gl-site-logo-size: 22px; } }
+@media (max-width:360px) { :root { --gl-site-logo-size: 20px; } }

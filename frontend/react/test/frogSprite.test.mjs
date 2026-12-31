@@ -28,6 +28,38 @@ test('native timeline holds each frame and returns exactly to the first frame', 
         const left=-timeline.x[i*2],top=-timeline.y[i*2];
         assert.ok(left>=0&&top>=0&&left+atlas.frameWidth<=atlas.width&&top+atlas.frameHeight<=atlas.height);
     }
-    assert.ok(timeline.inputRange.every((value,i)=>!i||value>timeline.inputRange[i-1]));
+    assert.ok(timeline.inputRange.every((value,i)=>!i||value>=timeline.inputRange[i-1]));
     assert.equal(timeline.x.at(-1),timeline.x[0]);assert.equal(timeline.y.at(-1),timeline.y[0]);
+});
+
+// Model the native iOS range lookup: the first right endpoint >= progress.
+// A sprite must never interpolate between two cells, even for one display tick.
+function nativeOffset(progress, inputRange, outputRange) {
+    let index = 0;
+    while (index < inputRange.length - 2 && inputRange[index + 1] < progress) index++;
+    const from = inputRange[index], to = inputRange[index + 1];
+    return outputRange[index] + (progress - from) / (to - from) * (outputRange[index + 1] - outputRange[index]);
+}
+function expectedOffset(slot) {
+    return [-(slot % atlas.columns * (atlas.frameWidth + atlas.gutter * 2) + atlas.gutter),
+        -(Math.floor(slot / atlas.columns) * (atlas.frameHeight + atlas.gutter * 2) + atlas.gutter)];
+}
+test('native iOS interpolation can never show an in-between sprite cell at a frame boundary', () => {
+    const {inputRange, x, y} = frogSpriteTimeline(atlas);
+    for (let frame = 0; frame < atlas.frames.length; frame++) {
+        for (const fraction of [.001, .5, .999, .9995, .999999]) {
+            const progress = frame + fraction;
+            assert.deepEqual([nativeOffset(progress, inputRange, x), nativeOffset(progress, inputRange, y)], expectedOffset(atlas.frames[frame]), `frame ${frame}, fraction ${fraction}`);
+        }
+    }
+});
+test('60Hz and 120Hz display sampling stays on complete frames through the loop seam', () => {
+    const {inputRange, x, y, duration} = frogSpriteTimeline(atlas);
+    for (const rate of [60, 120]) for (const phase of [0, .001, .5]) {
+        for (let tick = 0; tick < rate * duration / 1000 * 3; tick++) {
+            const progress = ((tick + phase) / rate * atlas.fps) % atlas.frames.length;
+            const index = Math.max(0, Math.ceil(progress) - 1);
+            assert.deepEqual([nativeOffset(progress, inputRange, x), nativeOffset(progress, inputRange, y)], expectedOffset(atlas.frames[index]), `${rate}Hz tick ${tick}`);
+        }
+    }
 });

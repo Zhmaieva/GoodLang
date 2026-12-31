@@ -33,14 +33,16 @@ export function Button({children, onPress, secondary = false, disabled = false, 
 export function Card({children, style, ...props}) {return <View {...props} style={[s.card, style]}>{children}</View>;}
 export function Divider() {return <View style={s.divider} />;}
 export function StatusDot({status, size = 9}) {return <View accessible accessibilityLabel={statusLabel(status)} style={{width: size, height: size, borderRadius: size / 2, backgroundColor: statusColor(status), flexShrink: 0}} />;}
-export function Row({icon, title, description, value, onPress, accent = false, last = false, compact = false}) {
+export function Row({icon, title, description, value, onPress, accent = false, last = false, compact = false, valueAction = false}) {
     const stacked = useWindowDimensions().width < 430 && !compact;
     return <Pressable accessibilityRole="button" onPress={onPress} style={({pressed}) => [s.row, compact && {minHeight: 50, paddingHorizontal: 0, paddingVertical: 14, gap: 6}, !last && s.rowBorder, pressed && {backgroundColor: c.background}]}>
         {icon && <Icon name={icon} />}
         <View style={{flex: 1, gap: 5}}><Body ui weight="semibold" style={{fontSize: compact ? 15 : 16, lineHeight: 23}}>{title}</Body>
             {!!description && <Body ui muted style={{fontSize: 13, lineHeight: 20}}>{description}</Body>}
             {!!value && stacked && <Body ui style={{fontSize: 14, color: accent ? c.accent : c.text}}>{value}</Body>}</View>
-        {!!value && !stacked && <Body ui numberOfLines={1} ellipsizeMode="middle" style={{color: accent ? c.accent : c.muted, fontSize: 14, maxWidth: '43%', textAlign: 'right'}}>{value}</Body>}
+        {!!value && !stacked && (valueAction ? <View testID="settings-sign-in-action" style={{minHeight: 44, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, backgroundColor: c.text, justifyContent: 'center', alignItems: 'center', flexShrink: 0}}>
+            <Body ui weight="semibold" style={{color: '#fff', fontSize: 14, lineHeight: 24}}>{value}</Body>
+        </View> : <Body ui numberOfLines={1} ellipsizeMode="middle" style={{color: accent ? c.accent : c.muted, fontSize: 14, maxWidth: '43%', textAlign: 'right'}}>{value}</Body>)}
         <Icon name="chevron-forward-outline" size={19} color={c.muted} />
     </Pressable>;
 }

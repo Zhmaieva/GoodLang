@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState} from "react";
+import {flushSync} from "react-dom";
 import {Link, useLocation, useNavigate, useParams} from "react-router-dom";
 import {getNextCampaignExercise, getCampaignExercise} from "../../../../../shared/campaignExercises.mjs";
 import AppShell from "../AppShell.jsx";
@@ -68,8 +69,8 @@ function CampaignExercise({task, theme}) {
         navigate(`/try/${next.id}${location.search}`);
     };
     const retry = () => {
-        setAssessment(null); setError("");
-        requestAnimationFrame(() => textareaRef.current?.focus({preventScroll: true}));
+        flushSync(() => {setAnswer(""); setAssessment(null); setError("");});
+        textareaRef.current?.focus({preventScroll: true});
     };
     const accepted = !assessment?.revealed && assessment?.meaning === "correct" && assessment?.grammar !== "incorrect";
     const status = assessment?.revealed ? "Example translation" : assessment?.meaning === "uncertain"

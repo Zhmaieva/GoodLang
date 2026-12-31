@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
+import {readFile} from 'node:fs/promises';
 const require=createRequire(import.meta.url);
 const {default:puppeteer}=await import(require.resolve('../../../backend/node_modules/puppeteer/lib/esm/puppeteer/puppeteer.js'));
 const bundle=await build({stdin:{resolveDir:fileURLToPath(new URL('../',import.meta.url)),loader:'jsx',contents:`
@@ -109,4 +110,30 @@ for(const width of [390,1280])for(const finishAway of [false,true])test(`actual 
  await page.evaluate(()=>window.__navigate('grammar'));await page.waitForFunction(()=>document.body.textContent==='grammar');await page.evaluate(()=>window.__navigate('practice'));
  await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(el=>el.textContent.trim()==='Continue'));assert.equal(await page.evaluate(()=>window.__checks),1);assert.deepEqual(errors,[]);
  }finally{await browser.close();}
+});
+
+for(const width of [375,1280])test(`Show answer ${width}px: simple card, same-sentence retry and unchanged prefetch`,async()=>{
+ const browser=await puppeteer.launch({headless:true,args:['--no-sandbox']});
+ try{
+  const page=await browser.newPage();await page.setViewport({width,height:900});
+  await page.setRequestInterception(true);page.on('request',req=>req.isNavigationRequest()?req.respond({status:200,contentType:'text/html',body:'<div id="root"></div>'}):req.abort());
+  await page.goto('https://goodlang.test');
+  const css=(await readFile(new URL('../src/components/mobile/mobile.css',import.meta.url),'utf8'))+(await readFile(new URL('../src/components/training/translationPractice.css',import.meta.url),'utf8'));
+  await page.addStyleTag({content:css+':root{--surface:#fff;--text:#1c1c1a;--dark:#1c1c1a;--border:#e1e2dc;--muted-text:#767676;--accent:#597942;--font-weight-bold:700;--font-weight-regular:400;--font-weight-semibold:600}body{margin:0}'});
+  await page.addScriptTag({content:bundle.outputFiles[0].text});await page.waitForSelector('textarea');await page.waitForFunction(()=>window.__generations===1);
+  const source=await page.$eval(width<915?'.gl-exercise-sentence':'.gl-task-prompt',el=>el.textContent).catch(()=>null);
+  const click=label=>page.evaluate(label=>[...document.querySelectorAll('button')].find(el=>el.textContent.trim()===label)?.click(),label);
+  await page.type('textarea','My draft');await click('Show answer');await page.waitForSelector('.gl-answer-feedback.is-revealed');
+  const original=await page.$eval('.is-original .gl-answer-sentence',el=>el.textContent);if(source)assert.equal(original,source);
+  assert.equal(await page.$('.is-answer'),null);assert.equal(await page.$eval('.is-correct .gl-answer-row-heading',el=>getComputedStyle(el).display),'none');
+  assert.equal(await page.$eval('.is-correct .gl-answer-sentence',el=>getComputedStyle(el).fontWeight),'700');
+  const geometry=await page.evaluate(()=>{const a=document.querySelector('.gl-answer-result-actions .gl-primary').getBoundingClientRect(),b=document.querySelector('.gl-answer-retry').getBoundingClientRect();return{continueTop:a.top,continueBottom:a.bottom,retryTop:b.top,continueLeft:a.left,retryLeft:b.left};});
+  if(width<915)assert.ok(geometry.retryTop>=geometry.continueBottom,'Try it myself sits below Continue');else assert.equal(geometry.continueTop,geometry.retryTop);
+  const before=await page.evaluate(()=>[window.__generations,window.__checks]);await click('Try it myself');await page.waitForSelector('textarea');
+  assert.equal(await page.$eval('textarea',el=>el.value),'');assert.equal(await page.evaluate(()=>document.activeElement?.tagName),'TEXTAREA');assert.deepEqual(await page.evaluate(()=>[window.__generations,window.__checks]),before);
+  await click('Show answer');await page.waitForSelector('.gl-answer-feedback.is-revealed');assert.equal(await page.$eval('.is-original .gl-answer-sentence',el=>el.textContent),original);
+  await click('Try it myself');await page.waitForSelector('textarea');await page.evaluate(()=>window.__navigate('grammar'));await page.waitForSelector('p');await page.evaluate(()=>window.__navigate('practice'));await page.waitForSelector('textarea');assert.equal(await page.$eval('textarea',el=>el.value),'','Retry restores correctly after route navigation');
+  await click('Show answer');await page.waitForSelector('.gl-answer-feedback.is-revealed');await page.evaluate(()=>window.__finishGeneration[1]());await click('Continue');await page.waitForSelector('textarea');
+  await page.waitForFunction(()=>document.body.textContent.includes('Підготовлене речення 1.'));
+ }finally{await browser.close()}
 });

@@ -837,3 +837,21 @@ for (const platform of ['ios', 'android']) test(`${platform}: Grammar defaults t
         assert.deepEqual(visible(), ['FIRST_CONDITIONAL', 'PRESENT_PERFECT']);
     } finally {if (catalogue) await act(async () => catalogue.unmount()); await ui.cleanup();}
 });
+
+for(const platform of ['ios','android'])test(`${platform}: Show answer uses a simple reading card and Try it myself retries the same sentence`,async()=>{
+    const ui=await renderNative(platform);
+    try {
+        const task=ui.controller.getSnapshot().task;
+        await act(async()=>ui.controller.setAnswer('Unfinished answer'));
+        await ui.press(node=>ui.text(node)==='Show answer');
+        const card=ui.nodes().find(node=>node.props.testID==='revealed-answer-card');assert.ok(card);
+        assert.ok(ui.text(card).includes(task.textToTranslate));assert.ok(ui.text(card).includes(task.exercise.examples[0]));
+        assert.equal(ui.text(card).includes('EXAMPLE TRANSLATION'),false);assert.equal(ui.text(card).includes('Your answer'),false);
+        const actions=ui.nodes().filter(node=>node.type==='Pressable'&&['Continue','Try it myself'].includes(ui.text(node)));
+        assert.deepEqual(actions.map(ui.text),['Continue','Try it myself']);
+        const before=ui.counts();await ui.press(node=>node.props.testID==='try-it-myself');
+        const input=ui.nodes().find(node=>node.props.testID==='translation-input');assert.equal(input.props.value,'');assert.equal(input.props.autoFocus,true);
+        assert.equal(ui.controller.getSnapshot().task.exercise.id,task.exercise.id);assert.equal(ui.controller.getSnapshot().task.textToTranslate,task.textToTranslate);
+        assert.equal(ui.controller.getSnapshot().answerRevealed,true);assert.equal(ui.controller.getSnapshot().helped,true);assert.deepEqual(ui.counts(),before,'Retry makes no generation or grading request');
+    } finally {await ui.cleanup();}
+});
