@@ -32,21 +32,30 @@ export const nativeAnimationCalls=[];export const Easing={linear:value=>value};
 export const Animated={Value:class {setValue(){} interpolate(){return 0;}},subtract:()=>{nativeAnimationCalls.push({event:'unstable-rounding'});return {interpolate(){return 0;}};},modulo:()=>{nativeAnimationCalls.push({event:'unstable-rounding'});return 0;},View:'AnimatedView',Image:'AnimatedImage',loop:animation=>({start(){nativeAnimationCalls.push({event:'start',config:animation.config});},stop(){nativeAnimationCalls.push({event:'stop'});}}),sequence:()=>({}),timing:(_value,config)=>({config,start(){},stop(){}})};
 export function FlatList({data,renderItem,ListHeaderComponent,ListFooterComponent,ListEmptyComponent,...props}){return React.createElement('FlatList',props,ListHeaderComponent,data.length?data.map((item,index)=>React.createElement(React.Fragment,{key:index},renderItem({item,index}))):ListEmptyComponent,ListFooterComponent);}
 `;
-async function renderNative(platform, {reducedMotion = true} = {}) {
+const speechMock = `
+const listeners=new Map();
+export const speech={permission:true,requests:0,starts:[],aborts:0,isRecognitionAvailable:()=>true,
+async requestPermissionsAsync(){this.requests++;return{granted:this.permission};},
+addListener(name,fn){if(!listeners.has(name))listeners.set(name,new Set());listeners.get(name).add(fn);return{remove:()=>listeners.get(name).delete(fn)};},
+emit(name,event){for(const fn of [...(listeners.get(name)||[])])fn(event);},
+start(options){this.starts.push(options);this.emit('start');},stop(){this.emit('end');},abort(){this.aborts++;this.emit('end');}};
+export const requireOptionalNativeModule=()=>MOCK_SPEECH?speech:null;`;
+async function renderNative(platform, {reducedMotion = true, speechEnabled = false} = {}) {
     await mkdir(path.join(app, 'node_modules/.cache'), {recursive:true});
     const directory = await mkdtemp(path.join(app, 'node_modules/.cache/goodlang-native-'));
     const outfile = path.join(directory,'screens.cjs');
-    await build({stdin:{contents:`export {default} from '${app}/src/GoodLangNative.jsx';export {Keyboard as keyboard, AppState as appState, AccessibilityInfo as motion, nativeAnimationCalls, imagePrefetches} from 'react-native';export {default as Frog,preloadFrogAnimation} from '${app}/src/components/FrogEvaluationAnimation.jsx';export {CatalogueScreen} from '${app}/src/screens/CatalogueScreens.jsx';export {default as Feedback} from '${app}/src/components/Feedback.jsx';export {default as RuleScreen} from '${app}/src/screens/RuleScreen.jsx';export {default as LanguageScreen} from '${app}/src/screens/LanguageScreen.jsx';export {Sheet} from '${app}/src/components/ui.jsx';export {EmailSheet,PlanScreen,LegalScreen} from '${app}/src/screens/ProfileScreen.jsx';`,resolveDir:app,loader:'jsx'},outfile,bundle:true,platform:'node',format:'cjs',jsx:'automatic',external:['react','react/jsx-runtime'],loader:{'.png':'dataurl'},
+    await build({stdin:{contents:`export {default} from '${app}/src/GoodLangNative.jsx';export {speech} from 'expo';export {Keyboard as keyboard, AppState as appState, AccessibilityInfo as motion, nativeAnimationCalls, imagePrefetches} from 'react-native';export {default as Frog,preloadFrogAnimation} from '${app}/src/components/FrogEvaluationAnimation.jsx';export {CatalogueScreen} from '${app}/src/screens/CatalogueScreens.jsx';export {default as Feedback} from '${app}/src/components/Feedback.jsx';export {default as RuleScreen} from '${app}/src/screens/RuleScreen.jsx';export {default as LanguageScreen} from '${app}/src/screens/LanguageScreen.jsx';export {Sheet} from '${app}/src/components/ui.jsx';export {EmailSheet,PlanScreen,LegalScreen} from '${app}/src/screens/ProfileScreen.jsx';`,resolveDir:app,loader:'jsx'},outfile,bundle:true,platform:'node',format:'cjs',jsx:'automatic',external:['react','react/jsx-runtime'],loader:{'.png':'dataurl'},
         plugins:[{name:'native-hosts',setup(builder){
+            builder.onResolve({filter:/^expo$/},()=>({path:'expo',namespace:'hosts'}));
             builder.onResolve({filter:/^react-native$/},()=>({path:'native',namespace:'hosts'}));
             builder.onResolve({filter:/^react-native-safe-area-context$/},()=>({path:'safe',namespace:'hosts'}));
             builder.onResolve({filter:/^@expo\/vector-icons\/Ionicons$/},()=>({path:'icons',namespace:'hosts'}));
             builder.onResolve({filter:/(?:generated\/learning|services\/storage)\.mjs$/},args=>({path:path.resolve(path.dirname(args.importer),args.path),external:true}));
-            builder.onLoad({filter:/.*/,namespace:'hosts'},({path:file})=>({contents:file==='native'?nativeMock.replace('PLATFORM',platform).replace('MOCK_REDUCED_MOTION',String(reducedMotion)):file==='safe'
+            builder.onLoad({filter:/.*/,namespace:'hosts'},({path:file})=>({contents:file==='expo'?speechMock.replace('MOCK_SPEECH',String(speechEnabled)):file==='native'?nativeMock.replace('PLATFORM',platform).replace('MOCK_REDUCED_MOTION',String(reducedMotion)):file==='safe'
                 ? `export const SafeAreaView='SafeAreaView'; export const useSafeAreaInsets=()=>({top:24,bottom:24,left:0,right:0});`
                 : `export default 'Ionicons';`,loader:'js'}));
         }}]});
-    const {default:Native,keyboard,CatalogueScreen,Feedback,RuleScreen,LanguageScreen,Sheet,EmailSheet,PlanScreen,LegalScreen,Frog,preloadFrogAnimation,appState,motion,nativeAnimationCalls,imagePrefetches} = createRequire(outfile)(outfile);
+    const {default:Native,keyboard,CatalogueScreen,Feedback,RuleScreen,LanguageScreen,Sheet,EmailSheet,PlanScreen,LegalScreen,Frog,preloadFrogAnimation,appState,motion,nativeAnimationCalls,imagePrefetches,speech} = createRequire(outfile)(outfile);
     await storage.hydrate({read:async()=>JSON.stringify({localization:'uk-UA'}),write:async()=>{}});
     let generation=0, checks=0, finish;
     const api={token:async()=> 'test',account:async()=>({status:'free',email:null}),practice:async params=>{
@@ -61,7 +70,7 @@ async function renderNative(platform, {reducedMotion = true} = {}) {
     const text = node => typeof node==='string'?node:(node.children||[]).map(text).join('');
     const output = () => JSON.stringify(tree.toJSON());
     const press = async predicate => {const node=nodes().find(node=>node.type==='Pressable'&&predicate(node));assert.ok(node,'Native action exists');await act(async()=>{await node.props.onPress();});};
-    return {tree,controller,api,LanguageScreen,Sheet,EmailSheet,PlanScreen,LegalScreen,Frog,preloadFrogAnimation,appState,motion,nativeAnimationCalls,imagePrefetches,keyboard,CatalogueScreen,Feedback,RuleScreen,scrolls,output,nodes,text,press,directory,counts:()=>({generation,checks}),finish:(assessment,quota={})=>finish({assessment,...quota}),cleanup:async()=>{await act(async()=>{tree.unmount();controller.dispose();});await rm(directory,{recursive:true,force:true});}};
+    return {tree,controller,api,LanguageScreen,Sheet,EmailSheet,PlanScreen,LegalScreen,Frog,preloadFrogAnimation,appState,motion,nativeAnimationCalls,imagePrefetches,speech,keyboard,CatalogueScreen,Feedback,RuleScreen,scrolls,output,nodes,text,press,directory,counts:()=>({generation,checks}),finish:(assessment,quota={})=>finish({assessment,...quota}),cleanup:async()=>{await act(async()=>{tree.unmount();controller.dispose();});await rm(directory,{recursive:true,force:true});}};
 }
 for(const platform of ['ios','android'])test(`${platform}: native tabs preserve pending checks and feedback; rule and profile navigation work`,async()=>{
     const ui=await renderNative(platform);
@@ -876,4 +885,19 @@ test('Android plans show monthly and yearly prices and keep checkout as a stub',
         const yearly=plan.root.findAll(node=>node.type==='Pressable'&&node.props.testID==='subscription-plan-yearly')[0];assert.equal(yearly.props.accessibilityState.checked,true);
         const coming=plan.root.findAll(node=>node.type==='Pressable'&&ui.text(node)==='Coming soon')[0];assert.equal(coming.props.disabled,true);assert.equal(coming.props.onPress,undefined);assert.equal(calls,0);
     }finally{if(plan)await act(async()=>plan.unmount());await ui.cleanup();}
+});
+
+for(const platform of ['ios','android'])test(`${platform}: voice answers stay editable and stop on background, typing and tab changes`,async()=>{
+ const ui=await renderNative(platform,{speechEnabled:true});
+ try{
+  assert.equal(ui.speech.requests,0,'No microphone permission on launch');
+  await ui.press(node=>node.props.testID==='voice-answer');assert.equal(ui.speech.requests,1);assert.equal(ui.speech.starts[0].lang,'en-US');assert.equal(ui.counts().checks,0);
+  await act(async()=>ui.speech.emit('result',{results:[{transcript:'I went home.'}]}));assert.equal(ui.controller.getSnapshot().answer,'I went home.');
+  await act(async()=>ui.nodes().find(node=>node.props.testID==='translation-input').props.onChangeText('My edited answer'));
+  assert.ok(ui.speech.aborts>0);await act(async()=>ui.speech.emit('result',{results:[{transcript:'Late result'}]}));assert.equal(ui.controller.getSnapshot().answer,'My edited answer');
+  await ui.press(node=>node.props.testID==='voice-answer');await act(async()=>ui.appState.emit('background'));const aborted=ui.speech.aborts;
+  await act(async()=>ui.appState.emit('active'));assert.equal(ui.speech.aborts,aborted);
+  await ui.press(node=>node.props.testID==='voice-answer');await ui.press(node=>node.props.accessibilityLabel==='Grammar');assert.ok(ui.speech.aborts>aborted);
+  await act(async()=>ui.speech.emit('result',{results:[{transcript:'Late navigation result'}]}));assert.equal(ui.controller.getSnapshot().answer,'My edited answer');
+ }finally{await ui.cleanup()}
 });

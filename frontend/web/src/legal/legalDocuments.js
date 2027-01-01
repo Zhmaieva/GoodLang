@@ -1,5 +1,11 @@
 export const PRIVACY_POLICY_SECTIONS = [
     {
+        title: "Optional Voice Input",
+        paragraphs: [
+            "You can dictate an English answer after granting microphone and speech recognition access. Your browser or operating system provides speech recognition and may process audio through its own services. GoodLang does not upload voice recordings to its backend or save audio files for this feature. You can edit the recognized text before submitting it through Check answer, like a typed answer.",
+        ],
+    },
+    {
         title: "Personal Data",
         paragraphs: [
             "We store only the personal data necessary for the proper functioning of the application. Such data includes the user’s email address and the results of answers to tasks, including: scores, completion time, and grammar rule codes. We do not store the full text of user answers.",

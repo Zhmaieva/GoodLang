@@ -1,0 +1,13 @@
+.gl-answer-input-wrap {position:relative;min-width:0;display:flex;flex-direction:column;}
+.gl-answer-input-wrap.has-voice textarea, .gl-exercise-answer.has-voice textarea {padding-bottom:62px !important;}
+.gl-exercise-answer.has-voice {position:relative;}
+.gl-voice-answer {position:absolute;bottom:12px;right:12px;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:10px;border:1px solid transparent;border-radius:50%;background:var(--accent-soft,#ebf2e1);color:var(--accent,#597942);cursor:pointer;}
+.gl-voice-answer.is-listening {border-color:var(--accent,#597942);}
+.gl-voice-answer:disabled {opacity:.5;cursor:default;}
+.gl-voice-answer:focus-visible {outline:2px solid var(--accent,#597942);outline-offset:3px;}
+.gl-voice-error {margin:8px 0 0;color:var(--muted-text,#767676);font:400 13px/1.4 Inter,system-ui,sans-serif;}
+@media(max-width:914px){.gl-voice-answer {bottom:10px;right:10px;}}
+@media(max-width:914px) {
+    .goodlang-answer-focused .gl-exercise-answer.has-voice textarea {padding-bottom:14px !important;padding-right:60px !important;}
+    .goodlang-answer-focused .gl-voice-answer {top:8px;bottom:auto;right:8px;width:36px;height:36px;padding:6px;justify-content:center;}
+}

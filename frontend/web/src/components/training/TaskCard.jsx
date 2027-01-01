@@ -1,3 +1,6 @@
+import useAnswerDictation from "./useAnswerDictation.js";
+import VoiceAnswerButton from "./VoiceAnswerButton.jsx";
+import "./voice-answer.css";
 import {canUnlockRegistrationChecks, REGISTRATION_CHECKS_LABEL} from '../../../../resources/freePracticeQuota.mjs';
 import ExerciseContext from "./ExerciseContext.jsx";
 import SentenceSkeleton from "./SentenceSkeleton.jsx";
@@ -166,6 +169,10 @@ export default function TaskCard({
     const isLockedNow = locked;
     const isActionBusy = loading || actionDisabled;
     const isCheckingAnswer = actionDisabled && !loading && !isLockedNow;
+    const voice = useAnswerDictation({answer,setAnswer,resetKey:taskText,disabled:loading || isInputDisabled || isActionBusy || isLockedNow || taskType === 'gap'});
+    const submitAnswer = () => {voice.cancel();onMainButtonClick?.();};
+    const answerKeyDown = event => {if(event.key === 'Enter' && (event.ctrlKey || event.metaKey))voice.cancel();onKeyDown?.(event);};
+
     const buttonText = isLockedNow && secondsLeft > 0
         ? `Try again in ${formatTime(secondsLeft)}`
         : mainBtnText;
@@ -200,12 +207,12 @@ export default function TaskCard({
     );
     const exerciseActions = !loading && onShowExample && (
         <div className="gl-exercise-secondary-links">
-            <button type="button" className="gl-text-button" disabled={isLockedNow || isActionBusy} onClick={onShowExample}>
+            <button type="button" className="gl-text-button" disabled={isLockedNow || isActionBusy} onClick={()=>{voice.cancel();onShowExample();}}>
                 {t("Показати відповідь", "Show answer")}
             </button>
             {onReplaceExercise && <>
                 <span className="gl-exercise-secondary-divider" aria-hidden="true">·</span>
-                <button type="button" className="gl-text-button" disabled={isLockedNow || isActionBusy} onClick={onReplaceExercise}>
+                <button type="button" className="gl-text-button" disabled={isLockedNow || isActionBusy} onClick={()=>{voice.cancel();onReplaceExercise();}}>
                     {t("Інше речення", "Try another sentence")}
                 </button>
             </>}
@@ -341,12 +348,12 @@ export default function TaskCard({
 
     if (isCompact) {
         const noAnswer = taskType === "gap" ? gapSelected === null : !answer.trim();
-        return <MobileExerciseTask taskText={taskText} answer={answer} setAnswer={setAnswer}
+        return <MobileExerciseTask voice={voice} taskText={taskText} answer={answer} setAnswer={voice.edit}
             exerciseHints={exerciseHints}
             exerciseContext={exerciseContext} exerciseActions={exerciseActions} quotaStatus={quotaStatus}
-            textareaRef={answerInputRef} onKeyDown={onKeyDown} onAnswerFocus={() => setOpenHintKey(null)} isInputDisabled={isInputDisabled}
+            textareaRef={answerInputRef} onKeyDown={answerKeyDown} onAnswerFocus={() => setOpenHintKey(null)} isInputDisabled={isInputDisabled}
             taskType={taskType} gapOptions={gapOptions} gapSelected={gapSelected} setGapSelected={setGapSelected}
-            loading={loading} checking={isCheckingAnswer} buttonText={buttonText} onMainButtonClick={onMainButtonClick}
+            loading={loading} checking={isCheckingAnswer} buttonText={buttonText} onMainButtonClick={submitAnswer}
             actionDisabled={isActionBusy || isLockedNow || (!reviewing && noAnswer)} />;
     }
 
@@ -406,6 +413,7 @@ export default function TaskCard({
                         ))}
                     </div>
                 ) : (
+                    <div className={`gl-answer-input-wrap${voice.supported ? " has-voice" : ""}`}>
                     <textarea
                         className="highlight-input task-answer-input"
                         ref={answerInputRef}
@@ -416,12 +424,15 @@ export default function TaskCard({
                         autoCapitalize="off"
                         spellCheck={false}
                         value={answer}
-                        onChange={(e) => setAnswer(e.target.value)}
-                        onKeyDown={onKeyDown}
+                        onChange={(e) => voice.edit(e.target.value)}
+                        onKeyDown={answerKeyDown}
                         disabled={loading || isInputDisabled}
                         style={styles.textarea}
                     />
+                    <VoiceAnswerButton voice={voice} disabled={loading || isInputDisabled || isActionBusy || isLockedNow} beforeStart={()=>answerInputRef.current?.blur()} />
+                    </div>
                 )}
+                {voice.error && <p className="gl-voice-error" role="alert">{voice.error}</p>}
 
                 <div className="gl-task-actions" style={styles.actionRow}>
                     <Button
@@ -429,7 +440,7 @@ export default function TaskCard({
                         theme={theme}
                         shadowOffset={0}
                         aria-label="Check the translation"
-                        onClick={onMainButtonClick}
+                        onClick={submitAnswer}
                         disabled={isActionBusy || isLockedNow}
                         style={{
                             width: isCompact ? "100%" : 260,

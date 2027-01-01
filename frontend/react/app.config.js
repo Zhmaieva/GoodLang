@@ -18,6 +18,8 @@ module.exports = ({config: baseConfig} = {}) => {
     config.extra = {...config.extra, autoLocalApi: false, apiBaseUrl: base, allowLocalHttpApi};
     config.plugins = [...(config.plugins || []),
         ['expo-build-properties', {ios: {enableSceneSupport: true}}],
+        ['expo-speech-recognition', {microphonePermission: 'Allow GoodLang to use your microphone to dictate English answers.',
+            speechRecognitionPermission: 'Allow GoodLang to turn your spoken English answers into text.'}],
         'expo-iap', ['./plugins/withLocalApi', {enabled: allowLocalHttpApi}]];
     const metaAppId = (process.env.GOODLANG_META_APP_ID || '1806840787342154').trim();
     const metaClientToken = (process.env.GOODLANG_META_CLIENT_TOKEN || '').trim();

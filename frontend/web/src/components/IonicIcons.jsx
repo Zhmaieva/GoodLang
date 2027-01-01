@@ -1,3 +1,5 @@
+import microphoneSvg from "../assets/ionicons/mic-outline.svg?raw";
+import stopCircleSvg from "../assets/ionicons/stop-circle-outline.svg?raw";
 import chatbubbleSvg from "../assets/ionicons/chatbubble-outline.svg?raw";
 import phoneSvg from "../assets/ionicons/phone-portrait-outline.svg?raw";
 import {resolveIconSize, iconStrokeWidth, prepareIonicSvg} from "./ionicSvg.js";
@@ -113,3 +115,6 @@ export const Trophy = icon("trophy-outline", trophySvg);
 export const DeviceMobile = icon("phone-portrait-outline", phoneSvg);
 
 export const ChatBubble = icon("chatbubble-outline", chatbubbleSvg);
+
+export const Microphone = icon("mic-outline", microphoneSvg);
+export const StopCircle = icon("stop-circle-outline", stopCircleSvg);

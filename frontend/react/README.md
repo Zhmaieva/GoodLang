@@ -23,6 +23,12 @@ npm run android  # Requires Android Studio / SDK and an emulator or device
 
 iOS builds enable the UIKit scene lifecycle through `expo-build-properties` (`ios.enableSceneSupport` in `app.config.js`). This requires Expo 57.0.23 or newer and prevents the immediate “UIScene life cycle is required” launch failure when building with the iOS 27 SDK. Keep this setting enabled while using SDK 57. A native rebuild is required after changing it; an existing TestFlight binary cannot be repaired with a JavaScript update.
 
+## Voice answers
+
+The optional **Speak answer** button uses `expo-speech-recognition` to transcribe English into the existing editable answer. Access to the microphone and speech recognition is requested only after tapping it. Sessions stop on completion, after 30 seconds, on manual editing, on leaving Practice, or when the app enters the background. Checking remains a separate action. GoodLang does not send audio to its backend or persist recordings; the device speech service may require a network connection.
+
+Install dependencies and make a new iOS/Android development or release build to include the native module and permission descriptions. Expo Go and older binaries keep typing available and hide the voice button. A JavaScript-only update cannot add the module. Validate actual recognition and grant/deny flows on physical iOS and Android devices before release.
+
 ## Meta analytics on iOS
 
 The SDK configuration uses Meta App ID `1806840787342154`. Copy `.env.example` to `.env` in this directory and set `GOODLANG_META_CLIENT_TOKEN` to that app's **Client Token** from Meta's advanced app settings. Set `GOODLANG_META_ENABLED=1` for an analytics build so a missing token fails configuration. `GOODLANG_META_ENABLED=0` disables analytics; without a token it is disabled by default. Never put a Meta App Secret or account access token in these fields. The client token is embedded in the binary by the native config plugin.

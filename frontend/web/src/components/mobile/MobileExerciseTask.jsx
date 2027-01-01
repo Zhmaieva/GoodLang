@@ -1,9 +1,10 @@
+import VoiceAnswerButton from "../training/VoiceAnswerButton.jsx";
 import ExerciseContext from "../training/ExerciseContext.jsx";
 import SentenceSkeleton from "../training/SentenceSkeleton.jsx";
 import { useCallback, useLayoutEffect, useId, useRef } from "react";
 import { mobileCopy as t } from "./mobileCopy.js";
 
-export default function MobileExerciseTask({ taskText, answer, setAnswer, textareaRef, onKeyDown, onAnswerFocus,
+export default function MobileExerciseTask({ voice, taskText, answer, setAnswer, textareaRef, onKeyDown, onAnswerFocus,
     exerciseHints, exerciseContext, exerciseActions, quotaStatus,
     isInputDisabled, taskType, gapOptions, gapSelected, setGapSelected, loading,
     checking, buttonText, onMainButtonClick, actionDisabled }) {
@@ -53,7 +54,7 @@ export default function MobileExerciseTask({ taskText, answer, setAnswer, textar
                 {!loading && exerciseHints}
             </section>
 
-            <section className="gl-exercise-answer">
+            <section className={`gl-exercise-answer${voice?.supported && taskType !== 'gap' ? ' has-voice' : ''}`}>
                 {taskType !== "gap" && <label className="gl-exercise-answer-accessible" htmlFor={answerId}>Your answer</label>}
                 {taskType === "gap" ? <div className="gl-exercise-options" role="group" aria-label={t("Варіанти відповіді", "Answer choices")}>
                     {gapOptions.map((option) => <button key={option} type="button" aria-pressed={gapSelected === option} disabled={loading || isInputDisabled} onClick={() => setGapSelected(option)}>{option || "—"}</button>)}
@@ -66,7 +67,9 @@ export default function MobileExerciseTask({ taskText, answer, setAnswer, textar
                         cancelAnimationFrame(frameRef.current);
                         frameRef.current = requestAnimationFrame(revealAnswer);
                     }} disabled={loading || isInputDisabled} />}
+                {taskType !== 'gap' && voice && <VoiceAnswerButton voice={voice} disabled={loading || isInputDisabled || checking} beforeStart={()=>answerRef.current?.blur()} />}
             </section>
+            {voice?.error && <p className="gl-voice-error" role="alert">{voice.error}</p>}
 
         </div>
         <div className="gl-exercise-footer">

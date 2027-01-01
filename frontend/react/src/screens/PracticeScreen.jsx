@@ -1,3 +1,4 @@
+import useAnswerDictation from "../components/useAnswerDictation";
 import {canUnlockRegistrationChecks, REGISTRATION_CHECKS_LABEL} from '../../../resources/freePracticeQuota.mjs';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Keyboard, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View} from 'react-native';
@@ -32,6 +33,7 @@ export default function PracticeScreen({state, controller, rulePractice = false,
     const {task, phase} = state, loading = ['idle','loading'].includes(phase), checking = phase === 'checking';
     const secondsUntilFreeCheck = useFreeCheckCountdown(state.freeCheckAvailableAt);
     const limited = secondsUntilFreeCheck > 0;
+    const voice = useAnswerDictation({answer:state.answer,setAnswer:answer=>controller.setAnswer(answer),resetKey:task?.exercise?.id || task?.textToTranslate,disabled:loading || checking || limited || phase==='feedback'});
     useEffect(() => {
         if (state.freeCheckAvailableAt > 0 && secondsUntilFreeCheck === 0 && state.freeCheckAvailableAt <= Date.now()) void controller.refreshAccount();
     }, [state.freeCheckAvailableAt, secondsUntilFreeCheck, controller]);
@@ -96,20 +98,26 @@ export default function PracticeScreen({state, controller, rulePractice = false,
                             if (!previous || previous.height !== nativeEvent.layout.height
                                 || (previous.y !== nativeEvent.layout.y && !state.hintOpen)) keepAnswerVisible();
                         }}
-                        value={state.answer} onChangeText={answer => controller.setAnswer(answer)} editable={!loading && !checking} maxLength={199}
+                        value={state.answer} onChangeText={voice.edit} editable={!loading && !checking} maxLength={199}
                         placeholder="Translate into English..." placeholderTextColor={c.muted} autoCorrect={false} spellCheck={false} autoCapitalize="sentences"
                         onFocus={() => {setFocused(true); setFocusOnRetry(false); if (state.hintOpen) controller.revealHint(false);}} onBlur={() => setFocused(false)}
                         style={[styles.answer, keyboardOpen && [styles.compactAnswer, {height: compactHeight}], loading && styles.loadingAnswer, focused && {borderColor: c.accent}]} />
+                    {voice.supported && !loading && <Pressable testID="voice-answer" accessibilityRole="button" accessibilityLabel={voice.busy ? 'Stop voice input' : 'Speak your answer in English'}
+                        accessibilityState={{disabled:checking || limited || voice.phase==='stopping',selected:voice.busy}} disabled={checking || limited || voice.phase==='stopping'}
+                        onPress={()=>{Keyboard.dismiss();setFocused(false);voice.toggle();}} style={[styles.voiceButton,voice.busy && {borderColor:c.accent}]}>
+                        <Icon name={voice.busy?'stop-circle-outline':'mic-outline'} size={22} color={c.accent}/>
+                    </Pressable>}
+                    <ErrorMessage>{voice.error}</ErrorMessage>
                     <ErrorMessage>{state.error}</ErrorMessage>
                     </ScrollView>
                     <View style={styles.footer} accessibilityElementsHidden={checking} importantForAccessibility={checking ? 'no-hide-descendants' : 'auto'}>
-                    <Button testID="check-answer" onPress={() => {Keyboard.dismiss(); void controller.check();}} disabled={loading || limited} busy={checking}>
+                    <Button testID="check-answer" onPress={() => {voice.cancel(); Keyboard.dismiss(); void controller.check();}} disabled={loading || limited} busy={checking}>
                         {checking ? 'Checking…' : limited ? `Try again in ${formatCountdownTime(secondsUntilFreeCheck)}` : 'Check answer'}</Button>
                     {!loading && !checking && registrationBonus && onSignIn && <Pressable accessibilityRole="button" onPress={onSignIn} style={{minHeight: 44, justifyContent: 'center', alignItems: 'center'}}>
                         <Body ui weight="semibold" style={{fontSize: 13, lineHeight: 20, color: c.accent}}>{REGISTRATION_CHECKS_LABEL}</Body></Pressable>}
                     {!loading && !checking && !keyboardOpen && <View style={styles.secondary}>
-                        <Pressable accessibilityRole="button" disabled={limited} accessibilityState={{disabled: limited}} onPress={() => controller.reveal()} style={[styles.secondaryButton, limited && {opacity: 0.4}]}><Body ui weight="semibold" muted style={styles.secondaryText}>Show answer</Body></Pressable>
-                        <Body muted>·</Body><Pressable accessibilityRole="button" disabled={limited} accessibilityState={{disabled: limited}} onPress={() => controller.another()} style={[styles.secondaryButton, limited && {opacity: 0.4}]}>
+                        <Pressable accessibilityRole="button" disabled={limited} accessibilityState={{disabled: limited}} onPress={() => {voice.cancel();controller.reveal();}} style={[styles.secondaryButton, limited && {opacity: 0.4}]}><Body ui weight="semibold" muted style={styles.secondaryText}>Show answer</Body></Pressable>
+                        <Body muted>·</Body><Pressable accessibilityRole="button" disabled={limited} accessibilityState={{disabled: limited}} onPress={() => {voice.cancel();controller.another();}} style={[styles.secondaryButton, limited && {opacity: 0.4}]}>
                             <Body ui weight="semibold" muted style={styles.secondaryText}>Try another sentence</Body></Pressable>
                     </View>}
                     </View>
@@ -117,7 +125,7 @@ export default function PracticeScreen({state, controller, rulePractice = false,
                 </View>}
     </View>;
 }
-const styles = StyleSheet.create({screen: {flex: 1, width: '100%', maxWidth: 740, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16},
+const styles = StyleSheet.create({voiceButton:{alignSelf:'flex-end',width:44,height:44,borderWidth:1,borderColor:'transparent',borderRadius:22,backgroundColor:c.accentSoft,alignItems:'center',justifyContent:'center'},screen: {flex: 1, width: '100%', maxWidth: 740, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16},
     compactSentence: {fontSize: 20, lineHeight: 28},
     compactScreen: {paddingTop: 8, paddingBottom: 8}, compactPrompt: {paddingTop: 0, paddingBottom: 4, gap: 12},
     content: {position: 'relative', flex: 1, minHeight: 0, gap: 12}, editor: {flex: 1, minHeight: 0}, editorContent: {flexGrow: 1, gap: 16, paddingBottom: 4},
