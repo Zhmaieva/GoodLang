@@ -63,10 +63,11 @@ export function CatalogueScreen({kind, state, onRule, onPractise, onPractiseRule
                     onPress={() => {setSearch(!search); if (search) setQuery('');}}
                     style={{borderWidth: 1, borderColor: c.border, backgroundColor: c.surface}} />
             </View>
-            <Body ui muted style={{fontSize: 14, lineHeight: 22, marginBottom: 14}}>
+            <Body ui muted style={styles.overview} testID="catalogue-overview">
+                <Body ui weight="semibold" style={styles.overviewLabel} testID="catalogue-overview-label">{grammar ? 'Your level:' : 'Your vocabulary:'}</Body>{' '}
                 {grammar
-                    ? grammarEstimate.attemptsLeft > 0 ? `Level: still assessing · ${grammarEstimate.attemptsLeft} sentences left for evaluation` : <><Body ui weight="semibold">Your level:</Body> {level}</>
-                    : <><Body ui weight="semibold" muted>Your vocabulary</Body>: {vocabularyProgressLabel(state.words)}</>}
+                    ? grammarEstimate.attemptsLeft > 0 ? `Still assessing · ${grammarEstimate.attemptsLeft} ${grammarEstimate.attemptsLeft === 1 ? 'sentence' : 'sentences'} left for evaluation` : level
+                    : vocabularyProgressLabel(state.words)}
             </Body>
             <Filters {...{band, weak, query, search}} setBand={value => {setExpandedRule(null); setBand(value);}} setWeak={value => {setExpandedRule(null); setWeak(value);}} setQuery={value => {setExpandedRule(null); setQuery(value);}} /></>}
         ListEmptyComponent={<EmptyState icon={filtered ? 'search-outline' : 'albums-outline'} title={filtered ? `No ${grammar ? 'rules' : 'words'} found` : 'Your vocabulary starts here'}
@@ -112,6 +113,8 @@ export function WordDetails({word, onClose, onPractise}) {
     </Sheet>;
 }
 const styles = StyleSheet.create({catalogue: {padding: 20, paddingTop: 26, paddingBottom: 35, width: '100%', maxWidth: 800, alignSelf: 'center'},
+    overview: {fontSize: 14, lineHeight: 22, marginBottom: 14},
+    overviewLabel: {fontSize: 14, lineHeight: 22, color: c.muted},
     catalogueChip: {minHeight: 36, paddingHorizontal: 15, paddingVertical: 5},
     chip: {minHeight: 43, borderWidth: 1, borderColor: c.border, borderRadius: 24, paddingHorizontal: 17, paddingVertical: 8,
         alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface, flexDirection: 'row', gap: 9}, activeChip: {backgroundColor: c.text, borderColor: c.text},

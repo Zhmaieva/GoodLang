@@ -900,3 +900,27 @@ for(const platform of ['ios','android'])test(`${platform}: voice answers stay ed
   await act(async()=>ui.speech.emit('result',{results:[{transcript:'Late navigation result'}]}));assert.equal(ui.controller.getSnapshot().answer,'My edited answer');
  }finally{await ui.cleanup()}
 });
+
+for (const platform of ['ios', 'android']) test(`${platform}: catalogue overview typography is consistent between Grammar and Vocabulary`, async () => {
+    const ui = await renderNative(platform);
+    try {
+        const snapshots = [];
+        for (const tab of ['Grammar', 'Vocabulary']) {
+            await ui.press(node => node.props.accessibilityLabel === tab);
+            const overview = ui.nodes().find(node => node.props.testID === 'catalogue-overview');
+            const label = ui.nodes().find(node => node.props.testID === 'catalogue-overview-label');
+            const flatten = node => Object.assign({}, ...node.props.style.flat(Infinity));
+            const valueStyle = flatten(overview), labelStyle = flatten(label);
+            assert.equal(ui.text(label), tab === 'Grammar' ? 'Your level:' : 'Your vocabulary:');
+            assert.equal(valueStyle.fontSize, 14);
+            assert.equal(labelStyle.fontSize, 14);
+            assert.equal(labelStyle.lineHeight, valueStyle.lineHeight);
+            assert.equal(valueStyle.color, '#767676');
+            assert.equal(labelStyle.color, '#767676');
+            assert.equal(labelStyle.fontFamily, 'Inter_600SemiBold');
+            assert.equal(valueStyle.fontFamily, 'Inter_400Regular');
+            snapshots.push({valueStyle, labelStyle});
+        }
+        assert.deepEqual(snapshots[0], snapshots[1]);
+    } finally {await ui.cleanup();}
+});
