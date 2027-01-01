@@ -19,23 +19,96 @@
   <link rel="icon" type="image/png" href="/froggo-favicon.png" />
   <link rel="stylesheet" href="../src/components/site-design.css" />
   <link rel="stylesheet" href="../src/components/pages/about.css" />
+  <script type="module">
+    import {initializeAboutLanguagePreview} from '../src/components/pages/aboutLanguagePreview.mjs';
+    initializeAboutLanguagePreview(document);
+  </script>
 </head>
 <body class="gl-about-page">
   <header class="gl-about-header"><div class="gl-about-header-inner"><a class="gl-about-logo" href="/">GoodLang</a><a class="cta" href="/trainer">Start practising</a></div></header>
   <main class="gl-about-main">
-    <h1>English practice that learns from your mistakes</h1>
-    <p class="intro">GoodLang helps you practise English by translating sentences from your native language. Your past answers help shape what you practise next.</p>
-    <h2>More than a stream of random sentences</h2>
-    <p>GoodLang uses your previous answers and mistakes to personalise sentence selection. Practice revisits grammar and vocabulary you find difficult, so you can work on the things that need attention.</p>
-    <h2>Translate, check, and try again</h2>
-    <p>Write your English translation and check your answer. You get feedback on mistakes and can try again. When a different phrasing would be more natural, GoodLang can show that too. There can be more than one correct translation.</p>
-    <h2>Keep track of grammar and vocabulary</h2>
-    <p>The Grammar section lets you read rules and practise individual topics. Your Vocabulary shows words and expressions you know and those that need more practice.</p>
-    <h2>Start for free</h2>
-    <p>You can try GoodLang in your browser with a limited number of free answer checks. Paid plans offer unlimited practice: $5.99 per month or $39.99 per year (USD). New purchases are coming soon.</p>
-    <h2>Use GoodLang on your phone</h2>
-    <p>The website works on desktop and mobile browsers. Dedicated iOS and Android apps are coming soon. Use the phone icon in the website header to check their availability.</p>
-    <a class="cta" href="/trainer">Start practising</a>
+    <section class="gl-about-hero" aria-labelledby="about-title">
+      <div class="gl-about-hero-copy">
+
+        <h1 id="about-title">English practice that learns from your mistakes</h1>
+        <p class="intro">Translate from your native language. GoodLang adapts English practice to your past mistakes.</p>
+        <a class="cta" href="/trainer">Start practising <span aria-hidden="true">↗</span></a>
+        <p class="gl-about-small">Free to try.</p>
+      </div>
+      <figure class="gl-about-example">
+        <div class="gl-about-example-top"><span class="gl-about-eyebrow">Your language → English</span><img src="/froggo-favicon.png" width="40" height="40" alt="" /></div>
+        <div class="gl-about-language-preview" role="img" aria-label="Translate from any of GoodLang’s 27 supported native languages into English.">
+          <div class="gl-about-language-slide" data-locale="uk-UA" style="--language-index: 0" aria-hidden="true"><span class="gl-about-label">Ukrainian → English</span><p class="gl-about-example-source" lang="uk-UA">Я вже в дорозі.</p></div>
+          <div class="gl-about-language-slide" data-locale="ru-RU" style="--language-index: 1" aria-hidden="true"><span class="gl-about-label">Russian → English</span><p class="gl-about-example-source" lang="ru-RU">Я уже в пути.</p></div>
+          <div class="gl-about-language-slide" data-locale="pl-PL" style="--language-index: 2" aria-hidden="true"><span class="gl-about-label">Polish → English</span><p class="gl-about-example-source" lang="pl-PL">Już jestem w drodze.</p></div>
+          <div class="gl-about-language-slide" data-locale="de-DE" style="--language-index: 3" aria-hidden="true"><span class="gl-about-label">German → English</span><p class="gl-about-example-source" lang="de-DE">Ich bin schon unterwegs.</p></div>
+          <div class="gl-about-language-slide" data-locale="fr-FR" style="--language-index: 4" aria-hidden="true"><span class="gl-about-label">French → English</span><p class="gl-about-example-source" lang="fr-FR">Je suis déjà en route.</p></div>
+          <div class="gl-about-language-slide" data-locale="es-ES" style="--language-index: 5" aria-hidden="true"><span class="gl-about-label">Spanish → English</span><p class="gl-about-example-source" lang="es-ES">Ya estoy de camino.</p></div>
+          <div class="gl-about-language-slide" data-locale="it-IT" style="--language-index: 6" aria-hidden="true"><span class="gl-about-label">Italian → English</span><p class="gl-about-example-source" lang="it-IT">Sono già per strada.</p></div>
+          <div class="gl-about-language-slide" data-locale="pt-PT" style="--language-index: 7" aria-hidden="true"><span class="gl-about-label">Portuguese → English</span><p class="gl-about-example-source" lang="pt-PT">Já estou a caminho.</p></div>
+          <div class="gl-about-language-slide" data-locale="nl-NL" style="--language-index: 8" aria-hidden="true"><span class="gl-about-label">Dutch → English</span><p class="gl-about-example-source" lang="nl-NL">Ik ben al onderweg.</p></div>
+          <div class="gl-about-language-slide" data-locale="sv-SE" style="--language-index: 9" aria-hidden="true"><span class="gl-about-label">Swedish → English</span><p class="gl-about-example-source" lang="sv-SE">Jag är redan på väg.</p></div>
+          <div class="gl-about-language-slide" data-locale="no-NO" style="--language-index: 10" aria-hidden="true"><span class="gl-about-label">Norwegian → English</span><p class="gl-about-example-source" lang="no-NO">Jeg er allerede på vei.</p></div>
+          <div class="gl-about-language-slide" data-locale="da-DK" style="--language-index: 11" aria-hidden="true"><span class="gl-about-label">Danish → English</span><p class="gl-about-example-source" lang="da-DK">Jeg er allerede på vej.</p></div>
+          <div class="gl-about-language-slide" data-locale="fi-FI" style="--language-index: 12" aria-hidden="true"><span class="gl-about-label">Finnish → English</span><p class="gl-about-example-source" lang="fi-FI">Olen jo matkalla.</p></div>
+          <div class="gl-about-language-slide" data-locale="cs-CZ" style="--language-index: 13" aria-hidden="true"><span class="gl-about-label">Czech → English</span><p class="gl-about-example-source" lang="cs-CZ">Už jsem na cestě.</p></div>
+          <div class="gl-about-language-slide" data-locale="sk-SK" style="--language-index: 14" aria-hidden="true"><span class="gl-about-label">Slovak → English</span><p class="gl-about-example-source" lang="sk-SK">Už som na ceste.</p></div>
+          <div class="gl-about-language-slide" data-locale="hu-HU" style="--language-index: 15" aria-hidden="true"><span class="gl-about-label">Hungarian → English</span><p class="gl-about-example-source" lang="hu-HU">Már úton vagyok.</p></div>
+          <div class="gl-about-language-slide" data-locale="ro-RO" style="--language-index: 16" aria-hidden="true"><span class="gl-about-label">Romanian → English</span><p class="gl-about-example-source" lang="ro-RO">Sunt deja pe drum.</p></div>
+          <div class="gl-about-language-slide" data-locale="bg-BG" style="--language-index: 17" aria-hidden="true"><span class="gl-about-label">Bulgarian → English</span><p class="gl-about-example-source" lang="bg-BG">Вече съм на път.</p></div>
+          <div class="gl-about-language-slide" data-locale="el-GR" style="--language-index: 18" aria-hidden="true"><span class="gl-about-label">Greek → English</span><p class="gl-about-example-source" lang="el-GR">Είμαι ήδη καθ’ οδόν.</p></div>
+          <div class="gl-about-language-slide" data-locale="tr-TR" style="--language-index: 19" aria-hidden="true"><span class="gl-about-label">Turkish → English</span><p class="gl-about-example-source" lang="tr-TR">Zaten yoldayım.</p></div>
+          <div class="gl-about-language-slide" data-locale="zh-CN" style="--language-index: 20" aria-hidden="true"><span class="gl-about-label">Chinese (Simplified) → English</span><p class="gl-about-example-source" lang="zh-CN">我已经在路上了。</p></div>
+          <div class="gl-about-language-slide" data-locale="ja-JP" style="--language-index: 21" aria-hidden="true"><span class="gl-about-label">Japanese → English</span><p class="gl-about-example-source" lang="ja-JP">もう向かっています。</p></div>
+          <div class="gl-about-language-slide" data-locale="ko-KR" style="--language-index: 22" aria-hidden="true"><span class="gl-about-label">Korean → English</span><p class="gl-about-example-source" lang="ko-KR">이미 가는 중이에요.</p></div>
+          <div class="gl-about-language-slide" data-locale="th-TH" style="--language-index: 23" aria-hidden="true"><span class="gl-about-label">Thai → English</span><p class="gl-about-example-source" lang="th-TH">ฉันกำลังเดินทางไปแล้ว</p></div>
+          <div class="gl-about-language-slide" data-locale="vi-VN" style="--language-index: 24" aria-hidden="true"><span class="gl-about-label">Vietnamese → English</span><p class="gl-about-example-source" lang="vi-VN">Tôi đang trên đường rồi.</p></div>
+          <div class="gl-about-language-slide" data-locale="id-ID" style="--language-index: 25" aria-hidden="true"><span class="gl-about-label">Indonesian → English</span><p class="gl-about-example-source" lang="id-ID">Saya sudah dalam perjalanan.</p></div>
+          <div class="gl-about-language-slide" data-locale="ms-MY" style="--language-index: 26" aria-hidden="true"><span class="gl-about-label">Malay → English</span><p class="gl-about-example-source" lang="ms-MY">Saya sudah dalam perjalanan.</p></div>
+        </div>
+        <div class="gl-about-example-answer"><span class="gl-about-label">English translation</span><p>I'm already on my way.</p></div>
+      </figure>
+    </section>
+
+    <section class="gl-about-section" aria-labelledby="how-it-works">
+      <div class="gl-about-section-heading"><h2 id="how-it-works">Translate. Check. Improve.</h2></div>
+      <ol class="gl-about-steps">
+        <li><span class="gl-about-step-number">01</span><h3>Make it English</h3><p>Translate an everyday sentence into English.</p></li>
+        <li><span class="gl-about-step-number">02</span><h3>See what works</h3><p>Get corrections and natural phrasing. There can be more than one correct translation.</p></li>
+        <li><span class="gl-about-step-number">03</span><h3>Practise what matters</h3><p>Revisit grammar and vocabulary you find difficult.</p></li>
+      </ol>
+    </section>
+
+    <section class="gl-about-adaptation gl-about-section" aria-labelledby="personal-practice">
+      <div><h2 id="personal-practice">Your mistakes shape your practice</h2><p>Your previous answers and mistakes guide which grammar and vocabulary return.</p></div>
+      <figure class="gl-about-adaptation-example">
+        <ol class="gl-about-timeline">
+          <li><span class="gl-about-timeline-dot" aria-hidden="true"></span><span class="gl-about-label">You make a mistake</span><p>I <del>go</del> <ins>went</ins> to the shop yesterday.</p></li>
+          <li><span class="gl-about-timeline-dot" aria-hidden="true"></span><span class="gl-about-label">A topic to revisit</span><p>Past Simple <span class="gl-about-status">Needs practice</span></p></li>
+          <li><span class="gl-about-timeline-dot" aria-hidden="true"></span><span class="gl-about-label">Later: practise the same tense</span><p>She came home late.</p></li>
+        </ol>
+        <figcaption>Example learning path.</figcaption>
+      </figure>
+    </section>
+
+    <section class="gl-about-section" aria-labelledby="keep-track">
+      <div class="gl-about-section-heading"><h2 id="keep-track">Your grammar. Your vocabulary.</h2></div>
+      <div class="gl-about-learning-grid">
+        <article class="gl-about-learning-card"><span class="gl-about-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 5c-3-2-6-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1Zm0 0v15" /></svg></span><h3>Grammar</h3><p>Read rules. Practise topics that need attention.</p>
+          <div class="gl-about-mini-list" aria-label="Example grammar progress"><div><span>Past Simple</span><span class="gl-about-status">Needs practice</span></div><div><span>Present Perfect</span><span class="gl-about-muted">In progress</span></div></div><p class="gl-about-example-note">Example progress</p><a class="gl-about-text-link" href="/grammar">Explore Grammar <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="gl-about-learning-card"><span class="gl-about-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="7" width="18" height="14" rx="2" /><path d="M5 4h14M7 1h10M3 11h18" /></svg></span><h3>Vocabulary</h3><p>Track known words and expressions to revisit.</p>
+          <div class="gl-about-vocab-example" aria-label="Example vocabulary progress"><div><strong>24</strong><span>known</span></div><span aria-hidden="true">·</span><div><strong>8</strong><span>need practice</span></div></div><p class="gl-about-example-note">Example progress</p><a class="gl-about-text-link" href="/vocabulary">Explore Vocabulary <span aria-hidden="true">↗</span></a>
+        </article>
+      </div>
+    </section>
+
+    <section class="gl-about-section gl-about-details" aria-label="Getting started and availability">
+      <article><h2>Start for free</h2><p>Limited free answer checks. Paid plans unlock unlimited practice.</p><div class="gl-about-prices"><span><strong>$5.99</strong> / month</span><span><strong>$39.99</strong> / year</span></div></article>
+      <article><h2>On your computer or phone</h2><p>Works in desktop and mobile browsers.</p><div class="gl-about-platforms"><span><i aria-hidden="true"></i>Web · available now</span><span>iOS &amp; Android · coming soon</span></div></article>
+    </section>
+
+    <section class="gl-about-final" aria-labelledby="start-practice"><img src="/froggo-favicon.png" width="56" height="56" alt="" loading="lazy" /><h2 id="start-practice">Make your next sentence count.</h2><a class="cta" href="/trainer">Start practising <span aria-hidden="true">↗</span></a></section>
     <footer>GoodLang — personalised English practice through translation.</footer>
   </main>
 </body>

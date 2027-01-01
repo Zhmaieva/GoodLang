@@ -1,3 +1,4 @@
+import {lockBodyScroll} from "../../services/bodyScrollLock.js";
 import {reloadApp} from "../../services/reloadApp.js";
 import {useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {createPortal} from "react-dom";
@@ -34,14 +35,13 @@ function LocaleDialog({canCancel, onClose, onContinue, selected, children, title
         visual?.addEventListener("scroll", update);
         window.addEventListener("resize", update);
         const previousFocus = document.activeElement;
-        const previousOverflow = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
+        const releaseScroll = lockBodyScroll();
         panelRef.current?.focus({preventScroll: true});
         return () => {
             visual?.removeEventListener("resize", update);
             visual?.removeEventListener("scroll", update);
             window.removeEventListener("resize", update);
-            document.body.style.overflow = previousOverflow;
+            releaseScroll();
             if (previousFocus?.isConnected) previousFocus.focus({preventScroll: true});
         };
     }, []);

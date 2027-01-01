@@ -241,6 +241,8 @@ export default function LimitModal({
     };
 
     const primaryModalButtonStyle = {
+        fontFamily: "var(--font-family-base)",
+        fontWeight: 700,
         backgroundColor: theme.dark,
         color: "#fff",
         borderColor: theme.dark,

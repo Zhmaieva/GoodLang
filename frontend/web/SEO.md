@@ -1,6 +1,6 @@
 # GoodLang search setup
 
-The homepage remains the trainer. `/about/` is a static public page: no JavaScript, account or language selection required. Vite builds both HTML entry points; deploy the entire `frontend/web/dist` directory, including `about/index.html`, `robots.txt` and `sitemap.xml`.
+The homepage remains the trainer. `/about/` is a static public page: all content is readable without JavaScript, an account or language selection. A small optional script chooses the starting language of the example from saved preferences or browser languages; it does not fetch content. Vite builds both HTML entry points; deploy the entire `frontend/web/dist` directory, including `about/index.html`, `robots.txt` and `sitemap.xml`.
 
 Build with the production environment (`VITE_API_BASE_URL=https://api.goodlang.app` and the existing public analytics/Stripe configuration). The local development `.env` targets localhost and must not be used for a deployment.
 

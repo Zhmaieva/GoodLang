@@ -105,3 +105,18 @@ test('focus alone never changes layout; dismissing the keyboard restores navigat
   assert.deepEqual(await layout(),before,'Restoring viewport also restores original layout, even with focus and a stale Safari viewport offset');
  }finally{await browser.close()}
 });
+
+for(const width of [390,496,770])test(`narrow browser ${width}px keeps a compact translation field with actions next to it`,async()=>{
+ const browser=await puppeteer.launch({headless:true,args:['--no-sandbox']});
+ try{
+  const page=await browser.newPage();await page.setViewport({width,height:900});await page.setContent('<div id="root"></div>');
+  await page.addStyleTag({content:bundle.outputFiles.find(file=>file.path.endsWith('.css')).text});await page.addScriptTag({content:bundle.outputFiles.find(file=>file.path.endsWith('.js')).text});await page.waitForSelector('textarea');
+  await page.evaluate(()=>window.__viewport(900));
+  const size=()=>page.evaluate(()=>{const field=document.querySelector('textarea').getBoundingClientRect(),button=document.querySelector('.gl-exercise-actions button').getBoundingClientRect();return{height:field.height,gap:button.top-field.bottom,bottom:button.bottom,nav:getComputedStyle(document.querySelector('.gl-mobile-nav')).display};});
+  const initial=await size();assert.ok(initial.height>=96&&initial.height<=200,JSON.stringify(initial));assert.ok(initial.gap>=0&&initial.gap<=24,JSON.stringify(initial));assert.ok(initial.bottom<900);assert.notEqual(initial.nav,'none');
+  await page.focus('textarea');assert.equal((await size()).height,initial.height,'Focus without a keyboard must not grow the field');
+  await page.type('textarea',Array.from({length:14},(_,i)=>'Line '+i).join('\n'));
+  assert.ok(await page.$eval('textarea',el=>el.scrollHeight>el.clientHeight),'Long answers can scroll inside the compact field');
+  assert.equal((await size()).height,initial.height);
+ }finally{await browser.close()}
+});

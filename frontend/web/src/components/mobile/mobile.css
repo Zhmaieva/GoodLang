@@ -266,3 +266,10 @@
 @media (max-width: 914px) {
     .gl-mobile-nav button[aria-current="page"] { font-weight: var(--font-weight-semibold); }
 }
+
+/* Browser practice needs a writing area, not a viewport-sized empty field.
+   Keep the compact keyboard layout and native WebView sizing independent. */
+@media (max-width: 914px) {
+    html.goodlang-practice-screen:not(.goodlang-native):not(.goodlang-answer-focused) .gl-exercise-editor:has(textarea[data-goodlang-answer]) { flex: 0 1 auto; }
+    html.goodlang-practice-screen:not(.goodlang-native):not(.goodlang-answer-focused) .gl-exercise-answer:has(textarea[data-goodlang-answer]) { flex: 0 0 180px; min-height: 96px; max-height: 180px; }
+}

@@ -16,9 +16,7 @@ export default function SubscriptionPlans({heading = 'Choose your plan'}) {
                 <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap'}}><Body ui weight="semibold" style={{fontSize: 15}}>{plan.label}</Body>
                     {!!plan.badge && <Body ui weight="semibold" style={{fontSize: 11, color: c.accent, backgroundColor: c.surface, borderRadius: 12, paddingVertical: 3, paddingHorizontal: 8}}>{plan.badge}</Body>}</View>
                 <View style={{flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 6}}><Body ui weight="bold" style={{fontSize: 28, lineHeight: 36}}>{plan.price}</Body><Body ui muted style={{fontSize: 14}}>/ {plan.period}</Body></View>
-                <Body ui muted style={{fontSize: 12, lineHeight: 18}}>{plan.billing}</Body>
             </View>
         </Pressable>)}</View>
-        <Body ui muted style={{fontSize: 12, lineHeight: 18}}>Prices in USD. New plans are coming soon.</Body>
     </View>;
 }

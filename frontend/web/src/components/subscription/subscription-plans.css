@@ -11,6 +11,5 @@
 .gl-subscription-plan-heading small { border-radius: 999px; padding: 3px 7px; background: var(--surface,#fff); color: var(--accent,#597942); font-size: 11px; font-weight: 600; }
 .gl-subscription-plan-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .gl-subscription-plan-price b { font-size: 28px; line-height: 1.2; }
-.gl-subscription-plan-price > span, .gl-subscription-plan-billing, .gl-subscription-plans-notice { color: var(--muted-text,#767676); font-size: 12px; line-height: 1.5; }
-.gl-subscription-plans-notice { margin: 12px 0 0; }
+.gl-subscription-plan-price > span { color: var(--muted-text,#767676); font-size: 12px; line-height: 1.5; }
 @media(max-width:440px){.gl-subscription-plan-options { grid-template-columns: 1fr; }.gl-subscription-plan { padding: 14px; }.gl-subscription-plan-copy { gap: 8px; width: 100%; }.gl-subscription-plan-heading { justify-content: space-between; }}

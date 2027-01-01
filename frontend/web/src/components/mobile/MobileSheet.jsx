@@ -1,3 +1,4 @@
+import {lockBodyScroll} from "../../services/bodyScrollLock.js";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "../IonicIcons.jsx";
@@ -45,8 +46,7 @@ export default function MobileSheet({ open = true, title, children, footer, onCl
     useLayoutEffect(() => {
         if (!open) return;
         const previousFocus = document.activeElement;
-        const previousOverflow = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
+        const releaseScroll = lockBodyScroll();
         const panel = panelRef.current;
         panel?.focus({ preventScroll: true });
         const handleKey = (event) => {
@@ -69,7 +69,7 @@ export default function MobileSheet({ open = true, title, children, footer, onCl
         panel?.addEventListener("keydown", handleKey);
         return () => {
             panel?.removeEventListener("keydown", handleKey);
-            document.body.style.overflow = previousOverflow;
+            releaseScroll();
             if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
         };
     }, [open]);

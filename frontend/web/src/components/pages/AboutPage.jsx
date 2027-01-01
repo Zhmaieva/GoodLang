@@ -1,3 +1,5 @@
+import {useLayoutEffect, useRef} from "react";
+import {initializeAboutLanguagePreview} from "./aboutLanguagePreview.mjs";
 import aboutHtml from "../../../about/index.html?raw";
 import "../site-design.css";
 import "./about.css";
@@ -6,5 +8,7 @@ import "./about.css";
 const body = aboutHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? "";
 
 export default function AboutPage() {
-    return <div className="gl-about-page" dangerouslySetInnerHTML={{__html: body}} />;
+    const root = useRef(null);
+    useLayoutEffect(() => {initializeAboutLanguagePreview(root.current);}, []);
+    return <div ref={root} className="gl-about-page" dangerouslySetInnerHTML={{__html: body}} />;
 }

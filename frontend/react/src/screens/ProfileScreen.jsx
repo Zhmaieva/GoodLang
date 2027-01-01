@@ -150,7 +150,7 @@ export function PlanScreen({state, api, onSignIn, browser, onRefresh, onClose = 
             {paid ? canManage ? 'Manage subscription' : 'Contact support' : 'Coming soon'}
         </Button>
         {!paid && !state.account?.email && <Pressable accessibilityRole="button" disabled={busy} onPress={onSignIn} style={{minHeight: 44, alignItems: 'center', justifyContent: 'center'}}>
-            <Body weight="semibold" style={{fontSize: 15, color: c.accent, textAlign: 'center'}}>Already have an account? Sign in</Body>
+            <Body weight="bold" style={{fontSize: 18, lineHeight: 26, color: c.accent, textAlign: 'center'}}>Already have an account? Sign in</Body>
         </Pressable>}
     </>}>
         {paid && <Body ui muted style={{fontSize: 15}}>{subscriptionLabel(state.account)}</Body>}
