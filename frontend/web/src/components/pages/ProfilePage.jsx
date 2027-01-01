@@ -1,3 +1,5 @@
+import {subscriptionLabel} from "../../../../resources/subscriptionPlans.mjs";
+import SubscriptionPlans from "../subscription/SubscriptionPlans.jsx";
 import IonicText from "../IonicText.jsx";
 import {FONT_WEIGHTS} from "../../../../../shared/fontFamily.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -94,7 +96,7 @@ function getLanguagePairLabel() {
 
 function getPlanLabel(account) {
     if (["active", "paid", "attention"].includes(account?.status) || account?.isPaid) {
-        return "Monthly subscription";
+        return subscriptionLabel(account);
     }
 
     return "Free plan";
@@ -429,14 +431,14 @@ export default function ProfilePage({ theme }) {
     };
 
     const renderRow = ({key, icon, title, subtitle, value, action = false, onClick}) => (
-        <button type="button" className="profile-row" data-profile-row={key} onClick={onClick}>
+        <button type="button" className={`profile-row${action ? " has-sign-in" : ""}`} data-profile-row={key} onClick={onClick}>
             <span className="profile-row-icon">{icon}</span>
             <span className="profile-row-copy">
                 <span className="profile-row-title">{title}</span>
                 {subtitle && <span className="profile-row-description">{subtitle}</span>}
             </span>
             {value && <span className={`profile-row-value${action ? " is-action" : ""}`}>{value}</span>}
-            <CaretRight size="inline" className="profile-row-chevron" />
+            {!action && <CaretRight size="inline" className="profile-row-chevron" />}
         </button>
     );
 
@@ -514,6 +516,7 @@ export default function ProfilePage({ theme }) {
                 titleStyle={{ fontSize: "1.75rem" }}
                 contentStyle={billingGridStyle}
             >
+                <SubscriptionPlans heading="Available plans" />
                 <Button
                     variant="offset"
                     compact

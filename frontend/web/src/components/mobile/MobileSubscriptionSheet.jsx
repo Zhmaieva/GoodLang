@@ -1,12 +1,8 @@
+import SubscriptionPlans from "../subscription/SubscriptionPlans.jsx";
 import { Check } from "../IonicIcons.jsx";
 import MobileSheet from "./MobileSheet.jsx";
-import PriceSkeleton from "../subscription/PriceSkeleton.jsx";
 import { mobileCopy as t } from "./mobileCopy.js";
 import "./mobile-account-flows.css";
-
-function money(value) {
-    return value != null && value !== "" && Number.isFinite(Number(value)) ? `$${Number(value).toFixed(2)}` : null;
-}
 
 export function SubscriptionBenefits({ items }) {
     return <ul className="gl-subscription-benefits">{items.map(([uk, en]) => <li key={en}>
@@ -20,19 +16,15 @@ export function MobileCheckoutSheet({ title, containerId, onClose, dismissible }
     </MobileSheet>;
 }
 
-export default function MobileSubscriptionSheet({ title, account, loading, priceLoading, accountError, checkoutError, onSubscribe, onSignIn, onClose,
-    isPaying, isLimitReached, timeLeft, hoursLeft, improvePct, hasEnoughEval }) {
-    const promo = account?.promo;
-    const price = priceLoading || accountError ? null : money(promo?.discountedPrice);
-    const originalPrice = money(promo?.originalPrice);
-    const hasDiscount = price && originalPrice && promo?.discountPercentage > 0;
+export default function MobileSubscriptionSheet({ title, account, loading, checkoutError, onSignIn, onClose,
+    isPaying, isLimitReached, timeLeft, improvePct, hasEnoughEval }) {
 
     return <MobileSheet title={isPaying ? t("Оплата", "Checkout") : title || t("Більше практики", "More practice")}
         className={isPaying ? "gl-checkout-sheet" : "gl-subscription-sheet"} onClose={onClose} dismissible={!loading}
         footer={!isPaying && <div className="gl-flow-actions">
             {checkoutError && <p className="gl-flow-error" role="alert">{t("Не вдалося відкрити оплату. Спробуйте пізніше.", "Couldn't open checkout. Please try again later.")}</p>}
-            <button type="button" className="gl-primary" onClick={onSubscribe} disabled={loading || !price}>
-                {loading ? t("Відкриваємо…", "Opening…") : t("Оформити підписку", "Subscribe")}
+            <button type="button" className="gl-primary" disabled>
+                Coming soon
             </button>
             <button type="button" className="gl-text-button gl-flow-secondary" disabled={loading} onClick={onSignIn}>
                 {account?.email ? t("Увійти в інший акаунт", "Use another account") : isLimitReached ? "Sign in to unlock 3 more free checks" : t("Уже маєте акаунт? Увійти", "Already have an account? Sign in")}
@@ -42,13 +34,7 @@ export default function MobileSubscriptionSheet({ title, account, loading, price
             {isLimitReached && timeLeft > 0 && <p className="gl-subscription-wait" role="status">
                 {t("Наступне завдання через", "Your next task is available in")} {Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, "0")}
             </p>}
-            <div className="gl-subscription-price">
-                <p>{t("Щомісячна підписка", "Monthly subscription")}</p>
-                {priceLoading ? <PriceSkeleton /> : price && <div><strong>{price}</strong><span>{t("/ місяць", "/ month")}</span>
-                    {hasDiscount && <><del>{originalPrice}</del><small>−{promo.discountPercentage}%</small></>}
-                </div>}
-                {hasDiscount && hoursLeft != null && <p className="gl-subscription-offer">{t("Пропозиція діє ще", "Offer ends in")} {hoursLeft} {t("год.", hoursLeft === 1 ? "hour" : "hours")}</p>}
-            </div>
+            <SubscriptionPlans />
             {hasEnoughEval && improvePct > 0 && <p className="gl-flow-description">{t("Прогноз покращення з підпискою:", "Estimated improvement with a subscription:")} {improvePct}%</p>}
             <SubscriptionBenefits items={[
                 ["Необмежена практика", "Unlimited practice"],

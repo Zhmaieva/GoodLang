@@ -61,7 +61,7 @@ export default function PaymentSuccess() {
     const title = native ? "Continue in GoodLang" : ready ? "You’re all set" : phase === "checking"
         ? "Confirming your access" : phase === "error" ? "Let’s check your access" : "Almost there";
     const description = native ? "Return to the app to refresh your subscription and keep practising."
-        : ready ? isMarathon ? "Your marathon is ready. Let’s get started." : "Your monthly subscription is active. Pick up where you left off."
+        : ready ? isMarathon ? "Your marathon is ready. Let’s get started." : "Your subscription is active. Pick up where you left off."
             : phase === "checking" ? "We’re refreshing your account. This may take a moment."
                 : phase === "error" ? "We couldn’t refresh your account. Check again to see your subscription status."
                     : "Your access hasn’t updated yet. Check again in a moment, or return to practice.";

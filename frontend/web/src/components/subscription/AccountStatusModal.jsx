@@ -1,3 +1,5 @@
+import SubscriptionPlans from "./SubscriptionPlans.jsx";
+import {subscriptionLabel} from "../../../../resources/subscriptionPlans.mjs";
 import React, { useEffect, useState } from "react";
 import { callManageSubscriptionApi } from "../../services/api.js";
 import LoginModal from "./LoginModal.jsx";
@@ -52,7 +54,7 @@ export default function AccountStatusModal({ accountInfo, theme, open, onClose, 
             ? "Free account"
         : marathonService.isInMarathon()
             ? "7-day marathon. Subscription ends when the marathon finishes or if you drop out."
-            : canManage ? "Monthly subscription" : "Paid access";
+            : subscriptionLabel(account);
 
     const primaryButtonStyle = {
         justifyContent: "center",
@@ -74,7 +76,7 @@ export default function AccountStatusModal({ accountInfo, theme, open, onClose, 
         const mobileSubtitle = account?.isTrial ? `${t("Пробний період до", "Trial ends on")} ${fmtDate(account.trialEndsOn)}`
             : status === "free" ? t("Безкоштовний акаунт", "Free account")
                 : marathonService.isInMarathon() ? t("Марафон на 7 днів. Підписка діє до його завершення або виходу з марафону.", "7-day marathon. Your subscription ends when the marathon finishes or if you leave it.")
-                    : canManage ? "Monthly subscription" : "Paid access";
+                    : subscriptionLabel(account);
         return <MobileSheet open={open} title={title || (status === "attention" ? t("Підписка завершується", "Subscription expiring")
             : status === "free" ? t("Ваш план", "Your plan") : t("Підписка активна", "You're subscribed"))}
             onClose={onClose} dismissible={!manageLoading} className="gl-subscription-sheet"
@@ -82,6 +84,7 @@ export default function AccountStatusModal({ accountInfo, theme, open, onClose, 
                 {manageLoading ? t("Відкриваємо…", "Opening…") : canManage ? t("Керувати підпискою", "Manage subscription") : billingEligible ? "Contact support" : t("Готово", "Done")}
             </button>}>
             <p className="gl-flow-description">{mobileSubtitle}</p>
+            <SubscriptionPlans heading="Available plans" />
             {manageError && <p role="alert" style={{color: theme.error || '#bd432f'}}>{manageError}</p>}
             {status !== "free" && <SubscriptionBenefits items={[
                 ["Необмежені завдання", "Unlimited tasks"], ["Синхронізація прогресу", "Cloud progress sync"],
@@ -103,6 +106,7 @@ export default function AccountStatusModal({ accountInfo, theme, open, onClose, 
                 maxWidth={480}
                 panelStyle={{ borderColor: theme.border }}
             >
+                <SubscriptionPlans heading="Available plans" />
                 {status !== "free" && (
                     <div style={{ textAlign: "left", margin: "0 0 28px 0" }}>
                         <ul

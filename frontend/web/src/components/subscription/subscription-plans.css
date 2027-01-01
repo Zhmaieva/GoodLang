@@ -1,0 +1,16 @@
+.gl-subscription-plans { margin: 20px 0; color: var(--text,#1c1c1a); font-family: var(--gl-font-label,Inter,system-ui,sans-serif); }
+.gl-subscription-plans fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
+.gl-subscription-plans legend { padding: 0; margin-bottom: 12px; font-size: 16px; font-weight: 600; }
+.gl-subscription-plan-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.gl-subscription-plan { display: flex; align-items: flex-start; gap: 10px; padding: 18px 14px; border: 1px solid var(--border,#e1e2dc); border-radius: 16px; background: var(--surface,#fff); cursor: pointer; min-width: 0; }
+.gl-subscription-plan.is-selected { border-color: var(--accent,#597942); background: var(--accent-soft,#ebf2e1); }
+.gl-subscription-plan input { flex-shrink: 0; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent,#597942); }
+.gl-subscription-plan:focus-within { outline: 2px solid var(--accent,#597942); outline-offset: 3px; }
+.gl-subscription-plan-copy { display: grid; gap: 10px; min-width: 0; }
+.gl-subscription-plan-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 15px; }
+.gl-subscription-plan-heading small { border-radius: 999px; padding: 3px 7px; background: var(--surface,#fff); color: var(--accent,#597942); font-size: 11px; font-weight: 600; }
+.gl-subscription-plan-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.gl-subscription-plan-price b { font-size: 28px; line-height: 1.2; }
+.gl-subscription-plan-price > span, .gl-subscription-plan-billing, .gl-subscription-plans-notice { color: var(--muted-text,#767676); font-size: 12px; line-height: 1.5; }
+.gl-subscription-plans-notice { margin: 12px 0 0; }
+@media(max-width:440px){.gl-subscription-plan-options { grid-template-columns: 1fr; }.gl-subscription-plan { padding: 14px; }.gl-subscription-plan-copy { gap: 8px; width: 100%; }.gl-subscription-plan-heading { justify-content: space-between; }}

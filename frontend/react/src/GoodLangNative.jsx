@@ -1,11 +1,12 @@
 import {REGISTRATION_CHECKS_LABEL} from '../../resources/freePracticeQuota.mjs';
 import React, {useCallback, useEffect, useState, useSyncExternalStore} from 'react';
-import {BackHandler, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, View} from 'react-native';
+import {BackHandler, Image, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {BackHeader, Body, Button, EmptyState, Icon, IconButton, NativeModalHost, Sheet} from './components/ui';
 import FreeCheckCountdown from './components/FreeCheckCountdown';
 import PracticeScreen from './screens/PracticeScreen';
 import AppLoading from './components/AppLoading';
+import {preloadFrogAnimation} from './components/FrogEvaluationAnimation';
 import {CatalogueScreen, WordDetails} from './screens/CatalogueScreens';
 import RuleScreen from './screens/RuleScreen';
 import LanguageScreen from './screens/LanguageScreen';
@@ -20,6 +21,7 @@ export default function GoodLangNative({controller, api, browser, initialTab = '
     const [tab, setTab] = useState(initialTab), [page, setPage] = useState(null), [modal, setModal] = useState(null),
         [keyboardOpen, setKeyboardOpen] = useState(false), [storageError, setStorageError] = useState(false);
     const insets = useSafeAreaInsets();
+    useEffect(() => {void preloadFrogAnimation();}, []);
     const selectTab = useCallback(next => {
         Keyboard.dismiss(); setPage(null); setModal(null); setTab(next);
         if (next === 'Vocabulary') void controller.refreshVocabularyLevels({newVisit: true});
@@ -85,8 +87,10 @@ export default function GoodLangNative({controller, api, browser, initialTab = '
         {!rulePage && !rulePractice && <View style={styles.header}>
             {settingsPage ? <><IconButton name="chevron-back-outline" label={page.type === 'language' ? 'Back from language selection' : page.returnSettings ? 'Back to Settings' : 'Back to Legal'} onPress={backFromSettingsPage} />
                 <Body weight="bold" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{fontSize: 24, flex: 1}}>{settingsPageTitles[page.type]}</Body></>
-                : <Pressable accessibilityRole="button" accessibilityLabel="Go to GoodLang practice" onPress={() => selectTab('Practice')} style={{minHeight: 44, justifyContent: 'center'}}>
-                    <Body weight="bold" style={styles.logo}>GoodLang</Body></Pressable>}
+                : <Pressable accessibilityRole="button" accessibilityLabel="Go to GoodLang practice" onPress={() => selectTab('Practice')} style={styles.brand}>
+                    <Body weight="bold" style={styles.logo}>GoodLang</Body>
+                    <Image source={require('../assets/froggo.png')} style={styles.headerFrog} resizeMode="contain" accessible={false} />
+                </Pressable>}
             {!page && <Pressable accessibilityRole="button" accessibilityLabel="Profile and settings" onPress={() => openModal('settings')} style={styles.avatar}>
                 <Icon name="person-circle-outline" size={30} color="#fff" /></Pressable>}
         </View>}
@@ -130,6 +134,8 @@ export default function GoodLangNative({controller, api, browser, initialTab = '
 }
 const styles = StyleSheet.create({root: {flex: 1, backgroundColor: c.background}, loading: {flex: 1, justifyContent: 'center', alignItems: 'center', gap: 22},
     header: {height: 56, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, borderBottomWidth: 1, borderColor: c.border, backgroundColor: c.surface, gap: 8},
+    brand: {minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8},
+    headerFrog: {width: 32, height: 32},
     logo: {fontSize: 26, lineHeight: 40}, avatar: {backgroundColor: c.text, width: 40, height: 40, borderRadius: 22, alignItems: 'center', justifyContent: 'center'},
     tabs: {backgroundColor: c.surface, flexDirection: 'row', borderTopWidth: 1, borderColor: c.border},
     tab: {flex: 1, minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 3, paddingTop: 6, paddingBottom: 4}});

@@ -1,17 +1,25 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {AccessibilityInfo, Animated, AppState, Easing, StyleSheet, View} from 'react-native';
+import {AccessibilityInfo, Animated, AppState, Easing, Image, StyleSheet, View} from 'react-native';
 import atlas from '../../assets/animations/frog-atlas.json';
 import sprite from '../../assets/animations/frog-atlas.png';
 import {frogSpriteTimeline} from '../services/frogSprite.mjs';
 import {Body} from './ui';
 import {colors as c} from '../theme';
 const timeline = frogSpriteTimeline(atlas);
+let preload;
+export function preloadFrogAnimation() {
+    if (!preload) {
+        const source = Image.resolveAssetSource(sprite);
+        preload = source?.uri ? Image.prefetch(source.uri).catch(() => {preload = null; return false;}) : Promise.resolve(false);
+    }
+    return preload;
+}
 
 export default function FrogEvaluationAnimation() {
     const progress = useRef(new Animated.Value(0)).current;
-    // Keep frame selection discrete on the native driver; interpolating fractional
-    // frames briefly slides the entire atlas, especially when crossing a row.
-    const frame = useMemo(() => Animated.subtract(progress, Animated.modulo(progress, 1)), [progress]);
+    // The timeline itself holds each cell. Do not round progress with native
+    // modulo: iOS uses float precision there and double precision in subtraction,
+    // making the result wobble either side of an integer between display ticks.
     const dotProgress = useRef(new Animated.Value(0)).current;
     const captionProgress = useRef(new Animated.Value(0)).current;
     const [{width, height}, setViewport] = useState({width: 0, height: 0});
@@ -61,13 +69,15 @@ export default function FrogEvaluationAnimation() {
     ].map(outputRange => dotProgress.interpolate({inputRange: [0, 1, 2, 3], outputRange})), [dotProgress]);
     const scale = Math.min(width / atlas.frameWidth, height / atlas.frameHeight);
     const transform = useMemo(() => [
-        {translateX: frame.interpolate({inputRange: timeline.inputRange, outputRange: timeline.x.map(x => x * scale)})},
-        {translateY: frame.interpolate({inputRange: timeline.inputRange, outputRange: timeline.y.map(y => y * scale)})},
-    ], [frame, scale]);
+        {translateX: progress.interpolate({inputRange: timeline.inputRange, outputRange: timeline.x.map(x => x * scale), extrapolate: 'clamp'})},
+        {translateY: progress.interpolate({inputRange: timeline.inputRange, outputRange: timeline.y.map(y => y * scale), extrapolate: 'clamp'})},
+    ], [progress, scale]);
     return <View testID="frog-evaluation-animation" accessible accessibilityLabel="Checking your answer. Adapting practice to your mistakes."
         accessibilityLiveRegion="polite" accessibilityState={{busy: true}} style={styles.overlay}
         onStartShouldSetResponder={() => true}>
         <View testID="frog-viewport" style={styles.viewport} onLayout={({nativeEvent}) => setViewport(nativeEvent.layout)}>
+            {!imageReady && <Image testID="frog-loading-fallback" source={require('../../assets/froggo.png')} accessible={false}
+                resizeMode="contain" fadeDuration={0} style={styles.fallback} />}
             {scale > 0 && <View testID="frog-artwork" style={{position: 'absolute', overflow: 'hidden', transform: [{scale: 1.045}],
                 width: atlas.frameWidth * scale, height: atlas.frameHeight * scale,
                 left: (width - atlas.frameWidth * scale) / 2, top: (height - atlas.frameHeight * scale) / 2}}>
@@ -106,5 +116,7 @@ const styles = StyleSheet.create({
     title: {fontSize: 15, lineHeight: 22, textAlign: 'center', flexShrink: 1},
     messages: {position: 'relative', flexShrink: 1},
     messageOverlay: {position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, justifyContent: 'center'},
+    // Align the cached logo with the idle frog in the first atlas cell.
+    fallback: {position: 'absolute', left: '45.9%', top: '5.7%', width: '52.3%', aspectRatio: 1},
     viewport: {width: '100%', aspectRatio: atlas.frameWidth / atlas.frameHeight, flexShrink: 1, minHeight: 0},
 });

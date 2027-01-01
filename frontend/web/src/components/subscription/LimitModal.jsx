@@ -1,3 +1,5 @@
+import SubscriptionPlans from "./SubscriptionPlans.jsx";
+import {SUBSCRIPTION_CHECKOUT_ENABLED} from "../../../../resources/subscriptionPlans.mjs";
 import {reloadApp} from "../../services/reloadApp.js";
 import React, {useState, useRef, useEffect, useCallback} from "react";
 import { createPortal } from "react-dom";
@@ -10,7 +12,6 @@ import {off, on} from "../../services/events.js";
 import { Button } from "../Buttons.jsx";
 import { Check, X } from "../IonicIcons.jsx";
 import MobileSubscriptionSheet from "../mobile/MobileSubscriptionSheet.jsx";
-import PriceSkeleton from "./PriceSkeleton.jsx";
 import useMobileLayout from "../mobile/useMobileLayout.js";
 
 let stripeLoaded = null;
@@ -143,28 +144,6 @@ export default function LimitModal({
         return () => clearInterval(interval);
     }, [open, isLimitReached, waitTimeSeconds, onCloseHandler]);
 
-    function formatMoneyUAH(n) {
-        const v = Number(n);
-        return `$${v.toFixed(2)}`;
-    }
-
-    function hoursLeftFromExpiration(expirationDate) {
-        if (!expirationDate) return null;
-        const ms = new Date(expirationDate).getTime() - Date.now();
-        if (!Number.isFinite(ms)) return null;
-        return Math.max(0, Math.ceil(ms / (1000 * 60 * 60)));
-    }
-
-    function pluralizeHoursUk(n) {
-        const mod10 = n % 10;
-        const mod100 = n % 100;
-
-        if (mod100 >= 11 && mod100 <= 14) return "hours";
-        if (mod10 === 1) return "hour";
-        if (mod10 >= 2 && mod10 <= 4) return "hours";
-        return "hours";
-    }
-
     const computeImprovePct = (skill) => {
         const s = Number(skill);
         if (!Number.isFinite(s) || s <= 0) return null;
@@ -179,6 +158,7 @@ export default function LimitModal({
     if (!open || typeof document === "undefined") return null;
 
     async function handleSubscribe() {
+        if (!SUBSCRIPTION_CHECKOUT_ENABLED) return;
         try {
             setCheckoutError(false);
             setLoading(true);
@@ -229,16 +209,6 @@ export default function LimitModal({
         }
     }
 
-    const promo = account?.promo ?? null;
-
-    const basePrice = promo?.originalPrice;
-    const finalPrice = promo?.discountedPrice;
-    const hasPrice = !accountLoading && !accountError && finalPrice != null && finalPrice !== "" && Number.isFinite(Number(finalPrice));
-    const percent = promo?.discountPercentage;
-
-    const hoursLeft = promo?.expirationDate ? hoursLeftFromExpiration(promo.expirationDate) : null;
-    const hoursWord = hoursLeft != null ? pluralizeHoursUk(hoursLeft) : null;
-
     const benefitItemStyle = {
         display: "flex",
         alignItems: "center",
@@ -283,14 +253,13 @@ export default function LimitModal({
     if (isMobile) {
         return <>
             {!loginModalOpen && <MobileSubscriptionSheet title={title} account={account} loading={loading} priceLoading={accountLoading} accountError={accountError} checkoutError={checkoutError}
-                onSubscribe={handleSubscribe}
                 onSignIn={async () => {
                     try {
                         if (!account) await loadAccountInfo();
                         setLoginModalOpen(true);
                     } catch { /* Keep the offer open for a retry. */ }
                 }} onClose={onCloseHandler} isPaying={isPaying} isLimitReached={isLimitReached}
-                timeLeft={timeLeft} hoursLeft={hoursLeft} improvePct={improvePct} hasEnoughEval={hasEnoughEval} />}
+                timeLeft={timeLeft} improvePct={improvePct} hasEnoughEval={hasEnoughEval} />}
             {login}
         </>;
     }
@@ -323,6 +292,9 @@ export default function LimitModal({
                                 border: `1px solid ${theme.border}`,
                                 width: "90%",
                                 maxWidth: 520,
+                                maxHeight: "calc(100dvh - 48px)",
+                                overflowY: "auto",
+                                boxSizing: "border-box",
                                 textAlign: "center",
                                 boxShadow: "0 24px 80px rgba(28, 28, 26, 0.14)",
                                 display: !isPaying ? "block" : "none",
@@ -458,46 +430,7 @@ export default function LimitModal({
                                         </h2>
                                     )}
 
-                                    {accountLoading && <PriceSkeleton />}
-                                    {hasPrice && <p className="gl-plan-price" style={{
-                                        marginBottom: 0,
-                                        marginTop: 8,
-                                        marginLeft: 0,
-                                        color: theme.text,
-                                        fontSize: "1rem",
-                                        textAlign: "left"
-                                    }}>
-                                        {hasEnoughEval && improvePct ? "With a subscription " : "Subscription "}
-                                        {!(promo?.discountPercentage > 0) && <strong>{formatMoneyUAH(finalPrice)} / month</strong>}
-
-                                        {promo?.discountPercentage > 0 && (
-                                            <>
-                                                <span style={{
-                                                    textDecoration: "line-through",
-                                                    color: theme.text,
-                                                    opacity: 0.5,
-                                                    fontWeight: 800,
-                                                }}>
-                                                    {formatMoneyUAH(basePrice)}
-                                                </span>
-                                                <br/>
-                                                <strong>−{percent}%: {formatMoneyUAH(finalPrice)} / month</strong>
-
-                                                {hoursLeft != null && (
-                                                    <span style={{
-                                                        display: "block",
-                                                        marginTop: 6,
-                                                        color: theme.text,
-                                                        opacity: 0.5,
-                                                        fontSize: "0.95rem",
-                                                        fontWeight: 700
-                                                    }}>
-                                                        The offer expires in {hoursLeft} {hoursWord}
-                                                    </span>
-                                                )}
-                                            </>
-                                        )}
-                                    </p>}
+                                    <SubscriptionPlans />
                                 </div>
 
                             </div>
@@ -610,9 +543,9 @@ export default function LimitModal({
                                 shadowOffset={0}
                                 style={primaryModalButtonStyle}
                                 onClick={handleSubscribe}
-                                disabled={loading}
+                                disabled={!SUBSCRIPTION_CHECKOUT_ENABLED || loading}
                             >
-                                {loading ? "Loading…" : "Subscribe"}
+                                Coming soon
                             </Button>
 
                                 <Button className="gl-plan-signin"

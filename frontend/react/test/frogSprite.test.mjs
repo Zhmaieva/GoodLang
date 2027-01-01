@@ -63,3 +63,25 @@ test('60Hz and 120Hz display sampling stays on complete frames through the loop 
         }
     }
 });
+
+// RCTModuloAnimatedNode uses fmodf (float), but subtraction retains double
+// precision. Feeding that almost-integer into a step timeline selects the
+// previous cell on some ticks and the next cell on others.
+test('direct progress avoids iOS mixed-precision frame reversals', () => {
+    const {inputRange, x, y} = frogSpriteTimeline(atlas);
+    const f = Math.fround;
+    for (const rate of [60, 120]) {
+        let previousDirect = 0, previousRounded = 0, oldReversals = 0;
+        for (let tick = 0; tick / rate * atlas.fps < atlas.frames.length; tick++) {
+            const progress = tick / rate * atlas.fps;
+            const modulo = f(f(f(progress) % 1) + 1) % 1;
+            const rounded = Math.max(0, Math.ceil(progress - modulo) - 1);
+            const direct = Math.max(0, Math.ceil(progress) - 1);
+            if (rounded < previousRounded) oldReversals++;
+            assert.ok(direct >= previousDirect);
+            assert.deepEqual([nativeOffset(progress,inputRange,x),nativeOffset(progress,inputRange,y)],expectedOffset(atlas.frames[direct]));
+            previousDirect = direct; previousRounded = rounded;
+        }
+        assert.ok(oldReversals > 0, `${rate}Hz reproduces the previous iOS jitter`);
+    }
+});

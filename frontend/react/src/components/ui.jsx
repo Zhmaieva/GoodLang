@@ -43,7 +43,7 @@ export function Row({icon, title, description, value, onPress, accent = false, l
         {!!value && !stacked && (valueAction ? <View testID="settings-sign-in-action" style={{minHeight: 44, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, backgroundColor: c.text, justifyContent: 'center', alignItems: 'center', flexShrink: 0}}>
             <Body ui weight="semibold" style={{color: '#fff', fontSize: 14, lineHeight: 24}}>{value}</Body>
         </View> : <Body ui numberOfLines={1} ellipsizeMode="middle" style={{color: accent ? c.accent : c.muted, fontSize: 14, maxWidth: '43%', textAlign: 'right'}}>{value}</Body>)}
-        <Icon name="chevron-forward-outline" size={19} color={c.muted} />
+        {!valueAction && <Icon name="chevron-forward-outline" size={19} color={c.muted} />}
     </Pressable>;
 }
 export function EmptyState({icon = 'search-outline', title, description, action, onAction}) {

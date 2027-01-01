@@ -13,7 +13,10 @@ import {createInitialTranslationTask} from '../src/generated/learning.mjs';
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const app = fileURLToPath(new URL('../', import.meta.url));
 const nativeMock = `import React from 'react';
-export const View='View',Text='Text',TextInput='TextInput',Pressable='Pressable',ScrollView='ScrollView',ActivityIndicator='ActivityIndicator',KeyboardAvoidingView='KeyboardAvoidingView',Modal='Modal',Image='Image';
+export const View='View',Text='Text',TextInput='TextInput',Pressable='Pressable',ScrollView='ScrollView',ActivityIndicator='ActivityIndicator',KeyboardAvoidingView='KeyboardAvoidingView',Modal='Modal';
+export const imagePrefetches=[];
+export function Image(props){return React.createElement('Image',props);}
+Image.resolveAssetSource=source=>({uri:source});Image.prefetch=uri=>{imagePrefetches.push(uri);return Promise.resolve(true);};
 export const StyleSheet={create:x=>x,absoluteFill:{position:'absolute'}};
 export const Platform={OS:'PLATFORM'};export const useWindowDimensions=()=>({width:390,height:844});
 const subscribe=()=>({remove(){}});
@@ -26,14 +29,14 @@ export const Alert={alert(){}};
 const motionListeners=new Set();
 export const AccessibilityInfo={isReduceMotionEnabled:async()=>MOCK_REDUCED_MOTION,addEventListener:(_name,callback)=>{motionListeners.add(callback);return {remove(){motionListeners.delete(callback);}};},emit(value){for(const listener of motionListeners)listener(value);}};
 export const nativeAnimationCalls=[];export const Easing={linear:value=>value};
-export const Animated={Value:class {setValue(){} interpolate(){return 0;}},subtract:()=>({interpolate(){return 0;}}),modulo:()=>0,View:'AnimatedView',Image:'AnimatedImage',loop:animation=>({start(){nativeAnimationCalls.push({event:'start',config:animation.config});},stop(){nativeAnimationCalls.push({event:'stop'});}}),sequence:()=>({}),timing:(_value,config)=>({config,start(){},stop(){}})};
+export const Animated={Value:class {setValue(){} interpolate(){return 0;}},subtract:()=>{nativeAnimationCalls.push({event:'unstable-rounding'});return {interpolate(){return 0;}};},modulo:()=>{nativeAnimationCalls.push({event:'unstable-rounding'});return 0;},View:'AnimatedView',Image:'AnimatedImage',loop:animation=>({start(){nativeAnimationCalls.push({event:'start',config:animation.config});},stop(){nativeAnimationCalls.push({event:'stop'});}}),sequence:()=>({}),timing:(_value,config)=>({config,start(){},stop(){}})};
 export function FlatList({data,renderItem,ListHeaderComponent,ListFooterComponent,ListEmptyComponent,...props}){return React.createElement('FlatList',props,ListHeaderComponent,data.length?data.map((item,index)=>React.createElement(React.Fragment,{key:index},renderItem({item,index}))):ListEmptyComponent,ListFooterComponent);}
 `;
 async function renderNative(platform, {reducedMotion = true} = {}) {
     await mkdir(path.join(app, 'node_modules/.cache'), {recursive:true});
     const directory = await mkdtemp(path.join(app, 'node_modules/.cache/goodlang-native-'));
     const outfile = path.join(directory,'screens.cjs');
-    await build({stdin:{contents:`export {default} from '${app}/src/GoodLangNative.jsx';export {Keyboard as keyboard, AppState as appState, AccessibilityInfo as motion, nativeAnimationCalls} from 'react-native';export {default as Frog} from '${app}/src/components/FrogEvaluationAnimation.jsx';export {CatalogueScreen} from '${app}/src/screens/CatalogueScreens.jsx';export {default as Feedback} from '${app}/src/components/Feedback.jsx';export {default as RuleScreen} from '${app}/src/screens/RuleScreen.jsx';export {default as LanguageScreen} from '${app}/src/screens/LanguageScreen.jsx';export {Sheet} from '${app}/src/components/ui.jsx';export {EmailSheet,PlanScreen,LegalScreen} from '${app}/src/screens/ProfileScreen.jsx';`,resolveDir:app,loader:'jsx'},outfile,bundle:true,platform:'node',format:'cjs',jsx:'automatic',external:['react','react/jsx-runtime'],loader:{'.png':'dataurl'},
+    await build({stdin:{contents:`export {default} from '${app}/src/GoodLangNative.jsx';export {Keyboard as keyboard, AppState as appState, AccessibilityInfo as motion, nativeAnimationCalls, imagePrefetches} from 'react-native';export {default as Frog,preloadFrogAnimation} from '${app}/src/components/FrogEvaluationAnimation.jsx';export {CatalogueScreen} from '${app}/src/screens/CatalogueScreens.jsx';export {default as Feedback} from '${app}/src/components/Feedback.jsx';export {default as RuleScreen} from '${app}/src/screens/RuleScreen.jsx';export {default as LanguageScreen} from '${app}/src/screens/LanguageScreen.jsx';export {Sheet} from '${app}/src/components/ui.jsx';export {EmailSheet,PlanScreen,LegalScreen} from '${app}/src/screens/ProfileScreen.jsx';`,resolveDir:app,loader:'jsx'},outfile,bundle:true,platform:'node',format:'cjs',jsx:'automatic',external:['react','react/jsx-runtime'],loader:{'.png':'dataurl'},
         plugins:[{name:'native-hosts',setup(builder){
             builder.onResolve({filter:/^react-native$/},()=>({path:'native',namespace:'hosts'}));
             builder.onResolve({filter:/^react-native-safe-area-context$/},()=>({path:'safe',namespace:'hosts'}));
@@ -43,7 +46,7 @@ async function renderNative(platform, {reducedMotion = true} = {}) {
                 ? `export const SafeAreaView='SafeAreaView'; export const useSafeAreaInsets=()=>({top:24,bottom:24,left:0,right:0});`
                 : `export default 'Ionicons';`,loader:'js'}));
         }}]});
-    const {default:Native,keyboard,CatalogueScreen,Feedback,RuleScreen,LanguageScreen,Sheet,EmailSheet,PlanScreen,LegalScreen,Frog,appState,motion,nativeAnimationCalls} = createRequire(outfile)(outfile);
+    const {default:Native,keyboard,CatalogueScreen,Feedback,RuleScreen,LanguageScreen,Sheet,EmailSheet,PlanScreen,LegalScreen,Frog,preloadFrogAnimation,appState,motion,nativeAnimationCalls,imagePrefetches} = createRequire(outfile)(outfile);
     await storage.hydrate({read:async()=>JSON.stringify({localization:'uk-UA'}),write:async()=>{}});
     let generation=0, checks=0, finish;
     const api={token:async()=> 'test',account:async()=>({status:'free',email:null}),practice:async params=>{
@@ -58,7 +61,7 @@ async function renderNative(platform, {reducedMotion = true} = {}) {
     const text = node => typeof node==='string'?node:(node.children||[]).map(text).join('');
     const output = () => JSON.stringify(tree.toJSON());
     const press = async predicate => {const node=nodes().find(node=>node.type==='Pressable'&&predicate(node));assert.ok(node,'Native action exists');await act(async()=>{await node.props.onPress();});};
-    return {tree,controller,api,LanguageScreen,Sheet,EmailSheet,PlanScreen,LegalScreen,Frog,appState,motion,nativeAnimationCalls,keyboard,CatalogueScreen,Feedback,RuleScreen,scrolls,output,nodes,text,press,directory,counts:()=>({generation,checks}),finish:(assessment,quota={})=>finish({assessment,...quota}),cleanup:async()=>{await act(async()=>{tree.unmount();controller.dispose();});await rm(directory,{recursive:true,force:true});}};
+    return {tree,controller,api,LanguageScreen,Sheet,EmailSheet,PlanScreen,LegalScreen,Frog,preloadFrogAnimation,appState,motion,nativeAnimationCalls,imagePrefetches,keyboard,CatalogueScreen,Feedback,RuleScreen,scrolls,output,nodes,text,press,directory,counts:()=>({generation,checks}),finish:(assessment,quota={})=>finish({assessment,...quota}),cleanup:async()=>{await act(async()=>{tree.unmount();controller.dispose();});await rm(directory,{recursive:true,force:true});}};
 }
 for(const platform of ['ios','android'])test(`${platform}: native tabs preserve pending checks and feedback; rule and profile navigation work`,async()=>{
     const ui=await renderNative(platform);
@@ -370,6 +373,10 @@ for(const platform of ['ios','android'])test(`${platform}: frog loads once and u
         await act(async()=>{viewport.props.onLayout({nativeEvent:{layout:{width:335,height:174}}});});
         const sprite=()=>frog.root.findAll(node=>node.type==='AnimatedImage')[0];
         assert.ok(sprite());const source=sprite().props.source;
+        assert.equal(ui.imagePrefetches.length,1,'Atlas starts loading with the app, before Check answer');
+        await ui.preloadFrogAnimation();assert.equal(ui.imagePrefetches.length,1,'Repeated checks reuse the same preload');
+        assert.equal(frog.root.findAll(node=>node.type==='Image'&&node.props.testID==='frog-loading-fallback').length,1,'A frog is visible even on a cold first decode');
+        assert.equal(ui.nativeAnimationCalls.some(call=>call.event==='unstable-rounding'),false,'Sprite interpolation must not round progress with native modulo');
         assert.deepEqual(ui.nativeAnimationCalls.filter(call=>call.event==='start').map(call=>call.config.duration),[1500,8000],'Dots and cross-fading messages animate before the atlas decodes in separate native loops');
         assert.equal(ui.nativeAnimationCalls[0].config.useNativeDriver,true);
         const captionLoop=ui.nativeAnimationCalls.find(call=>call.event==='start'&&call.config.duration===8000);
@@ -378,6 +385,7 @@ for(const platform of ['ios','android'])test(`${platform}: frog loads once and u
         const artwork=frog.root.findAll(node=>node.props.testID==='frog-artwork')[0];
         assert.deepEqual(artwork.props.style.transform,[{scale:1.045}]);
         await act(async()=>{sprite().props.onLoad();});
+        assert.equal(frog.root.findAll(node=>node.type==='Image'&&node.props.testID==='frog-loading-fallback').length,0,'Decoded animation replaces the fallback');
         const start=ui.nativeAnimationCalls.at(-1);
         assert.equal(start.event,'start');assert.equal(start.config.useNativeDriver,true);
         assert.equal(start.config.isInteraction,false);assert.equal(start.config.toValue,69);
@@ -607,10 +615,10 @@ test('plan screen waits for account refresh and offers billing management only w
     }finally{if(plan)await act(async()=>plan.unmount());await ui.cleanup();}
 });
 
-test('iOS plan displays StoreKit price, purchases/restores natively, and retains existing provider management',async()=>{
+test('iOS plan previews both USD offers without buying and retains existing provider management',async()=>{
     const ui=await renderNative('ios');let plan,legal;
     const calls=[];
-    const api={appleBilling:true,appleProductDetails:async()=>({displayPrice:'$3.99'}),
+    const api={appleBilling:true,appleProductDetails:async()=>{calls.push('product-price');return {displayPrice:'$3.99'};},
         appleSubscribe:async()=>{calls.push('apple-purchase');return {pending:true};},
         appleRestore:async()=>{calls.push('restore');return {restored:true};},
         appleManage:async()=>calls.push('apple-manage'),managePlan:async()=>{calls.push('stripe-manage');return {url:'https://billing.example.test'};},
@@ -620,9 +628,12 @@ test('iOS plan displays StoreKit price, purchases/restores natively, and retains
     const button=label=>plan.root.findAll(node=>node.type==='Pressable'&&ui.text(node)===label)[0];
     try {
         await act(async()=>{plan=renderer.create(screen({status:'free',email:'member@example.test',promo:{discountedPrice:99}}));});
-        assert.match(JSON.stringify(plan.toJSON()),/\$3.99/);assert.doesNotMatch(JSON.stringify(plan.toJSON()),/99.00|Stripe Checkout/);
-        await act(async()=>button('Subscribe').props.onPress());
-        assert.ok(calls.includes('apple-purchase'));assert.match(JSON.stringify(plan.toJSON()),/Awaiting Apple/);
+        assert.match(JSON.stringify(plan.toJSON()),/\$5.99/);assert.match(JSON.stringify(plan.toJSON()),/\$39.99/);assert.doesNotMatch(JSON.stringify(plan.toJSON()),/\$3.99|99.00|Stripe Checkout/);
+        assert.equal(button('Coming soon').props.disabled,true);assert.equal(button('Coming soon').props.onPress,undefined);
+        assert.deepEqual(calls,[],'Preview neither fetches a product price nor creates a purchase');
+        const monthly=plan.root.findAll(node=>node.type==='Pressable'&&node.props.testID==='subscription-plan-monthly')[0];
+        await act(async()=>monthly.props.onPress());
+        assert.equal(plan.root.findAll(node=>node.type==='Pressable'&&node.props.testID==='subscription-plan-monthly')[0].props.accessibilityState.checked,true);
         assert.doesNotMatch(JSON.stringify(plan.toJSON()),/Restore purchases|Privacy Policy|Stripe Checkout|Free plan/);
         await act(async()=>{legal=renderer.create(React.createElement(ui.LegalScreen,{state:{account:{email:'member@example.test'}},api,onDocument(){}}));});
         await act(async()=>legal.root.findAll(node=>node.type==='Pressable'&&ui.text(node)==='Restore purchases')[0].props.onPress());
@@ -854,4 +865,15 @@ for(const platform of ['ios','android'])test(`${platform}: Show answer uses a si
         assert.equal(ui.controller.getSnapshot().task.exercise.id,task.exercise.id);assert.equal(ui.controller.getSnapshot().task.textToTranslate,task.textToTranslate);
         assert.equal(ui.controller.getSnapshot().answerRevealed,true);assert.equal(ui.controller.getSnapshot().helped,true);assert.deepEqual(ui.counts(),before,'Retry makes no generation or grading request');
     } finally {await ui.cleanup();}
+});
+
+
+test('Android plans show monthly and yearly prices and keep checkout as a stub',async()=>{
+    const ui=await renderNative('android');let plan,calls=0;
+    try {
+        await act(async()=>{plan=renderer.create(React.createElement(ui.PlanScreen,{state:{account:{status:'free',email:'qa@example.com',promo:{discountedPrice:123.45}}},api:{subscribe:async()=>calls++,appleSubscribe:async()=>calls++},onSignIn(){}}));});
+        assert.match(JSON.stringify(plan.toJSON()),/\$5.99/);assert.match(JSON.stringify(plan.toJSON()),/\$39.99/);assert.doesNotMatch(JSON.stringify(plan.toJSON()),/123.45/);
+        const yearly=plan.root.findAll(node=>node.type==='Pressable'&&node.props.testID==='subscription-plan-yearly')[0];assert.equal(yearly.props.accessibilityState.checked,true);
+        const coming=plan.root.findAll(node=>node.type==='Pressable'&&ui.text(node)==='Coming soon')[0];assert.equal(coming.props.disabled,true);assert.equal(coming.props.onPress,undefined);assert.equal(calls,0);
+    }finally{if(plan)await act(async()=>plan.unmount());await ui.cleanup();}
 });

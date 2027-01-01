@@ -1,6 +1,8 @@
+import SubscriptionPlans from "../components/SubscriptionPlans.jsx";
+import {subscriptionLabel} from "../../../resources/subscriptionPlans.mjs";
 import React, {useEffect, useRef, useState} from 'react';
 import {ActivityIndicator, Alert, Keyboard, Linking, Platform, Pressable, ScrollView, TextInput, View} from 'react-native';
-import {Body, Button, Card, ErrorMessage, Icon, Row, Sheet, Skeleton} from '../components/ui';
+import {Body, Button, Card, ErrorMessage, Icon, Row, Sheet} from '../components/ui';
 import {colors as c, fonts} from '../theme';
 import {languages} from '../services/languages.mjs';
 import content from '../generated/content.json';
@@ -13,17 +15,16 @@ export function SettingsSheet({state, controller, onModal, onClose}) {
     const account = state.account, language = languages.find(item => item.locale === state.locale)?.name || 'Language';
     return <Sheet variant="settings" title="Settings" onClose={onClose}>
         <Row compact title="Language" value={language} onPress={() => onModal('language')} />
-        <Row compact title={account?.status === 'free' ? 'Upgrade plan' : 'Current plan'} value={['paid','attention'].includes(account?.status) ? account?.canManageSubscription ? 'Monthly subscription' : 'Paid access' : 'Free plan'} onPress={() => onModal('plan')} />
+        <Row compact title={account?.status === 'free' ? 'Upgrade plan' : 'Current plan'} value={['paid','attention'].includes(account?.status) ? subscriptionLabel(account) : 'Free plan'} onPress={() => onModal('plan')} />
         <Row compact title={account?.email ? 'Change email' : 'Email'} value={account?.email || 'Sign in'} valueAction={!account?.email} onPress={() => onModal('email')} />
         <Row compact title="Legal" onPress={() => onModal('legal')} last />
         {state.accountError && <View style={{gap: 10, paddingTop: 12}}>
             <ErrorMessage>{state.accountError}</ErrorMessage>
             <Button secondary onPress={() => controller.refreshAccount()}>Refresh account</Button>
         </View>}
-        {!!account?.email && <Pressable accessibilityRole="button" onPress={() => Alert.alert('Log out?', 'Your progress remains saved for this account.', [
+        {!!account?.email && <Button testID="settings-log-out" onPress={() => Alert.alert('Log out?', 'Your progress remains saved for this account.', [
             {text: 'Cancel', style: 'cancel'}, {text: 'Log out', onPress: () => controller.signOut().catch(error => Alert.alert('Could not log out', error.message))},
-        ])} style={{minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8}}>
-            <Icon name="log-out-outline" size={23} color={c.muted} /><Body ui muted style={{fontSize: 14}}>Log out</Body></Pressable>}
+        ])} style={{marginTop: 16}}>Log out</Button>}
     </Sheet>;
 }
 function RegistrationTermsSheet({busy, error, onAccept, onReject}) {
@@ -108,9 +109,6 @@ export function EmailSheet({state, api, controller, onClose, draft}) {
                 color: c.text, fontFamily: fonts.ui, fontSize: isCode ? 25 : 16, letterSpacing: isCode ? 7 : 0, textAlign: isCode ? 'center' : 'left'}} /></View>
         <ErrorMessage>{error}</ErrorMessage>
 
-        {!changing && !isCode && <Body ui muted style={{fontSize: 12, lineHeight: 19, textAlign: 'center'}}>
-            By continuing you agree to the <Body ui muted accessibilityRole="link" onPress={() => readDocument('terms')} style={{fontSize: 12, textDecorationLine: 'underline'}}>Terms</Body> and <Body ui muted accessibilityRole="link" onPress={() => readDocument('privacy')} style={{fontSize: 12, textDecorationLine: 'underline'}}>Privacy Policy</Body>.
-        </Body>}
         {stage === 'current' ? <Pressable accessibilityRole="button" disabled={busy} style={{minHeight: 44, justifyContent: 'center'}} onPress={() => {setError(''); setBusy(true); api.sendCode({email}).catch(failure => setError(failure.message)).finally(() => setBusy(false));}}><Body ui style={{fontSize: 14, color: c.accent}}>Resend code</Body></Pressable>
             : isCode && <Pressable accessibilityRole="button" disabled={busy} onPress={() => {setStage(changing ? 'newEmail' : 'email'); setCode(''); setError('');}} style={{minHeight: 44, justifyContent: 'center'}}>
                 <Body ui style={{fontSize: 14, color: c.accent}}>Use a different email</Body></Pressable>}
@@ -133,20 +131,8 @@ function SubscriptionBenefits({items}) {
 export function PlanScreen({state, api, onSignIn, browser, onRefresh, onClose = () => {}}) {
     const paid = ['paid','attention'].includes(state.account?.status), canManage = paid && state.account?.canManageSubscription === true, [busy, setBusy] = useState(false), [error, setError] = useState('');
     const apple = Platform.OS === 'ios' && api.appleBilling === true;
-    const [product, setProduct] = useState(null), [notice,setNotice] = useState('');
-    const [productLoading, setProductLoading] = useState(apple && !paid);
-    const priceLoading = !paid && (productLoading || state.accountRefreshing);
+    const [notice,setNotice] = useState('');
     const planTitle = paid ? 'Current plan' : 'Upgrade plan';
-    useEffect(() => {
-        let active = true;
-        if (apple && !paid) {
-            setProductLoading(true);
-            api.appleProductDetails().then(value => {if (active) setProduct(value);})
-                .catch(() => {if (active) setProduct(null);})
-                .finally(() => {if (active) setProductLoading(false);});
-        } else setProductLoading(false);
-        return () => {active = false;};
-    }, [apple,paid,api]);
     async function manage() {
         if (busy) return;
         setBusy(true); setError(''); setNotice('');
@@ -156,43 +142,19 @@ export function PlanScreen({state, api, onSignIn, browser, onRefresh, onClose = 
         }
         catch {setError('We couldn’t open billing management. Try again, or contact goodlang.app@gmail.com for help.');} finally {setBusy(false);}
     }
-    const amount = state.account?.promo?.discountedPrice;
-    const price = apple ? product?.displayPrice : amount != null && Number.isFinite(Number(amount)) ? `$${Number(amount).toFixed(2)}` : null;
-    async function subscribe() {
-        if (busy) return;
-        setBusy(true); setError(''); setNotice('');
-        try {
-            if (apple) {
-                const result = await api.appleSubscribe();
-                if (result.pending) setNotice('Awaiting Apple’s approval. Your plan updates after payment is verified.');
-                if (!result.cancelled) await onRefresh?.();
-                return;
-            }
-            const result = await api.subscribe({promoCode: state.account?.promo?.promoCode || undefined});
-            if (!result.url) throw new Error('Checkout is unavailable. Try again later.');
-            await openExternal(result.url, browser); await onRefresh?.();
-        } catch (failure) {setError(failure.message);} finally {setBusy(false);}
-    }
     if (state.accountRefreshing && paid) return <Sheet variant="subscription" title={planTitle} onClose={onClose} busy={busy}><View testID="plan-loading" style={{padding: 24, gap: 14, alignItems: 'center'}}>
         <ActivityIndicator color={c.accent} /><Body ui muted>Checking your plan…</Body>
     </View></Sheet>;
-    if (!state.account?.status && !state.accountRefreshing) return <Sheet variant="subscription" title={planTitle} onClose={onClose}><Body ui muted>We couldn’t load your plan.</Body><Button secondary onPress={onRefresh}>Try again</Button></Sheet>;
     return <Sheet variant="subscription" title={planTitle} onClose={onClose} busy={busy} footer={<>
-        <Button busy={busy} disabled={!paid && (!price || priceLoading)} onPress={paid ? canManage ? manage : () => openExternal('mailto:goodlang.app@gmail.com?subject=GoodLang%20billing').catch(() => setError('Email goodlang.app@gmail.com for help.')) : state.account?.email ? subscribe : onSignIn}>
-            {paid ? canManage ? 'Manage subscription' : 'Contact support' : 'Subscribe'}
+        <Button busy={busy} disabled={!paid} onPress={paid ? canManage ? manage : () => openExternal('mailto:goodlang.app@gmail.com?subject=GoodLang%20billing').catch(() => setError('Email goodlang.app@gmail.com for help.')) : undefined}>
+            {paid ? canManage ? 'Manage subscription' : 'Contact support' : 'Coming soon'}
         </Button>
         {!paid && !state.account?.email && <Pressable accessibilityRole="button" disabled={busy} onPress={onSignIn} style={{minHeight: 44, alignItems: 'center', justifyContent: 'center'}}>
             <Body weight="semibold" style={{fontSize: 15, color: c.accent, textAlign: 'center'}}>Already have an account? Sign in</Body>
         </Pressable>}
     </>}>
-        {paid ? <Body ui muted style={{fontSize: 15}}>{canManage ? 'Monthly subscription' : 'Paid access'}</Body>
-            : <Card style={{padding: 18, gap: 12, borderRadius: 18, backgroundColor: '#f0f2ed'}}>
-                <Body ui muted style={{fontSize: 14}}>Monthly subscription</Body>
-                {priceLoading ? <Skeleton variant="price" /> : price && <View style={{flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap'}}>
-                    <Body ui weight="bold" style={{fontSize: 34, lineHeight: 44}}>{price}</Body>
-                    <Body ui muted style={{fontSize: 16}}>/ month</Body>
-                </View>}
-            </Card>}
+        {paid && <Body ui muted style={{fontSize: 15}}>{subscriptionLabel(state.account)}</Body>}
+        <SubscriptionPlans heading={paid ? 'Available plans' : 'Choose your plan'} />
         <SubscriptionBenefits items={paid
             ? ['Unlimited tasks', 'Cloud progress sync', 'Access from all devices', 'Priority support']
             : ['Unlimited practice', 'Cloud progress saving', 'Priority support', 'Cancel anytime']} />
