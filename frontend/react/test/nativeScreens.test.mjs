@@ -83,9 +83,8 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         const avoiding=ui.nodes().find(node=>node.type==='KeyboardAvoidingView');
         assert.equal(avoiding.props.keyboardVerticalOffset,0,'The layout already includes the header and top safe area');
         assert.equal(ui.nodes().filter(node=>node.props.accessibilityRole==='tab').length,0);
-        await ui.press(node=>node.props.accessibilityLabel==='Show hint');
-        const hint=ui.nodes().find(node=>node.props.testID==='hint-panel');assert.ok(hint);
-        assert.match(ui.text(hint),/Past Simple: go/);
+        assert.match(ui.output(),/have \/ has \+ past participle/);
+        assert.equal(ui.nodes().some(node=>node.props.accessibilityLabel==='Show hint'),false);
         await act(async()=>ui.nodes().find(node=>node.props.testID==='translation-input').props.onFocus());
         assert.equal(ui.controller.getSnapshot().hintOpen,false,'Returning to the answer closes the hint');
         const editor=ui.nodes().find(node=>node.type==='ScrollView'&&node.props.testID==='practice-editor');
@@ -137,7 +136,7 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         }
         assert.match(ui.output(),/Your vocabulary starts here/);
         await ui.press(node=>node.props.accessibilityLabel==='Practice');
-        assert.equal(ui.controller.getSnapshot().phase,'checking');assert.equal(ui.counts().generation,1);
+        assert.equal(ui.controller.getSnapshot().phase,'checking');assert.equal(ui.counts().generation,0);
         assert.match(ui.output(),/I went to the shop yesterday/);
         await act(async()=>{ui.finish({meaning:'correct',grammar:'correct',word:'untested',feedback:'PRAISE MUST BE HIDDEN',grammarChecks:[{rule:'PAST_SIMPLE',variantId:'irregular',outcome:'correct',fragment:'went'}]});await pending;});
         assert.match(ui.output(),/Accepted/);assert.doesNotMatch(ui.output(),/PRAISE MUST BE HIDDEN/);
@@ -255,7 +254,7 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         await ui.press(node=>node.props.accessibilityLabel==='Close dialog');
         await ui.press(node=>node.props.accessibilityLabel==='Practice');
         const prepared=ui.counts().generation;await ui.press(node=>node.props.testID==='continue');
-        assert.equal(ui.counts().generation,prepared+1,'Returning consumes the original prepared task and only prepares the following one');assert.equal(ui.controller.getSnapshot().phase,'answer');
+        assert.equal(ui.counts().generation,prepared,'Returning consumes the adaptive choice');assert.equal(ui.controller.getSnapshot().phase,'answer');
         assert.doesNotMatch(ui.output(),/WebView|iframe/);
     }finally{await ui.cleanup();}
 });

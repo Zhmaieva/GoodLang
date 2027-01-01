@@ -29,6 +29,9 @@ export function createAppController({api, session, persistence, now = Date.now})
     let epoch = 0, sessions = {}, context = 'all', syncing = null, generation = null;
     let value = {ready: false, bootError: '', accountRefreshing: false, locale: null, account: null, accountError: '',
         ...emptyPractice(), freeCheckAvailableAt: null, fixedRule: null, fixedWord: null, campaignId: null, words: [], statistics: [], attemptsLeft: 7, vocabularyLevel: 'Still assessing'};
+    const isGrammarEvaluation = () => context === 'all' && learning.getOverallAccuracy().attemptsLeft > 0;
+    const matchesCalibrationTarget = task => !isGrammarEvaluation()
+        || (task?.exercise?.focus === 'grammar' && learning.getCalibrationSettings().rulePool.includes(task.exercise.rule));
     const notify = () => listeners.forEach(listener => listener());
     const patch = next => {value = {...value, ...next}; notify();};
     function refreshLearning() {
@@ -90,6 +93,10 @@ export function createAppController({api, session, persistence, now = Date.now})
         if (!saved?.task?.exercise?.id) saved = null;
         if (saved && context.startsWith('rule:') && (saved.task.exercise.focus !== 'grammar'
             || saved.task.exercise.rule !== context.slice(5))) saved = null;
+        if (saved && isGrammarEvaluation() && saved.task.exercise.focus !== 'grammar') {
+            saved = null;
+            preparedTasks.delete(context);
+        }
         if (!saved) delete sessions[context];
         if (saved) {
             const task = learning.normalizeTrainingTask(saved.task);
@@ -104,7 +111,12 @@ export function createAppController({api, session, persistence, now = Date.now})
             fixedWord: context.startsWith('word:') ? JSON.parse(context.slice(5)) : null,
             campaignId: context.startsWith('campaign:') ? context.slice(9) : null});
         const next = saved?.nextTask;
+        if (isGrammarEvaluation() && (!saved?.assessment || (next && !matchesCalibrationTarget(next.task)))) {
+            preparedTasks.delete(context);
+            if (saved) delete saved.nextTask;
+        }
         if (next?.task?.exercise?.id && next.afterId === saved?.task?.exercise?.id
+            && (!isGrammarEvaluation() || (saved.assessment && matchesCalibrationTarget(next.task)))
             && (!value.fixedRule || (next.task.exercise.focus === 'grammar' && next.task.exercise.rule === value.fixedRule))) {
             preparedTasks.set(context, Promise.resolve(next.task));
         }
@@ -183,9 +195,12 @@ export function createAppController({api, session, persistence, now = Date.now})
         } catch (error) {patch({ready: false, bootError: error.message});}
     }
     async function fetchTask(previous = '', afterExercise = null, background = false) {
-        const settings = {knownWords: learning.getLocalVocabularyWords(value.locale), phrasalVerbs: learning.phrasalVerbs,
+        const grammarEvaluation = isGrammarEvaluation();
+        const settings = {knownWords: grammarEvaluation ? [] : learning.getLocalVocabularyWords(value.locale),
+            phrasalVerbs: grammarEvaluation ? [] : learning.phrasalVerbs,
             locale: value.locale, fixedRule: value.fixedRule || undefined, ruleOnly: Boolean(value.fixedRule), previous,
-            excluded: afterExercise && (afterExercise.focus === 'word' || !value.fixedRule) ? [afterExercise] : []};
+            excluded: afterExercise && (afterExercise.focus === 'word' || !value.fixedRule) ? [afterExercise] : [],
+            ...(grammarEvaluation && learning.getCalibrationSettings())};
         const target = value.fixedWord ? {focus: 'word', rule: null, target: value.fixedWord, reason: 'selected_word', recentSentences: previous ? [previous] : [], seenSentences: []} : learning.chooseTranslationTargets(settings);
         if (!target) throw new Error('You’re up to date. Try practising a specific grammar rule.');
         const controller = new AbortController(), requests = background ? preparedOperations : operations; requests.add(controller);
@@ -214,7 +229,7 @@ export function createAppController({api, session, persistence, now = Date.now})
             await Promise.resolve(); // Set the single-flight handle before a local first task completes.
             try {
                 let task;
-                if (!value.fixedRule && !value.fixedWord && !value.campaignId && learning.readTranslationPractice().position === 0) {
+                if (isGrammarEvaluation() && learning.getAllAnswersCount() === 0 && learning.readTranslationPractice().position === 0) {
                     task = learning.createInitialTranslationTask({locale: value.locale, id: learning.uuidv4(), skip: learning.getSeed().skip});
                 }
                 const prepared = preparedTasks.get(runContext);
@@ -225,6 +240,7 @@ export function createAppController({api, session, persistence, now = Date.now})
                     }
                 }
                 if (run !== epoch) return;
+                if (task && !matchesCalibrationTarget(task)) task = null;
                 task ||= await fetchTask(previous);
                 if (run === epoch) {
                     if (preparedTasks.get(runContext) === prepared) preparedTasks.delete(runContext);
@@ -239,9 +255,10 @@ export function createAppController({api, session, persistence, now = Date.now})
     }
     function prepareNext() {
         if (preparedTasks.has(context) || !value.task || value.campaignId || value.limit || value.freeCheckAvailableAt > now()) return;
+        if (isGrammarEvaluation() && !value.assessment) return;
         const preparedContext = context;
         const afterId = value.task.exercise.id;
-        // Commit this choice now. Later answers affect the sentence after it, not this one.
+        // During calibration this runs only after a result is available.
         const prepared = fetchTask(value.task.textToTranslate, value.task.exercise, true);
         preparedTasks.set(preparedContext, prepared);
         // Observe failures without retrying during Check answer; Continue owns recovery.
@@ -258,6 +275,7 @@ export function createAppController({api, session, persistence, now = Date.now})
         if (!value.answer.trim()) {setPractice({error: 'Enter your translation before checking.'}); return;}
         if (value.answer.trim().length >= 200) return;
         const run = epoch, task = value.task, answer = value.answer.trim(), helped = value.helped, answerRevealed = value.answerRevealed;
+        const calibrating = isGrammarEvaluation();
         setPractice({phase: 'checking', error: ''});
         prepareNext();
         const controller = new AbortController(); operations.add(controller);
@@ -275,6 +293,11 @@ export function createAppController({api, session, persistence, now = Date.now})
             const assessment = value.campaignId ? response.assessment : recordAssessment(task, response.assessment, {locale: value.locale, helped, answerRevealed, now: now()});
             setPractice({assessment, answer, phase: 'feedback', error: ''});
             refreshLearning();
+            if (calibrating) {
+                preparedTasks.delete(context);
+                delete sessions[context].nextTask;
+                prepareNext();
+            }
             void sync();
         } catch (error) {
             if (run === epoch && error.name !== 'AbortError') setPractice({phase: 'answer', ...requestFailure(error)});

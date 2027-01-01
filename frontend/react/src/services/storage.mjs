@@ -14,7 +14,10 @@ export function createStorage() {
         pending = Promise.resolve().then(async () => {
             while (dirty) {dirty = false; await write(JSON.stringify(values));}
             error = null;
-        }).catch(failure => {dirty = true; error = failure; notify();}).finally(() => {writing = false;});
+        }).catch(failure => {dirty = true; error = failure; notify();}).finally(() => {
+            writing = false;
+            if (dirty && !error) persist();
+        });
     }
     return {
         getItem: key => Object.hasOwn(values, key) ? values[key] : null,
@@ -30,7 +33,14 @@ export function createStorage() {
             values = Object.fromEntries(Object.entries(parsed).filter(([, value]) => typeof value === 'string'));
             writer = write; error = null; notify();
         },
-        async flush() {await pending; if (error) throw error;},
+        async flush() {
+            while (true) {
+                const write = pending;
+                await write;
+                if (error) throw error;
+                if (write === pending) return;
+            }
+        },
         retry() {persist();},
         get error() {return error;},
         snapshot: () => ({...values}),

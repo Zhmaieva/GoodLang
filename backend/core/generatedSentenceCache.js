@@ -1,6 +1,6 @@
 import {backgroundTasks} from "./backgroundTasks.js";
 import {normalizeSentenceFormatting, normalizeTranslationSample} from "../../shared/sentenceFormatting.mjs";
-import {getVerifiedInitialTranslationSample, INITIAL_TRANSLATION_VERSION} from "../../shared/initialTranslationTask.mjs";
+import {getVerifiedInitialTranslationSample} from "../../shared/initialTranslationTask.mjs";
 import {createHash} from "node:crypto";
 import {GrammarRule} from "./rules.js";
 import {getGrammarVariant} from "../../shared/grammarVariants.mjs";
@@ -168,7 +168,7 @@ export function createGeneratedSentenceCache({repository = createTranslationSamp
     async function verified({exercise, source, locale}) {
         const initial = getVerifiedInitialTranslationSample({exercise, source, locale});
         if (initial) return {...initial, cacheKey: hash(JSON.stringify([
-            "initial-translation", INITIAL_TRANSLATION_VERSION, locale, initial.text, initial.variantId,
+            "initial-translation", exercise.initialVersion, locale, initial.text, initial.variantId,
         ]))};
         if (exercise?.receiptKey) {
             const proof = await receipts.verified({exercise, source, locale, cacheVersion: SENTENCE_CACHE_VERSION});

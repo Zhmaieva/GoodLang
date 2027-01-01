@@ -249,13 +249,13 @@ test("the bundled first task is checked with no generation, quality review or ev
     const {createInitialTranslationTask} = await import("../../shared/initialTranslationTask.mjs");
     const task = createInitialTranslationTask({locale: "uk-UA", id: "initial-learner-task"});
     const checked = await reply({rules: task.rules, practice: {...task.exercise, examples: ["Forged example"]},
-        textToTranslate: task.textToTranslate, translation: "I went to the shop yesterday."});
+        textToTranslate: task.textToTranslate, translation: task.exercise.examples[0]});
     assert.equal(checked.assessment.meaning, "correct");
     assert.equal(checked.assessment.grammar, "correct");
     assert.equal(requests.length, 0);
     recordTranslationOutcome({...task.exercise,sentence:task.textToTranslate},checked.assessment);
-    assert.equal(readTranslationPractice().grammar.PAST_SIMPLE.coverage.tested, 1);
-    assert.equal(readTranslationPractice().grammar.PAST_SIMPLE.variants.find(part=>part.id==="regular").status,"not defined");
+    assert.equal(readTranslationPractice().grammar.PRESENT_PERFECT.coverage.tested, 1);
+    assert.equal(readTranslationPractice().grammar.PRESENT_PERFECT.variants.find(part=>part.id==="affirmative").status,"not defined");
     const invalid = await reply({rules:task.rules,practice:{...task.exercise,initialVersion:0},textToTranslate:task.textToTranslate,translation:"I went to the shop yesterday."});
     assert.equal(invalid.status,409);assert.equal(requests.length,0);
 });

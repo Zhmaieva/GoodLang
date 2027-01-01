@@ -2730,6 +2730,32 @@ function grammarCandidates({ state, rulePool = [], fixedRule, grammarStats = [],
     };
   }));
 }
+function getCalibrationSettings(state = readTranslationPractice()) {
+  const levels = Object.keys(LEVEL_RULES);
+  const excluded = new Set(state.recent.filter((item) => item.focus === "grammar").map((item) => item.rule));
+  const scores = [];
+  for (const [rule, skill] of Object.entries(state.grammar)) {
+    const history = skill.history || [];
+    if (history.length) excluded.add(rule);
+    for (const attempt of history) {
+      if (["correct", "incorrect"].includes(attempt.outcome)) scores.push({ rule, ...attempt });
+    }
+  }
+  const shownIds = new Set(state.recent.map((item) => item.id));
+  const last = state.recent.slice().reverse().map(
+    (item) => scores.find((score) => score.id === item.id && score.rule === item.rule)
+  ).find(Boolean) || scores.filter((score) => !shownIds.has(score.id)).sort((a, b) => b.at - a.at)[0];
+  const previousLevel = last && levels.findIndex((level) => LEVEL_RULES[level].includes(last.rule));
+  const direction = last?.outcome === "incorrect" ? -1 : 1;
+  const desired = last && previousLevel >= 0 ? Math.max(0, Math.min(levels.length - 1, previousLevel + direction)) : levels.indexOf("B1");
+  const available = levels.map((level, index) => ({
+    level,
+    index,
+    rulePool: LEVEL_RULES[level].filter((rule) => !excluded.has(rule))
+  })).filter((item) => item.rulePool.length);
+  available.sort((a, b) => Math.abs(a.index - desired) - Math.abs(b.index - desired) || direction * (b.index - a.index));
+  return { level: available[0]?.level || levels[desired], rulePool: available[0]?.rulePool || [] };
+}
 function canUseTranslationExercise(exercise2, state = readTranslationPractice(), {
   knownWords = getLocalVocabularyWords(),
   phrasalVerbs: phrasalVerbs2 = [],
@@ -3805,8 +3831,8 @@ function normalizeTrainingTask(task) {
 }
 
 // ../../shared/initialTranslationTask.mjs
-var INITIAL_TRANSLATION_VERSION = 1;
-var SOURCES = Object.freeze({
+var INITIAL_TRANSLATION_VERSION = 2;
+var LEGACY_SOURCES = Object.freeze({
   "uk-UA": "\u0412\u0447\u043E\u0440\u0430 \u044F \u043F\u0456\u0448\u043E\u0432 \u0443 \u043C\u0430\u0433\u0430\u0437\u0438\u043D.",
   "ru-RU": "\u0412\u0447\u0435\u0440\u0430 \u044F \u043F\u043E\u0448\u0451\u043B \u0432 \u043C\u0430\u0433\u0430\u0437\u0438\u043D.",
   "pl-PL": "Wczoraj poszed\u0142em do sklepu.",
@@ -3837,7 +3863,39 @@ var SOURCES = Object.freeze({
   "he-IL": "\u05D0\u05EA\u05DE\u05D5\u05DC \u05D4\u05DC\u05DB\u05EA\u05D9 \u05DC\u05D7\u05E0\u05D5\u05EA.",
   "ar-SA": "\u0630\u0647\u0628\u062A \u0625\u0644\u0649 \u0627\u0644\u0645\u062A\u062C\u0631 \u0623\u0645\u0633."
 });
-var EXAMPLES = Object.freeze(["I went to the shop yesterday.", "I went to the store yesterday."]);
+var LEGACY_EXAMPLES = Object.freeze(["I went to the shop yesterday.", "I went to the store yesterday."]);
+var SOURCES = Object.freeze({
+  "uk-UA": "\u042F \u043D\u0456\u043A\u043E\u043B\u0438 \u043D\u0435 \u0431\u0443\u0432 \u0443 \u041B\u043E\u043D\u0434\u043E\u043D\u0456.",
+  "ru-RU": "\u042F \u043D\u0438\u043A\u043E\u0433\u0434\u0430 \u043D\u0435 \u0431\u044B\u043B \u0432 \u041B\u043E\u043D\u0434\u043E\u043D\u0435.",
+  "pl-PL": "Nigdy nie by\u0142em w Londynie.",
+  "de-DE": "Ich war noch nie in London.",
+  "fr-FR": "Je ne suis jamais all\xE9 \xE0 Londres.",
+  "es-ES": "Nunca he estado en Londres.",
+  "it-IT": "Non sono mai stato a Londra.",
+  "pt-PT": "Nunca estive em Londres.",
+  "nl-NL": "Ik ben nog nooit in Londen geweest.",
+  "sv-SE": "Jag har aldrig varit i London.",
+  "no-NO": "Jeg har aldri v\xE6rt i London.",
+  "da-DK": "Jeg har aldrig v\xE6ret i London.",
+  "fi-FI": "En ole koskaan k\xE4ynyt Lontoossa.",
+  "cs-CZ": "Nikdy jsem nebyl v Lond\xFDn\u011B.",
+  "sk-SK": "Nikdy som nebol v Lond\xFDne.",
+  "hu-HU": "M\xE9g soha nem j\xE1rtam Londonban.",
+  "ro-RO": "Nu am fost niciodat\u0103 la Londra.",
+  "bg-BG": "\u041D\u0438\u043A\u043E\u0433\u0430 \u043D\u0435 \u0441\u044A\u043C \u0431\u0438\u043B \u0432 \u041B\u043E\u043D\u0434\u043E\u043D.",
+  "el-GR": "\u0394\u03B5\u03BD \u03AD\u03C7\u03C9 \u03C0\u03AC\u03B5\u03B9 \u03C0\u03BF\u03C4\u03AD \u03C3\u03C4\u03BF \u039B\u03BF\u03BD\u03B4\u03AF\u03BD\u03BF.",
+  "tr-TR": "Hi\xE7 Londra'da bulunmad\u0131m.",
+  "zh-CN": "\u6211\u4ECE\u672A\u53BB\u8FC7\u4F26\u6566\u3002",
+  "ja-JP": "\u30ED\u30F3\u30C9\u30F3\u306B\u884C\u3063\u305F\u3053\u3068\u304C\u3042\u308A\u307E\u305B\u3093\u3002",
+  "ko-KR": "\uB7F0\uB358\uC5D0 \uAC00 \uBCF8 \uC801\uC774 \uC5C6\uC5B4\uC694.",
+  "th-TH": "\u0E09\u0E31\u0E19\u0E44\u0E21\u0E48\u0E40\u0E04\u0E22\u0E44\u0E1B\u0E25\u0E2D\u0E19\u0E14\u0E2D\u0E19",
+  "vi-VN": "T\xF4i ch\u01B0a bao gi\u1EDD \u0111\u1EBFn London.",
+  "id-ID": "Saya belum pernah ke London.",
+  "ms-MY": "Saya tidak pernah ke London.",
+  "he-IL": "\u05DE\u05E2\u05D5\u05DC\u05DD \u05DC\u05D0 \u05D4\u05D9\u05D9\u05EA\u05D9 \u05D1\u05DC\u05D5\u05E0\u05D3\u05D5\u05DF.",
+  "ar-SA": "\u0644\u0645 \u0623\u0632\u0631 \u0644\u0646\u062F\u0646 \u0642\u0637."
+});
+var EXAMPLES = Object.freeze(["I have never been to London.", "I've never been to London."]);
 function canonicalLocale(locale) {
   try {
     return Intl.getCanonicalLocales(locale || "uk-UA")[0];
@@ -3845,46 +3903,57 @@ function canonicalLocale(locale) {
     return null;
   }
 }
-function createInitialTranslationTask({ locale, id, skip } = {}) {
+function createInitialTranslationTask({ locale, id, skip, version = INITIAL_TRANSLATION_VERSION } = {}) {
   locale = canonicalLocale(locale);
-  if (!SOURCES[locale] || typeof id !== "string" || !id) return null;
+  if (![1, INITIAL_TRANSLATION_VERSION].includes(version)) return null;
+  const legacy = version === 1;
+  const source = (legacy ? LEGACY_SOURCES : SOURCES)[locale];
+  if (!source || typeof id !== "string" || !id) return null;
+  const rule = legacy ? "PAST_SIMPLE" : "PRESENT_PERFECT";
+  const variantId = legacy ? "irregular" : "negative";
+  const level = legacy ? "A2" : "B1";
   return {
     taskType: 0,
-    textToTranslate: SOURCES[locale],
-    textToTranslateOriginal: SOURCES[locale],
-    rules: ["PAST_SIMPLE"],
-    hint: "Past Simple: go \u2192 went.",
+    textToTranslate: source,
+    textToTranslateOriginal: source,
+    rules: [rule],
+    hint: legacy ? "Past Simple: go \u2192 went." : "Present Perfect: have/has + never + past participle.",
     allowed: true,
     waitTimeSeconds: 0,
     ...skip !== void 0 && { skip },
     exercise: {
       id,
       focus: "grammar",
-      rule: "PAST_SIMPLE",
-      variantId: "irregular",
+      rule,
+      variantId,
       target: null,
-      generationLevel: "A2",
-      level: "A2",
+      generationLevel: level,
+      level,
       reason: "new",
       context: "",
-      examples: [...EXAMPLES],
-      initialVersion: INITIAL_TRANSLATION_VERSION
+      examples: [...legacy ? LEGACY_EXAMPLES : EXAMPLES],
+      initialVersion: version
     }
   };
 }
 function getVerifiedInitialTranslationSample({ exercise: exercise2, source, locale } = {}) {
-  if (exercise2?.initialVersion !== INITIAL_TRANSLATION_VERSION || exercise2.focus !== "grammar" || exercise2.rule !== "PAST_SIMPLE" || exercise2.variantId !== "irregular" || exercise2.generationLevel !== "A2" || (exercise2.context || "") !== "" || typeof source !== "string") return null;
-  const task = createInitialTranslationTask({ locale, id: exercise2.id });
-  if (!task || task.textToTranslate !== source.trim()) return null;
+  if (![1, INITIAL_TRANSLATION_VERSION].includes(exercise2?.initialVersion) || exercise2.focus !== "grammar" || (exercise2.context || "") !== "" || typeof source !== "string") return null;
+  const task = createInitialTranslationTask({ locale, id: exercise2.id, version: exercise2.initialVersion });
+  if (!task || task.textToTranslate !== source.trim() || exercise2.rule !== task.exercise.rule || exercise2.variantId !== task.exercise.variantId || exercise2.generationLevel !== task.exercise.generationLevel) return null;
   return {
     rules: task.rules,
-    variantId: "irregular",
+    variantId: task.exercise.variantId,
     text: task.textToTranslate,
-    en: [...EXAMPLES],
+    en: task.exercise.examples,
     hint: task.hint,
     context: "",
-    exampleEvidence: EXAMPLES.map(() => ({
-      grammarChecks: [{ rule: "PAST_SIMPLE", variantId: "irregular", outcome: "correct", fragment: "went" }],
+    exampleEvidence: task.exercise.examples.map((example) => ({
+      grammarChecks: [{
+        rule: task.exercise.rule,
+        variantId: task.exercise.variantId,
+        outcome: "correct",
+        fragment: exercise2.initialVersion === 1 ? "went" : example.split(" to London")[0]
+      }],
       usedWords: []
     }))
   };
@@ -4178,6 +4247,7 @@ export {
   getAllAnswersCount,
   getAllStatistics,
   getAnswers,
+  getCalibrationSettings,
   getCampaignExercise,
   getGrammarHintPolicy,
   getGrammarLevelSummary,

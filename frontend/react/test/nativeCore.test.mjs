@@ -61,7 +61,7 @@ async function fixture(saved = {}, savedState = new Map(), configureApi = () => 
     const api = {token: async () => 'test', account: async () => ({status: 'free', email: null}), sync: async () => ({isSuccess: true}),
         practice: async params => {
             if (params.textToTranslate) {checks++; return new Promise(resolve => {resolveCheck = resolve;});}
-            generations++; return {...learning.createInitialTranslationTask({locale: 'uk-UA', id: `next-${generations}`}), exercise: {...params.practice, id: `next-${generations}`, level: 'A1', examples: ['This is the next sentence.']}};
+            generations++; return {...learning.createInitialTranslationTask({locale: 'uk-UA', id: `next-${generations}`}), exercise: {...params.practice, id: `next-${generations}`, level: params.level, examples: ['This is the next sentence.']}};
         },
     };
     const persistence = {open: async owner => storage.hydrate({read: async () => savedState.get(owner) || JSON.stringify({localization: 'uk-UA', ...saved}), write: async value => savedState.set(owner, value)})};
@@ -70,11 +70,13 @@ async function fixture(saved = {}, savedState = new Map(), configureApi = () => 
     return {controller, api, session, savedState, counts: () => ({generations, checks}), finish: (assessment, quota={}) => resolveCheck({assessment,...quota})};
 }
 const correct = {meaning: 'correct', grammar: 'correct', word: 'untested', feedback: 'Praise that should not be displayed.',
-    grammarChecks: [{rule: 'PAST_SIMPLE', variantId: 'irregular', outcome: 'correct', fragment: 'went'}], usedWords: []};
+    grammarChecks: [{rule: 'PRESENT_PERFECT', variantId: 'negative', outcome: 'correct', fragment: 'have never been'}], usedWords: []};
 test('first native exercise is immediate and subsequent generation does not get stuck', async () => {
-    const f = await fixture(); assert.equal(f.controller.getSnapshot().phase, 'answer'); assert.equal(f.counts().generations, 1, 'Preparation starts before typing or checking');
+    const f = await fixture(); assert.equal(f.controller.getSnapshot().phase, 'answer'); assert.equal(f.counts().generations, 0);
+    assert.equal(f.controller.getSnapshot().task.exercise.level, 'B1');
     await f.controller.continue(); assert.equal(f.controller.getSnapshot().task.exercise.id, 'next-1');
-    assert.equal(f.counts().generations, 2, 'Showing the prepared task starts only one following request'); assert.equal(f.controller.getSnapshot().phase, 'answer');
+    assert.equal(f.counts().generations, 1, 'Calibration waits for the next answer'); assert.equal(f.controller.getSnapshot().phase, 'answer');
+    assert.notEqual(f.controller.getSnapshot().task.exercise.rule, 'PRESENT_PERFECT');
     f.controller.dispose();
 });
 test('checking survives screen subscribers unmounting and duplicate taps', async () => {
@@ -82,17 +84,19 @@ test('checking survives screen subscribers unmounting and duplicate taps', async
     f.controller.setAnswer('I went to the shop yesterday.');
     const unsubscribe = f.controller.subscribe(() => {}), pending = f.controller.check(); f.controller.check(); unsubscribe(); await tick();
     assert.equal(f.controller.getSnapshot().phase, 'checking'); assert.equal(f.counts().checks, 1);
-    assert.equal(f.counts().generations, 1, 'Next sentence starts before the assessment resolves and duplicate taps reuse it');
+    assert.equal(f.counts().generations, 0, 'Calibration waits for the assessment');
     f.finish(correct); await pending; assert.equal(f.controller.getSnapshot().phase, 'feedback');
     assert.equal(f.controller.getSnapshot().task.exercise.id, id); assert.equal(learning.getAnswers().filter(answer => answer.practiceId === id).length, 1);
     await tick(); const before = f.counts().generations; await f.controller.continue();
     assert.equal(f.controller.getSnapshot().task.exercise.id, 'next-1');
-    assert.equal(f.counts().generations, before + 1, 'Continue consumes the buffer then prepares the following sentence'); assert.equal(f.controller.getSnapshot().phase, 'answer'); f.controller.dispose();
+    assert.equal(f.counts().generations, before, 'Continue consumes the adaptive choice'); assert.equal(f.controller.getSnapshot().phase, 'answer');
+    assert.equal(f.controller.getSnapshot().task.exercise.level, 'B2'); f.controller.dispose();
 });
 test('an accepted result and draft survive app restarts without a new generation', async () => {
     const savedState = new Map(), f = await fixture({}, savedState);
     f.controller.setAnswer('I went to the shop yesterday.'); const pending = f.controller.check(); await tick(); f.finish(correct); await pending;
-    await storage.flush(); f.controller.dispose();
+    await tick(); await storage.flush(); f.controller.dispose();
+    assert.ok(JSON.parse(JSON.parse(savedState.get('guest-test')).goodlang_native_practice_v1).all.nextTask);
     const restored = await fixture({}, savedState);
     assert.equal(restored.controller.getSnapshot().phase, 'feedback'); assert.equal(restored.controller.getSnapshot().answer, 'I went to the shop yesterday.');
     assert.equal(restored.counts().generations, 0); restored.controller.dispose();
@@ -281,10 +285,10 @@ test('Continue recovers from a rejected background generation without losing fee
     try {
         f.controller.setAnswer('I went to the shop yesterday.');
         const pending = f.controller.check();await tick();
-        assert.equal(generationAttempts,1);f.finish(correct);await pending;
+        assert.equal(generationAttempts,0);f.finish(correct);await pending;
         assert.equal(f.controller.getSnapshot().phase,'feedback');
         await f.controller.continue();
-        assert.equal(generationAttempts,3,'Recovery supplies the visible task and starts its next prefetch');assert.equal(f.controller.getSnapshot().phase,'answer');
+        assert.equal(generationAttempts,2,'Recovery supplies the visible task');assert.equal(f.controller.getSnapshot().phase,'answer');
         assert.equal(f.controller.getSnapshot().error,'');
     } finally {f.controller.dispose();}
 });
@@ -315,7 +319,7 @@ test('paid sign-in clears inherited limits and never exposes a provisional free 
     }finally{f.controller.dispose();}
 });
 
-test('a sentence prepares while typing and Continue joins the same in-flight request',async()=>{
+test('calibration prepares after scoring and Continue joins the same in-flight request',async()=>{
     let release,requests=0;
     const f=await fixture({},new Map(),api=>{
         const original=api.practice;
@@ -328,29 +332,29 @@ test('a sentence prepares while typing and Continue joins the same in-flight req
     });
     try{
         const visible=f.controller.getSnapshot().task;
-        assert.equal(requests,1);assert.equal(f.controller.getSnapshot().answer,'');
+        assert.equal(requests,0);assert.equal(f.controller.getSnapshot().answer,'');
         assert.equal(f.controller.getSnapshot().phase,'answer','A pending prefetch never blocks the current sentence');
         f.controller.setAnswer('I went to the shop yesterday.');
         const check=f.controller.check();await tick();
-        assert.equal(requests,1,'Check answer reuses the typing-time request');
+        assert.equal(requests,0,'Check answer waits for the result');
         f.finish(correct);await check;
         assert.equal(f.controller.getSnapshot().task,visible);
         const next=f.controller.continue();await tick();
         assert.equal(requests,1,'Continue waits for the existing request instead of issuing a duplicate');
         release();await next;
         assert.equal(f.controller.getSnapshot().task.exercise.id,'next-1');
-        assert.equal(requests,2,'Only showing the next task starts its one following request');
+        assert.equal(requests,1,'The next calibration choice waits for its result');
     }finally{f.controller.dispose();}
 });
 
-test('prepared native sentences survive context switches and changed learning priorities without replacement',async()=>{
+test('prepared native rule sentences survive context switches during calibration',async()=>{
     let release, prepared, signal, requests=0;
     const f=await fixture({},new Map(),api=>{
         const original=api.practice;
         api.practice=(params,options)=>{
             if(params.textToTranslate)return original(params,options);
             requests++;
-            if(requests===1){signal=options.signal;return new Promise(resolve=>{release=async()=>{prepared=await original(params,options);resolve(prepared);};});}
+            if(requests===2){signal=options.signal;return new Promise(resolve=>{release=async()=>{prepared=await original(params,options);resolve(prepared);};});}
             return original(params,options);
         };
     });
@@ -360,16 +364,20 @@ test('prepared native sentences survive context switches and changed learning pr
         assert.equal(signal.aborted,false,'Changing practice keeps the paid background request alive');
         await f.controller.practiseAll();
         assert.equal(f.controller.getSnapshot().task.exercise.id,current.exercise.id);
-        assert.equal(requests,3,'Returning to the main practice does not regenerate its next sentence');
+        assert.equal(requests,2,'Returning to calibration does not prepare before the result');
         f.controller.setAnswer('I went to the shop yesterday.');
         const checking=f.controller.check();await tick();
         f.finish({...correct,otherGrammar:[{rule:'ARTICLES',outcome:'incorrect',fragment:'shop',correction:'the shop'}]});await checking;
-        assert.equal(requests,3,'A new error does not replace the already chosen sentence');
+        assert.equal(requests,3,'Calibration prepares the next target after grading');
         const next=f.controller.continue();await tick();
         assert.equal(requests,3,'Continue waits for the original preparation');
-        await release();await next;
+        await next;
+        assert.equal(f.controller.getSnapshot().task.exercise.level,'B2');
+        assert.equal(requests,3);
+        await release();
+        await f.controller.practiseRule('PAST_SIMPLE');
+        await f.controller.continue();
         assert.equal(f.controller.getSnapshot().task.exercise.id,prepared.exercise.id);
-        assert.equal(requests,4,'Only displaying it starts preparation of the following sentence');
     }finally{f.controller.dispose();}
 });
 test('changing language still cancels prepared native requests from the previous language',async()=>{
@@ -381,7 +389,11 @@ test('changing language still cancels prepared native requests from the previous
             return original(params,options);
         };
     });
-    try{await f.controller.setLocale('pl-PL');assert.equal(signal.aborted,true);assert.equal(f.controller.getSnapshot().locale,'pl-PL');}
+    try{
+        f.controller.setAnswer('I have never been to London.');
+        const check=f.controller.check();await tick();f.finish(correct);await check;
+        await f.controller.setLocale('pl-PL');assert.equal(signal.aborted,true);assert.equal(f.controller.getSnapshot().locale,'pl-PL');
+    }
     finally{f.controller.dispose();}
 });
 
@@ -401,7 +413,7 @@ test('native assessment quota metadata persists without a second check or usage 
 
 
 test('native restores old sentence formatting while retaining drafts and completed feedback without rechecking', async () => {
-    const task = learning.createInitialTranslationTask({locale:'uk-UA',id:'legacy-dash-task'});
+    const task = learning.createInitialTranslationTask({locale:'uk-UA',id:'legacy-dash-task',version:1});
     task.textToTranslate = '— ' + task.textToTranslate;
     task.exercise.examples = task.exercise.examples.map(text => '— ' + text);
     const saved = {goodlang_native_practice_v1:JSON.stringify({all:{task,answer:'My saved answer',assessment:correct,phase:'feedback'}})};
@@ -427,14 +439,14 @@ test('native rule trainers isolate their current and next sentences and persist 
         await f.controller.practiseRule('ARTICLES'); await tick();
         const article = f.controller.getSnapshot().task;
         assert.equal(article.exercise.focus, 'grammar');assert.equal(article.exercise.rule, 'ARTICLES');
-        assert.equal(f.counts().generations, 5, 'Main and each opened rule have exactly one upcoming sentence');
+        assert.equal(f.counts().generations, 4, 'Each opened rule has exactly one upcoming sentence');
         await f.controller.practiseRule('DEMONSTRATIVES');
         assert.equal(f.controller.getSnapshot().task.exercise.id,demo.exercise.id);
         assert.equal(f.controller.getSnapshot().answer,'These apples are tasty.');
         await f.controller.practiseAll();
         assert.equal(f.controller.getSnapshot().task.exercise.id,main.exercise.id);
         assert.equal(f.controller.getSnapshot().answer,'Main draft');
-        assert.equal(f.counts().generations,5);
+        assert.equal(f.counts().generations,4);
         await storage.flush();
         const snapshot=JSON.parse(f.savedState.get('guest-test'));
         const queues=JSON.parse(snapshot.goodlang_native_practice_v1);
