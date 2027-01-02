@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import {
     canUseTranslationExercise, chooseTranslationTargets, readTranslationPractice, recordTranslationOutcome, recordTranslationShown,
-    requestTranslationExercise, getCalibrationSettings,
+    requestTranslationExercise,
 } from "../src/services/translationPractice.js";
 
 import {getLocalVocabularyWords, mergeVocabularyWords} from "../src/services/vocabularyService.js";
 import {vocabularyLevelMetadata} from "../../../shared/vocabularyLevels.mjs";
-import {GrammarRule, LEVEL_RULES} from "../src/utils/rules.js";
+import {GrammarRule} from "../src/utils/rules.js";
 import {grammarPriorityGroup} from "../../../shared/grammarPriorities.mjs";
 import {getGrammarVariants} from "../../../shared/grammarVariants.mjs";
 
@@ -48,63 +48,6 @@ beforeEach(() => {
 
 const target = { id: "book:reserve", word: "book", meaning: "reserve", level: "A2" };
 const task = { id: "one", focus: "word", rule: null, target, sentence: "Я забронював столик." };
-
-test("calibration starts at B1 and steps by the last target, excluding assessed rules", () => {
-    const initial = getCalibrationSettings();
-    assert.equal(initial.level, "B1");
-    const first = {...chooseTranslationTargets({...initial, knownWords: [], random: () => 0}), id: "first", sentence: "First"};
-    recordTranslationShown(first, now);
-    recordTranslationOutcome(first, {meaning: "correct", grammar: "correct",
-        usedGrammar: [{rule: "TO_BE", outcome: "correct"}]}, {now});
-    const secondSettings = getCalibrationSettings();
-    assert.equal(secondSettings.level, "B2");
-    const second = {...chooseTranslationTargets({...secondSettings, knownWords: [], random: () => 0}), id: "second", sentence: "Second"};
-    recordTranslationShown(second, now + 1);
-    recordTranslationOutcome(second, {meaning: "correct", grammar: "incorrect"}, {now: now + 1});
-    const third = getCalibrationSettings();
-    assert.equal(third.level, "B1");
-    assert.ok(!third.rulePool.includes(first.rule));
-    assert.ok(!third.rulePool.includes(second.rule));
-});
-
-test("calibration falls back from exhausted C1 to unused B2 rules", () => {
-    const state = {grammar: {}, recent: []};
-    for (const [index, rule] of LEVEL_RULES.C1.entries()) {
-        const attempt = {id: `c1-${index}`, outcome: "correct", at: now + index};
-        state.grammar[rule] = {history: [attempt]};
-        state.recent.push({id: attempt.id, focus: "grammar", rule});
-    }
-    const settings = getCalibrationSettings(state);
-    assert.equal(settings.level, "B2");
-    assert.deepEqual(settings.rulePool, LEVEL_RULES.B2);
-});
-
-test("seven successful calibration answers use distinct rules even at the upper limit", () => {
-    const state = {grammar: {}, recent: []};
-    for (let index = 0; index < 7; index++) {
-        const {level, rulePool} = getCalibrationSettings(state);
-        assert.ok(rulePool.length);
-        const rule = rulePool[0];
-        assert.ok(!state.grammar[rule]);
-        assert.equal(level, ["B1", "B2", "C1", "C1", "B2", "B2", "B2"][index]);
-        const attempt = {id: `test-${index}`, outcome: "correct", at: now + index};
-        state.grammar[rule] = {history: [attempt]};
-        state.recent.push({id: attempt.id, focus: "grammar", rule});
-    }
-});
-
-test("failed calibration answers step down to A1 and then continue with unused A1 rules", () => {
-    const state = {grammar: {}, recent: []};
-    for (let index = 0; index < 7; index++) {
-        const {level, rulePool} = getCalibrationSettings(state);
-        assert.equal(level, ["B1", "A2", "A1"][Math.min(index, 2)]);
-        const rule = rulePool[0];
-        assert.ok(rule && !state.grammar[rule]);
-        const attempt = {id: `test-${index}`, outcome: "incorrect", at: now + index};
-        state.grammar[rule] = {history: [attempt]};
-        state.recent.push({id: attempt.id, focus: "grammar", rule});
-    }
-});
 
 test("shared-cache exclusions include older attempts for the selected grammar rule, not only the recent global feed", () => {
     const prior = {id: "old-preposition", focus: "grammar", rule: "PREP_TIME", variantId: "on", sentence: "Зустрінемось у п’ятницю."};

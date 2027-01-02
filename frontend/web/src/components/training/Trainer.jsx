@@ -54,7 +54,6 @@ import {
     recordTranslationOutcome,
     recordTranslationShown,
     readTranslationPractice,
-    getCalibrationSettings,
 } from "../../services/translationPractice.js";
 import SkeletalAnimation from "../animation/SkeletalAnimation.jsx";
 import FrogEvaluationAnimation from "../animation/FrogEvaluationAnimation.jsx";
@@ -189,12 +188,6 @@ export default function Trainer({
             return false;
         }
     };
-
-    function matchesTrainerFocus(task) {
-        if (!task) return false;
-        if (nextRule) return task.exercise?.focus === "grammar" && task.exercise.rule === nextRule;
-        return !getTrainingLevel().isCalibration || task.exercise?.focus === "grammar";
-    }
 
     // -----------------------------
     // Core state
@@ -640,12 +633,10 @@ export default function Trainer({
         const ruleLevel = Object.keys(LEVEL_RULES).find((level) => LEVEL_RULES[level].includes(fixedRule));
         const level = ruleLevel || (nextLevel === "managed" ? getTrainingLevel().level : selectedDifficulty) || "A1";
         const locale = localizationService.getLocale();
-        const grammarEvaluation = getTrainingLevel().isCalibration;
         return {
             fixedRule, ruleOnly: Boolean(nextRule), grammarStats: getAllStatistics(),
-            knownWords: taskType === 0 && !grammarEvaluation ? getLocalVocabularyWords(locale) : [],
-            phrasalVerbs: taskType === 0 && !grammarEvaluation ? PHRASAL_VERBS : [], level, locale, previous: avoidSentence,
-            ...(grammarEvaluation && !fixedRule && nextLevel === "managed" && getCalibrationSettings()),
+            knownWords: taskType === 0 ? getLocalVocabularyWords(locale) : [],
+            phrasalVerbs: taskType === 0 ? PHRASAL_VERBS : [], level, locale, previous: avoidSentence,
             // Before the answer is known, prepare another target instead of repeating the current one.
             excluded: afterExercise && (afterExercise.focus === "word" || !fixedRule) ? [afterExercise] : [],
         };
@@ -684,7 +675,6 @@ export default function Trainer({
             upcomingTask.current.clear();
             return;
         }
-        if (isCalibrationNow() && !nextRule && !marathonService.isInMarathon() && !afterEvaluation) return;
         const selectedDifficulty = nextLevel === "managed" ? getTrainingLevel().level
             : nextRule ? data.exercise.level : randomDifficulty(nextLevel || level);
         const cacheKey = buildTaskCacheKey({taskTypeOverride: 0});
@@ -734,16 +724,15 @@ export default function Trainer({
             });
             const isUsableTask = async (task) => {
                 const gap = Number(task?.taskType ?? 0) === 1;
-                if (!matchesTrainerFocus(task) || task.feedbackState || task.allowed === false || (!gapsAvailable && gap)) return false;
+                if (!task || task.feedbackState || task.allowed === false || (!gapsAvailable && gap)) return false;
                 const settings = await getPracticeSettings({nextLevel, nextRule, selectedDifficulty, taskType: gap ? 1 : 0});
                 const target = task.exercise ?? (gap ? {focus: "grammar", rule: task.rules?.[0]} : null);
-                if (isCalibrationNow() && !nextRule && !settings.fixedRule && !settings.rulePool.includes(target?.rule)) return false;
                 return canUseTranslationExercise(target, undefined, {...settings, resume: true, displayed: task.displayed});
             };
             const candidate = await upcomingTask.current.consume(cacheKey);
             if (!isCurrent()) return;
-            const prepared = matchesTrainerFocus(candidate) && (!isCalibrationNow() || nextRule
-                || marathonService.isInMarathon() || getCalibrationSettings().rulePool.includes(candidate.exercise?.rule)) ? candidate : null;
+            const prepared = candidate && (!nextRule || (candidate.exercise?.focus === "grammar"
+                && candidate.exercise.rule === nextRule)) ? candidate : null;
             if (prepared) {
                 setCachedTrainingTask(cacheKey, prepared);
                 const {seed, skip} = getSeed();
@@ -938,9 +927,9 @@ export default function Trainer({
                 throw error;
             };
             if (exercise) {
-                // Regular practice prepares while the learner types. Calibration waits for grading.
-                const calibrating = isCalibrationNow() && !nextRule && !marathonService.isInMarathon();
-                if (!calibrating) prefetchUpcomingTask({exercise, textToTranslate, taskType: 0});
+                // Reuse the task started when this sentence was shown, including calibration.
+                // Start here only if no preparation exists; never replace it after grading.
+                prefetchUpcomingTask({exercise, textToTranslate, taskType: 0});
                 const data = await withMinimumEvaluationDuration(() => callTranslateAPI(evaluationParams, { signal })).then(stopOnLimit);
                 if (evaluationRunRef.current !== evaluationRun || evaluationOwner() !== requestOwner
                     || localizationService.getLocale() !== requestLocale) return;
@@ -988,10 +977,6 @@ export default function Trainer({
                 setIsDetailedFeedbackLoading(false);
                 setMode("next");
                 saveSeed({ seed, skip: data.skip ?? skip + 1 });
-                if (calibrating && mountedRef.current) {
-                    upcomingTask.current.clear();
-                    prefetchUpcomingTask({exercise, textToTranslate, taskType: 0}, {afterEvaluation: true});
-                }
                 if (mountedRef.current) onAnswerEvaluated();
                 return {task: getCachedTrainingTask(currentTaskCacheKeyRef.current), quota: data};
             }
@@ -1189,7 +1174,8 @@ export default function Trainer({
 
         loadedLevelRef.current = cacheKey;
         const candidate = getResumableTrainingFeedback(cacheKey) || getResumableTrainingTask(cacheKey);
-        const resumedTask = matchesTrainerFocus(candidate) ? candidate : null;
+        const resumedTask = candidate && (!nextRule || (candidate.exercise?.focus === "grammar"
+            && candidate.exercise.rule === nextRule)) ? candidate : null;
         if (candidate && !resumedTask) clearCachedTrainingTask(cacheKey);
 
         invalidateBothTasks({preserveUpcoming: true});
@@ -1210,7 +1196,7 @@ export default function Trainer({
             const id = window.crypto?.randomUUID?.() || `initial-${Date.now()}-${Math.random().toString(36).slice(2)}`;
             const initialTask = createInitialTranslationTask({locale: localizationService.getLocale(), id, skip: skip + 1});
             if (initialTask) {
-                setDifficulty("B1");
+                setDifficulty("A2");
                 cacheCurrentTask(initialTask, cacheKey);
                 saveSeed({seed, skip: initialTask.skip});
                 applyTask(initialTask);

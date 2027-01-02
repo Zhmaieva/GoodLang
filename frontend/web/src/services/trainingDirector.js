@@ -3,7 +3,6 @@ import {getOverallAccuracy, inferUserLevel} from "./dataService"; // adjust path
 import {getLearningState, LEVEL_MAP_TO} from "./insightsService.js";
 import {logInfo} from "./logger.js";
 import {marathonService, readAccountInfoFromLS} from "./marathonService.js";
-import {getCalibrationSettings} from "./translationPractice.js";
 
 const CEFR_ORDER = Object.keys(LEVEL_RULES);
 
@@ -76,18 +75,48 @@ export function getProgress() {
  * Main function to get user's training level
  */
 export function getTrainingLevel() {
+    const allStats = inferUserLevel();
+
+    logInfo(allStats);
+
     const overall = getOverallAccuracy();
 
     // --- CALIBRATION MODE ---
     if (overall.attemptsLeft > 0) {
+        let levelIdx = 1; // start at A2
+
+        while (true) {
+            const lvl = CEFR_ORDER[levelIdx];
+            const lvlStats = allStats.levels.find(l => l.level === lvl);
+
+            if (!lvlStats || lvlStats.attempts === 0) break;
+
+            // Move UP if accuracy >75%
+            if (lvlStats.accuracy >= 60) {
+                if (levelIdx < CEFR_ORDER.length - 1) levelIdx++;
+                else  {
+                    logInfo(`CALIBRATION ${lvl}: ${lvlStats.accuracy}%`);
+                    break;
+                }
+            }
+            // Move DOWN if accuracy <75% and not already at A1
+            else if (((lvlStats.accuracy < 60 && lvlStats.attempts > 6) || (lvlStats.accuracy < 25 && lvlStats.attempts > 1)) && levelIdx > 0) {
+                levelIdx--;
+                break;
+            }
+            else {
+                logInfo(`CALIBRATION ${lvl}: ${lvlStats.accuracy}%`);
+                break;
+            }
+        }
+
+        logInfo('current managed level: ', CEFR_ORDER[levelIdx]);
         return {
             isCalibration: true,
-            level: getCalibrationSettings().level,
+            level: CEFR_ORDER[levelIdx]
         };
     }
 
-    const allStats = inferUserLevel();
-    logInfo(allStats);
     // --- NORMAL MODE: enough data (≥40 scores) ---
     // Randomize level order, then pick the first level with accuracy < 75 as `next`.
     // If all are >= 80, default to "B2".

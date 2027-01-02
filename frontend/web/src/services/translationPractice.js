@@ -4,7 +4,7 @@ import {getVocabularyMastery} from "../../../../shared/vocabularyMastery.mjs";
 import {findVocabularyRecord, legacyVocabularyTargetCorrection, mergeVocabularyRecords} from "../../../../shared/vocabularyRecords.mjs";
 import {getGrammarMastery} from "../../../../shared/grammarMastery.mjs";
 import {getGrammarMasteries} from "./grammarService.js";
-import {GrammarRule, LEVEL_RULES} from "../utils/rules.js";
+import {GrammarRule} from "../utils/rules.js";
 import {getVocabularyLevelMetadata, hasVocabularyLevelAssessment} from "../../../../shared/vocabularyLevels.mjs";
 import {availablePracticalGrammar, grammarPriorityGroup, selectPracticalGrammar} from "../../../../shared/grammarPriorities.mjs";
 import {hasUnusedTargetPhrasalVerb} from "./phrasalVerbPractice.js";
@@ -111,36 +111,6 @@ function grammarCandidates({state, rulePool = [], fixedRule, grammarStats = [], 
             reason: priority < 2 || skill.status === "needs practice" ? "review" : priority === 2 ? "new" : "consolidate",
             variants: parts.filter((part) => part.priority === priority)};
     }));
-}
-
-// Calibration tests each rule once and steps from the last scored target's level.
-export function getCalibrationSettings(state = readTranslationPractice()) {
-    const levels = Object.keys(LEVEL_RULES);
-    const excluded = new Set(state.recent.filter(item => item.focus === "grammar").map(item => item.rule));
-    const scores = [];
-    for (const [rule, skill] of Object.entries(state.grammar)) {
-        const history = skill.history || [];
-        if (history.length) excluded.add(rule);
-        for (const attempt of history) {
-            if (["correct", "incorrect"].includes(attempt.outcome)) scores.push({rule, ...attempt});
-        }
-    }
-    // Incidental grammar scores from the same translation must not move the level twice.
-    const shownIds = new Set(state.recent.map(item => item.id));
-    const last = state.recent.slice().reverse().map(item =>
-        scores.find(score => score.id === item.id && score.rule === item.rule)
-    ).find(Boolean) || scores.filter(score => !shownIds.has(score.id)).sort((a, b) => b.at - a.at)[0];
-    const previousLevel = last && levels.findIndex(level => LEVEL_RULES[level].includes(last.rule));
-    const direction = last?.outcome === "incorrect" ? -1 : 1;
-    const desired = last && previousLevel >= 0
-        ? Math.max(0, Math.min(levels.length - 1, previousLevel + direction))
-        : levels.indexOf("B1");
-    const available = levels.map((level, index) => ({
-        level, index, rulePool: LEVEL_RULES[level].filter(rule => !excluded.has(rule)),
-    })).filter(item => item.rulePool.length);
-    available.sort((a, b) => Math.abs(a.index - desired) - Math.abs(b.index - desired)
-        || direction * (b.index - a.index));
-    return {level: available[0]?.level || levels[desired], rulePool: available[0]?.rulePool || []};
 }
 
 export function canUseTranslationExercise(exercise, state = readTranslationPractice(), {
