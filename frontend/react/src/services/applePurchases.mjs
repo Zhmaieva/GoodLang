@@ -4,6 +4,8 @@ export function createApplePurchases({enabled, loadStore, api, credentials, onVe
     rememberReceipt = async () => {}, warn = () => {}}) {
     let store, connecting, catalog, waiting, recovering, manualRestore = false;
     const processing = new Map();
+    const offers = () => catalog?.products || (catalog?.productId ? [{...catalog, plan: 'monthly', billingPeriod: 'month'}] : []);
+    const supported = id => (catalog?.restoreProductIds || offers().map(item => item.productId)).includes(id);
     async function signedIn() {
         const user = await credentials();
         if (!user || user.anonymous || !user.owner) throw new Error('Sign in before using App Store subscriptions.');
@@ -15,7 +17,7 @@ export function createApplePurchases({enabled, loadStore, api, credentials, onVe
         if (error) current.reject(error); else current.resolve(result);
     }
     async function receive(purchase, {restoring = false} = {}) {
-        if (purchase.productId !== catalog?.productId) return;
+        if (!supported(purchase.productId)) return;
         if (purchase.purchaseState === 'pending') {settle(null,{pending:true}); return;}
         if (purchase.purchaseState !== 'purchased' || !purchase.purchaseToken) return;
         const user = await signedIn(), key = `${user.owner}:${purchase.id}`;
@@ -43,7 +45,7 @@ export function createApplePurchases({enabled, loadStore, api, credentials, onVe
         if (connecting) return connecting;
         connecting = (async () => {
             catalog = await api.product();
-            if (!catalog.productId || !Number.isFinite(catalog.usdPrice)) throw new Error('App Store subscription configuration is unavailable.');
+            if (!offers().length || offers().some(item => !item.productId || !Number.isFinite(item.usdPrice))) throw new Error('App Store subscription configuration is unavailable.');
             if (!store) {
                 store = loadStore();
                 store.purchaseUpdatedListener(purchase => {void receive(purchase,{restoring:manualRestore}).catch(error => {
@@ -62,28 +64,30 @@ export function createApplePurchases({enabled, loadStore, api, credentials, onVe
         })();
         try {await connecting;} catch (error) {connecting = null; throw error;}
     }
-    async function product() {
+    async function product(plan = 'monthly') {
         await connect();
-        const items = await store.fetchProducts({skus:[catalog.productId],type:'subs'});
-        const item = items?.find(item => item.id === catalog.productId);
+        const offer = offers().find(item => item.plan === plan);
+        if (!offer) throw new Error('This App Store subscription is not available yet.');
+        const items = await store.fetchProducts({skus:[offer.productId],type:'subs'});
+        const item = items?.find(item => item.id === offer.productId);
         if (!item?.displayPrice || !Number.isFinite(Number(item.price))
-            || item.subscriptionPeriodUnitIOS !== 'month' || Number(item.subscriptionPeriodNumberIOS) !== 1) {
-            throw new Error('The monthly App Store subscription is not available yet.');
+            || item.subscriptionPeriodUnitIOS !== offer.billingPeriod || Number(item.subscriptionPeriodNumberIOS) !== 1) {
+            throw new Error(`The ${plan} App Store subscription is not available yet.`);
         }
-        if (item.currency === 'USD' && Math.abs(Number(item.price) - catalog.usdPrice) > 0.001) {
+        if (item.currency === 'USD' && Math.abs(Number(item.price) - offer.usdPrice) > 0.001) {
             throw new Error('The App Store subscription price is not configured correctly.');
         }
         return {productId:item.id,displayPrice:item.displayPrice,currency:item.currency,price:item.price};
     }
     return {product,
-        async buy(campaignSentenceId) {
+        async buy(campaignSentenceId, plan = 'monthly') {
             if (waiting) throw new Error('An App Store purchase is already in progress.');
-            const user = await signedIn(); await product();
-            const intent = await api.intent({campaignSentenceId});
+            const user = await signedIn(); const selected = await product(plan);
+            const intent = await api.intent({campaignSentenceId, plan});
             if ((await signedIn()).owner !== user.owner) throw new Error('Your account changed. Please try again.');
             return new Promise((resolve,reject) => {
                 waiting = {resolve,reject,token:intent.appAccountToken};
-                void Promise.resolve().then(() => store.requestPurchase({type:'subs',request:{apple:{sku:catalog.productId,
+                void Promise.resolve().then(() => store.requestPurchase({type:'subs',request:{apple:{sku:selected.productId,
                     appAccountToken:intent.appAccountToken,andDangerouslyFinishTransactionAutomatically:false}}}))
                     .catch(error => {
                         if (waiting?.token !== intent.appAccountToken) return;
@@ -99,7 +103,7 @@ export function createApplePurchases({enabled, loadStore, api, credentials, onVe
                 await store.restorePurchases();
                 const purchases = await store.getAvailablePurchases({onlyIncludeActiveItemsIOS:true,alsoPublishToEventListenerIOS:false});
                 let restored = false;
-                for (const purchase of purchases) if (purchase.productId === catalog.productId) {
+                for (const purchase of purchases) if (supported(purchase.productId)) {
                     const result = await receive(purchase,{restoring:true});
                     restored ||= ['paid','attention'].includes(result?.newStatus);
                 }
@@ -112,7 +116,7 @@ export function createApplePurchases({enabled, loadStore, api, credentials, onVe
             recovering = (async () => {
                 await connect();
                 const purchases = await store.getAvailablePurchases({onlyIncludeActiveItemsIOS:true,alsoPublishToEventListenerIOS:false});
-                for (const purchase of purchases) if (purchase.productId === catalog.productId) await receive(purchase,{restoring:true});
+                for (const purchase of purchases) if (supported(purchase.productId)) await receive(purchase,{restoring:true});
             })().catch(() => warn('App Store subscription recovery is temporarily unavailable.'));
             try {await recovering;} finally {recovering = null;}
         },

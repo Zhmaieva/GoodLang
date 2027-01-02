@@ -1,8 +1,9 @@
+import {subscriptionPlan, stripeSubscriptionPrice} from '../core/subscriptionPlan.js';
 import {checkoutPresentation} from '../core/checkoutPresentation.js';
 import {createSubscriptionCheckoutStatus} from '../core/subscriptionCheckoutStatus.js';
 import {getCampaignExercise} from '../../shared/campaignExercises.mjs';
 import {authMiddleware} from "../middleware/authMiddleware.js";
-import Stripe from "stripe";
+import {stripe} from '../integrations/stripeService.js';
 
 import express from "express";
 import {updateSubscriptionForAccount} from "../database/repositories/subscriptionRepository.js";
@@ -13,7 +14,6 @@ import {recordAction} from "../database/repositories/accountLogRepository.js";
 import {ACTION_TYPES} from "../core/constants.js";
 import {recordSubscriptionPurchase} from '../database/repositories/subscriptionPurchaseLogRepository.js';
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 const name = 'payments';
 
@@ -70,6 +70,9 @@ export const paymentsController = {
                     return res.status(400).json({ error: "Missing accountId" });
                 }
 
+                const plan = subscriptionPlan(req.body?.plan);
+                const priceId = stripeSubscriptionPrice(plan);
+
                 // 1) Soft-validate promo code string (format only)
                 const promoCodeStr = normalizePromoCode(req.body?.promoCode);
 
@@ -112,9 +115,9 @@ export const paymentsController = {
                     mode: "subscription",
                     client_reference_id: accountId,
                     customer_email: account.email,
-                    line_items: [{ price: process.env.STRIPE_PRICE_ID, quantity: 1 }],
+                    line_items: [{ price: priceId, quantity: 1 }],
                     subscription_data: {
-                        metadata: { accountId },
+                        metadata: { accountId, plan },
                     },
                 };
                 if (req.body?.client === 'native') sessionParams.metadata = {
@@ -133,6 +136,7 @@ export const paymentsController = {
 
                 return res.json(req.body?.client === 'native' ? {url: session.url, sessionId: session.id} : { clientSecret: session.client_secret });
             } catch (err) {
+                if (err.status) return res.status(err.status).json({code: err.code, error: err.message});
                 try {
                     await recordAction(req?.user?.id, ACTION_TYPES.ERROR_PURCHASE_MARATHON);
                 } catch (e) {

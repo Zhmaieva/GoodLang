@@ -223,7 +223,7 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         await ui.press(node=>node.props.accessibilityLabel==='Back from language selection');
         assert.match(ui.output(),/Settings/);
         await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node).includes('Upgrade plan'));
-        assert.match(ui.output(),/Monthly subscription/);
+        assert.match(ui.output(),/\$5.99/);assert.match(ui.output(),/\$39.99/);
         assert.equal(ui.nodes().filter(node=>node.type==='Modal'&&node.props.visible).length,1,'Upgrade plan uses the subscription sheet');
         await ui.press(node=>node.props.accessibilityLabel==='Close dialog');
         await ui.press(node=>node.props.accessibilityRole==='button'&&ui.text(node).startsWith('Email'));
@@ -576,11 +576,12 @@ test('email code waits for an explicit button press, stays editable after failur
         let finish;
         props.controller.signIn=()=>{calls++;return new Promise(resolve=>{finish=resolve;});};
         await act(async()=>input().props.onChangeText('654321'));
-        await act(async()=>button.props.onPress());
+        let verification;
+        await act(async()=>{verification=button.props.onPress();});
         assert.equal(calls,3);assert.equal(input().props.editable,false);
         await act(async()=>button.props.onPress());
         assert.equal(calls,3,'Duplicate button presses cannot repeat an in-flight verification');
-        await act(async()=>finish({}));assert.equal(closed,1);
+        await act(async()=>{finish({});await verification;});assert.equal(closed,1);
     }finally{if(form)await act(async()=>form.unmount());await ui.cleanup();}
 });
 
@@ -625,11 +626,11 @@ test('plan screen waits for account refresh and offers billing management only w
     }finally{if(plan)await act(async()=>plan.unmount());await ui.cleanup();}
 });
 
-test('iOS plan previews both USD offers without buying and retains existing provider management',async()=>{
+test('iOS buys the selected plan through Apple and retains existing provider management',async()=>{
     const ui=await renderNative('ios');let plan,legal;
     const calls=[];
-    const api={appleBilling:true,appleProductDetails:async()=>{calls.push('product-price');return {displayPrice:'$3.99'};},
-        appleSubscribe:async()=>{calls.push('apple-purchase');return {pending:true};},
+    const api={appleBilling:true,appleProductDetails:async plan=>{calls.push('product-price');return {displayPrice:plan==='yearly'?'$39.99':'$5.99'};},
+        appleSubscribe:async plan=>{calls.push('apple-purchase:'+plan);return {pending:true};},
         appleRestore:async()=>{calls.push('restore');return {restored:true};},
         appleManage:async()=>calls.push('apple-manage'),managePlan:async()=>{calls.push('stripe-manage');return {url:'https://billing.example.test'};},
         subscribe:async()=>assert.fail('iOS must not create Stripe checkout')};
@@ -639,11 +640,12 @@ test('iOS plan previews both USD offers without buying and retains existing prov
     try {
         await act(async()=>{plan=renderer.create(screen({status:'free',email:'member@example.test',promo:{discountedPrice:99}}));});
         assert.match(JSON.stringify(plan.toJSON()),/\$5.99/);assert.match(JSON.stringify(plan.toJSON()),/\$39.99/);assert.doesNotMatch(JSON.stringify(plan.toJSON()),/\$3.99|99.00|Stripe Checkout/);
-        assert.equal(button('Subscribe').props.disabled,true);assert.equal(button('Subscribe').props.onPress,undefined);
-        assert.deepEqual(calls,[],'Preview neither fetches a product price nor creates a purchase');
+        assert.equal(button('Subscribe').props.disabled,false);
+        await act(async()=>button('Subscribe').props.onPress());assert.ok(calls.includes('apple-purchase:yearly'));
         const monthly=plan.root.findAll(node=>node.type==='Pressable'&&node.props.testID==='subscription-plan-monthly')[0];
         await act(async()=>monthly.props.onPress());
         assert.equal(plan.root.findAll(node=>node.type==='Pressable'&&node.props.testID==='subscription-plan-monthly')[0].props.accessibilityState.checked,true);
+        await act(async()=>button('Subscribe').props.onPress());assert.ok(calls.includes('apple-purchase:monthly'));
         assert.doesNotMatch(JSON.stringify(plan.toJSON()),/Restore purchases|Privacy Policy|Stripe Checkout|Free plan/);
         await act(async()=>{legal=renderer.create(React.createElement(ui.LegalScreen,{state:{account:{email:'member@example.test'}},api,onDocument(){}}));});
         await act(async()=>legal.root.findAll(node=>node.type==='Pressable'&&ui.text(node)==='Restore purchases')[0].props.onPress());
@@ -879,18 +881,18 @@ for(const platform of ['ios','android'])test(`${platform}: Show answer uses a si
 });
 
 
-test('Android plans show monthly and yearly prices and keep checkout as a stub',async()=>{
+test('Android checkout receives the selected plan and guests can sign in',async()=>{
     const ui=await renderNative('android');let plan,calls=0;
     try {
-        await act(async()=>{plan=renderer.create(React.createElement(ui.PlanScreen,{state:{account:{status:'free',email:'qa@example.com',promo:{discountedPrice:123.45}}},api:{subscribe:async()=>calls++,appleSubscribe:async()=>calls++},onSignIn(){}}));});
+        await act(async()=>{plan=renderer.create(React.createElement(ui.PlanScreen,{state:{account:{status:'free',email:'qa@example.com',promo:{discountedPrice:123.45}}},api:{subscribe:async body=>{assert.equal(body.plan,'yearly');calls++;return {url:'https://checkout.stripe.com/test'};},appleSubscribe:async()=>assert.fail('Android uses Stripe')},onSignIn(){}}));});
         assert.match(JSON.stringify(plan.toJSON()),/\$5.99/);assert.match(JSON.stringify(plan.toJSON()),/\$39.99/);assert.doesNotMatch(JSON.stringify(plan.toJSON()),/123.45/);
         const yearly=plan.root.findAll(node=>node.type==='Pressable'&&node.props.testID==='subscription-plan-yearly')[0];assert.equal(yearly.props.accessibilityState.checked,true);
-        const coming=plan.root.findAll(node=>node.type==='Pressable'&&ui.text(node)==='Subscribe')[0];assert.equal(coming.props.disabled,true);assert.equal(coming.props.onPress,undefined);assert.equal(calls,0);
+        const coming=plan.root.findAll(node=>node.type==='Pressable'&&ui.text(node)==='Subscribe')[0];assert.equal(coming.props.disabled,false);await act(async()=>coming.props.onPress());assert.equal(calls,1);
         let signIns=0;
-        await act(async()=>plan.update(React.createElement(ui.PlanScreen,{state:{account:{status:'free',email:null}},api:{subscribe:async()=>calls++,appleSubscribe:async()=>calls++},onSignIn:()=>signIns++})));
-        const signIn=plan.root.findAll(node=>node.type==='Pressable'&&ui.text(node)==='Sign in')[0];
+        await act(async()=>plan.update(React.createElement(ui.PlanScreen,{state:{account:{status:'free',email:null}},api:{subscribe:async body=>{assert.equal(body.plan,'yearly');calls++;return {url:'https://checkout.stripe.com/test'};},appleSubscribe:async()=>assert.fail('Android uses Stripe')},onSignIn:()=>signIns++})));
+        const signIn=plan.root.findAll(node=>node.type==='Pressable'&&ui.text(node)==='Sign in or sign up')[0];
         assert.ok(signIn);assert.equal(signIn.props.disabled,false);
-        await act(async()=>signIn.props.onPress());assert.equal(signIns,1);assert.equal(calls,0);
+        await act(async()=>signIn.props.onPress());assert.equal(signIns,1);assert.equal(calls,1);
 
     }finally{if(plan)await act(async()=>plan.unmount());await ui.cleanup();}
 });

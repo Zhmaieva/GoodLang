@@ -188,7 +188,7 @@ async function apiFetch(input, options = {}) {
     }
 }
 
-export async function callCheckoutApi() {
+export async function callCheckoutApi(plan = 'monthly') {
     const url = `${API_BASE}/payments/create-checkout-session`;
 
     const res = await apiFetch(url, {
@@ -198,7 +198,7 @@ export async function callCheckoutApi() {
             'Authorization': `Bearer ${await getToken()}`,
         },
         body: JSON.stringify({
-            promoCode: getPromoCode()
+            promoCode: getPromoCode(), plan
         })
     });
 

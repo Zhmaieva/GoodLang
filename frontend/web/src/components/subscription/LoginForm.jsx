@@ -16,7 +16,7 @@ import { acceptCookies, getCookieConsent, rejectCookies } from "../../services/s
 import { ensureAnalytics, trackMetaCustomEvent, trackPageView } from "../../services/gaService.js";
 import { ACTION_TYPES } from "../../utils/constants.js";
 import {localizationService} from "../../localization/localizationService.js";
-import {getPaymentIntent, setPaymentIntent} from "../../services/dataService.js";
+import {getPaymentIntent, getPaymentPlan, setPaymentIntent} from "../../services/dataService.js";
 import { Button } from "../Buttons.jsx";
 import ModalShell from "../modals/ModalShell.jsx";
 import MobileLoginSheet from "../mobile/MobileLoginSheet.jsx";
@@ -338,7 +338,7 @@ export default function LoginForm({
                         await callAccountVerifyApi(ACTION_TYPES.MODAL_SHOWN_STRIPE);
                     } catch {}
 
-                    const { clientSecret, isSuccess } = await callCheckoutApi();
+                    const { clientSecret, isSuccess } = await callCheckoutApi(getPaymentPlan());
                     if (!isSuccess) {
                         try {
                             await callAccountVerifyApi(ACTION_TYPES.ERROR_PURCHASE_SUBSCRIPTION);

@@ -42,4 +42,4 @@
     .gl-auth-sheet .gl-auth-code { min-height: 52px; font-size: 24px; line-height: 1.35; }
 }
 
-.gl-subscription-sheet .gl-flow-secondary { font: var(--font-weight-bold) var(--gl-type-control)/1.25 var(--gl-font-ui); }
+.gl-subscription-sheet .gl-flow-secondary { background: var(--gl-surface); color: var(--gl-text); border: 1px solid var(--gl-text); font: var(--font-weight-bold) var(--gl-type-control)/1.25 var(--gl-font-ui); }

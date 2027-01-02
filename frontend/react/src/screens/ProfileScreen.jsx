@@ -1,5 +1,5 @@
 import SubscriptionPlans from "../components/SubscriptionPlans.jsx";
-import {subscriptionLabel} from "../../../resources/subscriptionPlans.mjs";
+import {subscriptionLabel, DEFAULT_SUBSCRIPTION_PLAN} from "../../../resources/subscriptionPlans.mjs";
 import React, {useEffect, useRef, useState} from 'react';
 import {ActivityIndicator, Alert, Keyboard, Linking, Platform, Pressable, ScrollView, TextInput, View} from 'react-native';
 import {Body, Button, Card, ErrorMessage, Icon, Row, Sheet} from '../components/ui';
@@ -139,10 +139,41 @@ function SubscriptionBenefits({items}) {
         <Body ui style={{fontSize: 16, lineHeight: 24, flex: 1}}>{item}</Body>
     </View>)}</View>;
 }
-export function PlanScreen({state, api, onSignIn, browser, onRefresh, onClose = () => {}}) {
+export function PlanScreen({state, api, onSignIn, browser, onRefresh, initialPlan = DEFAULT_SUBSCRIPTION_PLAN, onClose = () => {}}) {
     const paid = ['paid','attention'].includes(state.account?.status), canManage = paid && state.account?.canManageSubscription === true, [busy, setBusy] = useState(false), [error, setError] = useState('');
     const apple = Platform.OS === 'ios' && api.appleBilling === true;
     const [notice,setNotice] = useState('');
+    const [selectedPlan, setSelectedPlan] = useState(initialPlan);
+    const [products, setProducts] = useState({});
+    useEffect(() => {
+        if (!apple || !api.appleProductDetails || paid) return;
+        let active = true;
+        for (const plan of ['monthly', 'yearly']) {
+            api.appleProductDetails(plan).then(product => {
+                if (active) setProducts(current => ({...current, [plan]: product}));
+            }).catch(() => {}); // Purchase retries catalog loading and shows any error.
+        }
+        return () => {active = false;};
+    }, [apple, api, paid]);
+    async function subscribe() {
+        if (busy) return;
+        if (!state.account?.email) {onSignIn(selectedPlan); return;}
+        setBusy(true); setError(''); setNotice('');
+        try {
+            if (Platform.OS === 'ios') {
+                if (!apple) throw new Error('App Store subscriptions require an installed iOS build.');
+                const result = await api.appleSubscribe(selectedPlan);
+                if (result.pending) setNotice('Your purchase is awaiting App Store approval.');
+                if (result.verified) {await onRefresh?.(); onClose();}
+            } else {
+                const result = await api.subscribe({plan: selectedPlan});
+                if (!result.url) throw new Error('Checkout is temporarily unavailable.');
+                await openExternal(result.url, browser);
+                await onRefresh?.();
+            }
+        } catch (failure) {setError(failure.message || 'Could not start your subscription. Please try again.');}
+        finally {setBusy(false);}
+    }
     const planTitle = paid ? 'Current plan' : 'Upgrade plan';
     async function manage() {
         if (busy) return;
@@ -157,13 +188,13 @@ export function PlanScreen({state, api, onSignIn, browser, onRefresh, onClose = 
         <ActivityIndicator color={c.accent} /><Body ui muted>Checking your plan…</Body>
     </View></Sheet>;
     return <Sheet variant="subscription" title={planTitle} onClose={onClose} busy={busy} footer={<>
-        <Button busy={busy} disabled={!paid} onPress={paid ? canManage ? manage : () => openExternal('mailto:goodlang.app@gmail.com?subject=GoodLang%20billing').catch(() => setError('Email goodlang.app@gmail.com for help.')) : undefined}>
+        <Button busy={busy} onPress={paid ? canManage ? manage : () => openExternal('mailto:goodlang.app@gmail.com?subject=GoodLang%20billing').catch(() => setError('Email goodlang.app@gmail.com for help.')) : subscribe}>
             {paid ? canManage ? 'Manage subscription' : 'Contact support' : 'Subscribe'}
         </Button>
-        {!paid && !state.account?.email && <Button secondary disabled={busy} onPress={onSignIn}>Sign in</Button>}
+        {!paid && !state.account?.email && <Button secondary style={{borderColor: c.text}} disabled={busy} onPress={() => onSignIn(selectedPlan)}>Sign in or sign up</Button>}
     </>}>
         {paid && <Body ui muted style={{fontSize: 15}}>{subscriptionLabel(state.account)}</Body>}
-        <SubscriptionPlans heading={paid ? 'Available plans' : 'Choose your plan'} />
+        <SubscriptionPlans heading={paid ? 'Available plans' : 'Choose your plan'} selected={selectedPlan} onChange={setSelectedPlan} disabled={busy} products={products} />
         <SubscriptionBenefits items={paid
             ? ['Unlimited tasks', 'Cloud progress sync', 'Access from all devices', 'Priority support']
             : ['Unlimited practice', 'Cloud progress saving', 'Priority support', 'Cancel anytime']} />

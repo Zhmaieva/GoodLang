@@ -554,8 +554,8 @@ export async function sendPromoCode(accountId, email) {
 
 export function calcPrices() {
     // Avoid float money math by using cents
-    const originalCents = 399; // 3.99
-    const discountedCents = Math.round(originalCents * 0.9); // 10% off => 13499 cents => 134.99
+    const originalCents = Math.round(USD_MONTHLY_SUBSCRIPTION_PRICE * 100);
+    const discountedCents = Math.round(originalCents * 0.9); // 10% off
     const original = Number((originalCents / 100).toFixed(2));
     const discounted = Number((discountedCents / 100).toFixed(2));
     return { original, discounted };

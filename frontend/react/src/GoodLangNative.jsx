@@ -120,8 +120,8 @@ export default function GoodLangNative({controller, api, browser, initialTab = '
         </View>}
         <NativeModalHost visible={Boolean(activeModal)} onClose={() => state.limit ? controller.clearLimit() : close()}>
         {activeModal?.type === 'settings' && <SettingsSheet state={state} controller={controller} onModal={openModal} onClose={close} />}
-        {activeModal?.type === 'plan' && <PlanScreen state={state} api={api} browser={browser} onClose={close}
-            onRefresh={() => controller.refreshAccount()} onSignIn={() => setModal({type: 'email', returnModal: modal})} />}
+        {activeModal?.type === 'plan' && <PlanScreen state={state} api={api} browser={browser} initialPlan={activeModal.selectedPlan} onClose={close}
+            onRefresh={() => controller.refreshAccount()} onSignIn={selectedPlan => setModal({type: 'email', returnModal: {...modal, selectedPlan}})} />}
         {activeModal?.type === 'word' && <WordDetails word={modal.word} onClose={close} onPractise={() => practiseWord(modal.word)} />}
         {activeModal?.type === 'email' && <EmailSheet state={state} controller={controller} api={api} onClose={close} />}
         {activeModal?.type === 'limit' && <Sheet title="Time for a short break" onClose={() => controller.clearLimit()} footer={<>{!state.account?.email && <Button onPress={() => {controller.clearLimit(); openModal('email');}}>{REGISTRATION_CHECKS_LABEL}</Button>}

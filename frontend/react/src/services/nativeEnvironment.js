@@ -64,7 +64,7 @@ export const applePurchases = createApplePurchases({
     warn: message => console.warn(message),
 });
 api.appleBilling = Platform.OS === 'ios';
-api.appleProductDetails = () => applePurchases.product();
-api.appleSubscribe = async () => applePurchases.buy(await subscriptionAnalytics.campaign());
+api.appleProductDetails = plan => applePurchases.product(plan);
+api.appleSubscribe = async plan => applePurchases.buy(await subscriptionAnalytics.campaign(), plan);
 api.appleRestore = () => applePurchases.restore();
 api.appleManage = () => applePurchases.manage();

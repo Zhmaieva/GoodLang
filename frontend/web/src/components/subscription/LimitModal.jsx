@@ -1,5 +1,5 @@
 import SubscriptionPlans from "./SubscriptionPlans.jsx";
-import {SUBSCRIPTION_CHECKOUT_ENABLED} from "../../../../resources/subscriptionPlans.mjs";
+import {DEFAULT_SUBSCRIPTION_PLAN} from "../../../../resources/subscriptionPlans.mjs";
 import {reloadApp} from "../../services/reloadApp.js";
 import React, {useState, useRef, useEffect, useCallback} from "react";
 import { createPortal } from "react-dom";
@@ -53,6 +53,7 @@ export default function LimitModal({
 
     const isMobile = useMobileLayout();
     const navigate = useNavigate();
+    const [selectedPlan, setSelectedPlan] = useState(DEFAULT_SUBSCRIPTION_PLAN);
     const [loading, setLoading] = useState(false);
     const [isPaying, setIsPaying] = useState(false);
     const [checkoutError, setCheckoutError] = useState(false);
@@ -158,7 +159,7 @@ export default function LimitModal({
     if (!open || typeof document === "undefined") return null;
 
     async function handleSubscribe() {
-        if (!SUBSCRIPTION_CHECKOUT_ENABLED) return;
+        if (loading) return;
         try {
             setCheckoutError(false);
             setLoading(true);
@@ -168,7 +169,7 @@ export default function LimitModal({
             const currentAccount = account || await loadAccountInfo();
 
             if (!currentAccount?.email) {
-                setPaymentIntent(true);
+                setPaymentIntent(true, selectedPlan);
                 setLoginModalOpen(true);
                 return;
             }
@@ -179,7 +180,7 @@ export default function LimitModal({
                 await callAccountVerifyApi(ACTION_TYPES.MODAL_SHOWN_STRIPE);
             } catch {}
 
-            const { clientSecret, isSuccess } = await callCheckoutApi();
+            const { clientSecret, isSuccess } = await callCheckoutApi(selectedPlan);
             if (!isSuccess) {
                 try {
                     await callAccountVerifyApi(ACTION_TYPES.ERROR_PURCHASE_SUBSCRIPTION);
@@ -255,7 +256,7 @@ export default function LimitModal({
     if (isMobile) {
         return <>
             {!loginModalOpen && <MobileSubscriptionSheet title={title} account={account} loading={loading} priceLoading={accountLoading} accountError={accountError} checkoutError={checkoutError}
-                onSignIn={async () => {
+                selectedPlan={selectedPlan} onPlanChange={setSelectedPlan} onSubscribe={handleSubscribe} onSignIn={async () => {
                     try {
                         if (!account) await loadAccountInfo();
                         setLoginModalOpen(true);
@@ -432,7 +433,7 @@ export default function LimitModal({
                                         </h2>
                                     )}
 
-                                    <SubscriptionPlans />
+                                    <SubscriptionPlans selected={selectedPlan} onChange={setSelectedPlan} disabled={loading} />
                                 </div>
 
                             </div>
@@ -545,9 +546,9 @@ export default function LimitModal({
                                 shadowOffset={0}
                                 style={primaryModalButtonStyle}
                                 onClick={handleSubscribe}
-                                disabled={!SUBSCRIPTION_CHECKOUT_ENABLED || loading}
+                                disabled={loading}
                             >
-                                Coming soon
+                                {loading ? "Loading…" : "Subscribe"}
                             </Button>
 
                                 <Button className="gl-plan-signin"
@@ -557,7 +558,7 @@ export default function LimitModal({
                                     theme={theme}
                                     shadowColor={theme.dark}
                                     shadowOffset={0}
-                                    style={primaryModalButtonStyle}
+                                    style={{...primaryModalButtonStyle, backgroundColor: theme.surface, color: theme.dark, borderColor: theme.dark}}
                                     onClick={async () => {
                                         if (!account) await loadAccountInfo().then();
                                         setLoginModalOpen(true);

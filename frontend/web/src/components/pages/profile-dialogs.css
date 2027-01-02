@@ -21,7 +21,7 @@ body.goodlang-profile-dialogs { --profile-dialog-serif: "GoodLang Source Serif 4
 .goodlang-profile-dialogs .gl-plan-price strong { display: inline-block; color: var(--text); font-weight: 600; }
 .goodlang-profile-dialogs .gl-plan-benefits { max-width: none !important; }
 .goodlang-profile-dialogs .gl-plan-benefits ul { font: 400 16px/1.5 var(--profile-dialog-ui) !important; }
-.goodlang-profile-dialogs .gl-plan-dialog button.gl-plan-signin { background: #fff !important; border-color: var(--border) !important; color: var(--accent) !important; font: 700 18px/1.35 var(--profile-dialog-serif) !important; }
+.goodlang-profile-dialogs .gl-plan-dialog button.gl-plan-signin, .goodlang-profile-dialogs .gl-subscription-sheet button.gl-flow-secondary { background: var(--surface) !important; border-color: var(--dark) !important; color: var(--dark) !important; font: 700 18px/1.35 var(--profile-dialog-serif) !important; }
 .goodlang-profile-dialogs .profile-legal-options { display: flex; flex-direction: column; }
 .goodlang-profile-dialogs .profile-legal-options button.profile-legal-option { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 68px !important; width: 100%; padding: 18px 0 !important; border: 0 !important; border-bottom: 1px solid var(--border) !important; border-radius: 0 !important; background: transparent !important; color: var(--text) !important; font: 500 17px/1.5 var(--profile-dialog-ui) !important; text-align: left; cursor: pointer; }
 .goodlang-profile-dialogs .profile-legal-option span { min-width: 0; overflow-wrap: anywhere; }

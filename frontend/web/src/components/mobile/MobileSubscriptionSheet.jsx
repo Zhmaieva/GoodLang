@@ -17,16 +17,16 @@ export function MobileCheckoutSheet({ title, containerId, onClose, dismissible }
 }
 
 export default function MobileSubscriptionSheet({ title, account, loading, checkoutError, onSignIn, onClose,
-    isPaying, isLimitReached, timeLeft, improvePct, hasEnoughEval }) {
+    selectedPlan, onPlanChange, onSubscribe, isPaying, isLimitReached, timeLeft, improvePct, hasEnoughEval }) {
 
     return <MobileSheet title={isPaying ? t("Оплата", "Checkout") : title || t("Більше практики", "More practice")}
         className={isPaying ? "gl-checkout-sheet" : "gl-subscription-sheet"} onClose={onClose} dismissible={!loading}
         footer={!isPaying && <div className="gl-flow-actions">
             {checkoutError && <p className="gl-flow-error" role="alert">{t("Не вдалося відкрити оплату. Спробуйте пізніше.", "Couldn't open checkout. Please try again later.")}</p>}
-            <button type="button" className="gl-primary" disabled>
-                Coming soon
+            <button type="button" className="gl-primary" disabled={loading} onClick={onSubscribe}>
+                {loading ? "Loading…" : "Subscribe"}
             </button>
-            <button type="button" className="gl-text-button gl-flow-secondary" disabled={loading} onClick={onSignIn}>
+            <button type="button" className="gl-primary gl-flow-secondary" disabled={loading} onClick={onSignIn}>
                 {account?.email ? t("Увійти в інший акаунт", "Use another account") : isLimitReached ? "Sign in to unlock 3 more free checks" : t("Уже маєте акаунт? Увійти", "Already have an account? Sign in")}
             </button>
         </div>}>
@@ -34,7 +34,7 @@ export default function MobileSubscriptionSheet({ title, account, loading, check
             {isLimitReached && timeLeft > 0 && <p className="gl-subscription-wait" role="status">
                 {t("Наступне завдання через", "Your next task is available in")} {Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, "0")}
             </p>}
-            <SubscriptionPlans />
+            <SubscriptionPlans selected={selectedPlan} onChange={onPlanChange} disabled={loading} />
             {hasEnoughEval && improvePct > 0 && <p className="gl-flow-description">{t("Прогноз покращення з підпискою:", "Estimated improvement with a subscription:")} {improvePct}%</p>}
             <SubscriptionBenefits items={[
                 ["Необмежена практика", "Unlimited practice"],

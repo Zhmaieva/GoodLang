@@ -48,8 +48,13 @@ export function clearPromoCode() {
     localStorage.removeItem(STORAGE_KEY_PROMO_CODE);
 }
 
-export function setPaymentIntent(value) {
+export function setPaymentIntent(value, plan = 'monthly') {
+    if (value) localStorage.setItem('goodlang.checkout.plan', plan);
     localStorage.setItem(STORAGE_KEY_PAYMENT_INTENT_ENABLED, value);
+}
+
+export function getPaymentPlan() {
+    return localStorage.getItem('goodlang.checkout.plan') === 'yearly' ? 'yearly' : 'monthly';
 }
 
 export function getPaymentIntent() {

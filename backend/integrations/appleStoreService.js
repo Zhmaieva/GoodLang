@@ -1,15 +1,15 @@
 import {readFileSync} from 'node:fs';
 import {AppStoreServerAPIClient, Environment, SignedDataVerifier} from '@apple/app-store-server-library';
-import {appleBillingError, appleProductId, appleBundleId, assertAppleTransaction} from '../core/appleSubscription.js';
+import {appleBillingError, appleProductId, appleProductIds, appleBundleId, assertAppleTransaction} from '../core/appleSubscription.js';
 
 let cached;
-export function createAppleStoreGateway({client, verifier, productId, bundleId, environment, now = Date.now}) {
+export function createAppleStoreGateway({client, verifier, productId, productIds = [productId], bundleId, environment, now = Date.now}) {
     async function verify(signed) {
         let tx;
         try {tx = await verifier.verifyAndDecodeTransaction(signed);} catch {
             throw appleBillingError('APPLE_SIGNATURE_INVALID', 'Apple could not verify this transaction.');
         }
-        assertAppleTransaction(tx, {productId, bundleId, environment}); return tx;
+        assertAppleTransaction(tx, {productIds, bundleId, environment}); return tx;
     }
     return {productId, environment, verify,
         async notification(signed) {
@@ -59,6 +59,6 @@ export function getAppleStoreGateway() {
     const verifier = new SignedDataVerifier(roots, true, environment, bundleId, appAppleId);
     const client = new AppStoreServerAPIClient(readFileSync(env.APPLE_IAP_PRIVATE_KEY_PATH, 'utf8'),
         env.APPLE_IAP_KEY_ID, env.APPLE_IAP_ISSUER_ID, bundleId, environment);
-    cached = createAppleStoreGateway({client, verifier, productId: appleProductId(), bundleId, environment});
+    cached = createAppleStoreGateway({client, verifier, productId: appleProductId(), productIds: appleProductIds(), bundleId, environment});
     return cached;
 }
