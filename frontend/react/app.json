@@ -16,7 +16,8 @@
         "applinks:goodlang.app"
       ],
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryUsageDescription": "GoodLang includes a Facebook SDK that supports selecting photos for sharing. GoodLang does not use this feature or access your photo library."
       }
     },
     "android": {
