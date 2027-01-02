@@ -92,19 +92,20 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         assert.ok(editor,'Long prompt, full hint and answer share a scrollable editor');
         assert.equal(editor.props.style.maxHeight,undefined,'The editor has no percentage height cap');
         const translationInput=()=>ui.nodes().find(node=>node.props.testID==='translation-input');
+        const translationField=()=>ui.nodes().find(node=>node.props.testID==='translation-field');
         await act(async()=>{editor.props.onLayout({nativeEvent:{layout:{height:200}}});});
-        await act(async()=>{translationInput().props.onLayout({nativeEvent:{layout:{y:210,height:96}}});});
+        await act(async()=>{translationField().props.onLayout({nativeEvent:{layout:{y:210,height:96}}});});
         assert.equal(ui.scrolls.at(-1).y,110,'The complete answer field scrolls above the fixed footer');
         await act(async()=>{translationInput().props.onContentSizeChange({nativeEvent:{contentSize:{height:172}}});});
-        await act(async()=>{translationInput().props.onLayout({nativeEvent:{layout:{y:210,height:172}}});});
+        await act(async()=>{translationField().props.onLayout({nativeEvent:{layout:{y:210,height:172}}});});
         assert.equal(ui.scrolls.at(-1).y,186,'Adding lines reveals the growing answer');
         await act(async()=>{translationInput().props.onContentSizeChange({nativeEvent:{contentSize:{height:600}}});});
-        const answerStyle=Object.assign({},...translationInput().props.style.flat(Infinity));
+        const answerStyle=Object.assign({},...translationField().props.style.flat(Infinity));
         assert.equal(answerStyle.height,196,'Long answers fit the measured editor viewport');
         assert.equal(translationInput().props.scrollEnabled,true,'Native text scrolling keeps a long-answer caret visible');
-        await act(async()=>{translationInput().props.onLayout({nativeEvent:{layout:{y:210,height:196}}});});
+        await act(async()=>{translationField().props.onLayout({nativeEvent:{layout:{y:210,height:196}}});});
         assert.equal(ui.scrolls.at(-1).y,210);
-        await act(async()=>{translationInput().props.onLayout({nativeEvent:{layout:{y:280,height:196}}});});
+        await act(async()=>{translationField().props.onLayout({nativeEvent:{layout:{y:280,height:196}}});});
         assert.equal(ui.scrolls.at(-1).y,280,'Late layout updates keep the focused answer visible');
 
         assert.equal(ui.controller.getSnapshot().answer,'I went to the shop yesterday.');
@@ -165,13 +166,13 @@ for(const platform of ['ios','android'])test(`${platform}: native tabs preserve 
         assert.equal(skeleton.findAll(node=>node.type==='AnimatedView')[0].children.length,2,'Only two animated lines');
         const loadingInput=ui.nodes().find(node=>node.props.testID==='translation-input');
         assert.equal(loadingInput.props.editable,false);
-        assert.equal(Object.assign({},...loadingInput.props.style.flat(Infinity)).height,140);
+        assert.equal(Object.assign({},...ui.nodes().find(node=>node.props.testID==='translation-field').props.style.flat(Infinity)).height,140);
         assert.equal(ui.nodes().find(node=>node.type==='Pressable'&&node.props.testID==='check-answer').props.disabled,true);
         await act(async()=>{releaseGeneration();await new Promise(resolve=>setImmediate(resolve));});
         ui.api.practice=originalPractice;
         assert.equal(ui.controller.getSnapshot().phase,'answer');
         assert.equal(ui.nodes().some(node=>node.props.testID==='sentence-skeleton'),false);
-        const readyAnswerStyle=Object.assign({},...ui.nodes().find(node=>node.props.testID==='translation-input').props.style.flat(Infinity));
+        const readyAnswerStyle=Object.assign({},...ui.nodes().find(node=>node.props.testID==='translation-field').props.style.flat(Infinity));
         assert.equal(readyAnswerStyle.height,undefined,'Answer size returns to its normal behaviour once loaded');
         const ruleId=ui.controller.getSnapshot().fixedRule;
         assert.ok(ruleId);assert.doesNotMatch(ui.output(),/All practice ·/);
@@ -638,7 +639,7 @@ test('iOS plan previews both USD offers without buying and retains existing prov
     try {
         await act(async()=>{plan=renderer.create(screen({status:'free',email:'member@example.test',promo:{discountedPrice:99}}));});
         assert.match(JSON.stringify(plan.toJSON()),/\$5.99/);assert.match(JSON.stringify(plan.toJSON()),/\$39.99/);assert.doesNotMatch(JSON.stringify(plan.toJSON()),/\$3.99|99.00|Stripe Checkout/);
-        assert.equal(button('Coming soon').props.disabled,true);assert.equal(button('Coming soon').props.onPress,undefined);
+        assert.equal(button('Subscribe').props.disabled,true);assert.equal(button('Subscribe').props.onPress,undefined);
         assert.deepEqual(calls,[],'Preview neither fetches a product price nor creates a purchase');
         const monthly=plan.root.findAll(node=>node.type==='Pressable'&&node.props.testID==='subscription-plan-monthly')[0];
         await act(async()=>monthly.props.onPress());
@@ -688,27 +689,28 @@ for(const platform of ['ios','android'])test(`${platform}: keyboard layout revea
     const ui=await renderNative(platform);
     try {
         const input=()=>ui.nodes().find(node=>node.props.testID==='translation-input');
+        const field=()=>ui.nodes().find(node=>node.props.testID==='translation-field');
         await act(async()=>{input().props.onFocus();ui.keyboard.emit(platform==='ios'?'keyboardWillShow':'keyboardDidShow');});
         const sentence=ui.nodes().find(node=>node.type==='Text'&&node.props.accessibilityRole==='header'&&ui.text(node)===ui.controller.getSnapshot().task.textToTranslate);
         assert.equal(Object.assign({},...[sentence.props.style].flat(Infinity)).fontSize,25,'Keyboard keeps the original sentence size');
         const editor=ui.nodes().find(node=>node.type==='ScrollView'&&node.props.testID==='practice-editor');
         await act(async()=>editor.props.onLayout({nativeEvent:{layout:{height:240}}}));
-        await act(async()=>input().props.onLayout({nativeEvent:{layout:{y:200,height:96}}}));
+        await act(async()=>field().props.onLayout({nativeEvent:{layout:{y:200,height:96}}}));
         assert.equal(ui.scrolls.at(-1).y,60,'Field is revealed without waiting for the first character');
         const fontSize=()=>{
             const prompt=ui.nodes().find(node=>node.type==='Text'&&node.props.accessibilityRole==='header'&&ui.text(node)===ui.controller.getSnapshot().task.textToTranslate);
             return Object.assign({},...[prompt.props.style].flat(Infinity)).fontSize;
         };
         assert.equal(fontSize(),20,'Long prompts shrink when the full-size prompt leaves too little room for an answer');
-        await act(async()=>input().props.onLayout({nativeEvent:{layout:{y:220,height:96}}}));
+        await act(async()=>field().props.onLayout({nativeEvent:{layout:{y:220,height:96}}}));
         assert.equal(ui.scrolls.at(-1).y,80,'Late prompt layout changes also reveal the complete field');
-        await act(async()=>input().props.onLayout({nativeEvent:{layout:{y:130,height:96}}}));
+        await act(async()=>field().props.onLayout({nativeEvent:{layout:{y:130,height:96}}}));
         assert.equal(ui.scrolls.at(-1).y,0,'Compact prompt and field return to the top once they fit together');
         assert.equal(fontSize(),20,'The smaller layout does not flip the font size back and forth');
         await act(async()=>editor.props.onLayout({nativeEvent:{layout:{height:400}}}));
         assert.equal(fontSize(),25,'The original font returns when the viewport has enough space');
-        await act(async()=>input().props.onLayout({nativeEvent:{layout:{y:180,height:96}}}));
-        const fieldStyle=Object.assign({},...input().props.style.flat(Infinity));
+        await act(async()=>field().props.onLayout({nativeEvent:{layout:{y:180,height:96}}}));
+        const fieldStyle=Object.assign({},...field().props.style.flat(Infinity));
         assert.equal(fieldStyle.height,216,'Answer consumes the remaining viewport rather than leaving a blank band above Check answer');
         assert.equal(180+fieldStyle.height,400-4);
         assert.equal(ui.controller.getSnapshot().answer,'');
@@ -883,7 +885,13 @@ test('Android plans show monthly and yearly prices and keep checkout as a stub',
         await act(async()=>{plan=renderer.create(React.createElement(ui.PlanScreen,{state:{account:{status:'free',email:'qa@example.com',promo:{discountedPrice:123.45}}},api:{subscribe:async()=>calls++,appleSubscribe:async()=>calls++},onSignIn(){}}));});
         assert.match(JSON.stringify(plan.toJSON()),/\$5.99/);assert.match(JSON.stringify(plan.toJSON()),/\$39.99/);assert.doesNotMatch(JSON.stringify(plan.toJSON()),/123.45/);
         const yearly=plan.root.findAll(node=>node.type==='Pressable'&&node.props.testID==='subscription-plan-yearly')[0];assert.equal(yearly.props.accessibilityState.checked,true);
-        const coming=plan.root.findAll(node=>node.type==='Pressable'&&ui.text(node)==='Coming soon')[0];assert.equal(coming.props.disabled,true);assert.equal(coming.props.onPress,undefined);assert.equal(calls,0);
+        const coming=plan.root.findAll(node=>node.type==='Pressable'&&ui.text(node)==='Subscribe')[0];assert.equal(coming.props.disabled,true);assert.equal(coming.props.onPress,undefined);assert.equal(calls,0);
+        let signIns=0;
+        await act(async()=>plan.update(React.createElement(ui.PlanScreen,{state:{account:{status:'free',email:null}},api:{subscribe:async()=>calls++,appleSubscribe:async()=>calls++},onSignIn:()=>signIns++})));
+        const signIn=plan.root.findAll(node=>node.type==='Pressable'&&ui.text(node)==='Sign in')[0];
+        assert.ok(signIn);assert.equal(signIn.props.disabled,false);
+        await act(async()=>signIn.props.onPress());assert.equal(signIns,1);assert.equal(calls,0);
+
     }finally{if(plan)await act(async()=>plan.unmount());await ui.cleanup();}
 });
 
@@ -891,6 +899,16 @@ for(const platform of ['ios','android'])test(`${platform}: voice answers stay ed
  const ui=await renderNative(platform,{speechEnabled:true});
  try{
   assert.equal(ui.speech.requests,0,'No microphone permission on launch');
+  const field=ui.nodes().find(node=>node.props.testID==='translation-field');
+  const mic=ui.nodes().find(node=>node.props.testID==='voice-answer');
+  const input=ui.nodes().find(node=>node.props.testID==='translation-input');
+  assert.ok(field.findAll(node=>node===mic).length,'Microphone is inside the answer field');
+  const micStyle=Object.assign({},...mic.props.style.flat(Infinity));
+  const inputStyle=Object.assign({},...input.props.style.flat(Infinity));
+  assert.equal(micStyle.position,'absolute');
+  assert.ok(micStyle.bottom>=0 && micStyle.right>=0);
+  assert.ok(inputStyle.paddingRight>=micStyle.right+micStyle.width+12,'Text has room beside the microphone');
+
   await ui.press(node=>node.props.testID==='voice-answer');assert.equal(ui.speech.requests,1);assert.equal(ui.speech.starts[0].lang,'en-US');assert.equal(ui.counts().checks,0);
   await act(async()=>ui.speech.emit('result',{results:[{transcript:'I went home.'}]}));assert.equal(ui.controller.getSnapshot().answer,'I went home.');
   await act(async()=>ui.nodes().find(node=>node.props.testID==='translation-input').props.onChangeText('My edited answer'));
@@ -924,4 +942,39 @@ for (const platform of ['ios', 'android']) test(`${platform}: catalogue overview
         }
         assert.deepEqual(snapshots[0], snapshots[1]);
     } finally {await ui.cleanup();}
+});
+
+for (const platform of ['ios', 'android']) test(`${platform}: resend email code keeps the address and verification stage`, async () => {
+    const ui = await renderNative(platform);
+    let form;
+    try {
+        for (const draft of [
+            {stage: 'code', email: 'login@example.com'},
+            {stage: 'current', email: 'old@example.com'},
+            {stage: 'code', email: 'new@example.com', changeToken: 'change-test-token'},
+        ]) {
+            const sent = []; let reject = false, finish;
+            const props = {state: {account: {email: draft.stage === 'current' || draft.changeToken ? 'old@example.com' : null}},
+                draft: {...draft, code: '123456'}, controller: {}, onClose: () => assert.fail('Resending must not close the sheet'),
+                api: {sendCode: body => {sent.push(body); return reject ? Promise.reject(new Error('Please try again later.')) : new Promise(resolve => {finish = resolve;});}}};
+            await act(async () => {form = renderer.create(React.createElement(ui.EmailSheet, props));});
+            const button = () => form.root.findAll(node => node.type === 'Pressable' && node.props.testID === 'resend-email-code')[0];
+            let request;
+            await act(async () => {request = button().props.onPress();});
+            assert.equal(button().props.disabled, true);
+            await act(async () => {await button().props.onPress();});
+            assert.equal(sent.length, 1, 'Repeated taps do not send extra emails');
+            await act(async () => {finish({}); await request;});
+            assert.deepEqual(sent[0], {email: draft.email, ...(draft.changeToken && {changeToken: draft.changeToken})});
+            const input = () => form.root.findAll(node => node.type === 'TextInput' && node.props.testID === 'email-code')[0];
+            assert.equal(input().props.value, '');
+            assert.equal(button().props.disabled, false);
+            await act(async () => input().props.onChangeText('654321'));
+            reject = true;
+            await act(async () => {await button().props.onPress();});
+            assert.equal(input().props.value, '654321', 'Failed resends preserve the typed code');
+            assert.ok(form.root.findAll(node => node.type === 'Text' && ui.text(node) === 'Please try again later.').length);
+            await act(async () => form.unmount()); form = null;
+        }
+    } finally {if (form) await act(async () => form.unmount()); await ui.cleanup();}
 });

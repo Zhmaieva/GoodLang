@@ -48,7 +48,7 @@ export function EmailSheet({state, api, controller, onClose, draft}) {
         [error, setError] = useState(''), [needsTerms, setNeedsTerms] = useState(false);
     const isCode = stage === 'code' || stage === 'current';
     const shouldAutoFocus = isCode || stage === 'newEmail';
-    const codeInput = useRef(null), verifying = useRef(false);
+    const codeInput = useRef(null), verifying = useRef(false), resending = useRef(false);
     const [focused, setFocused] = useState(false);
     const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
     useEffect(() => {if (shouldAutoFocus && !busy && !needsTerms) codeInput.current?.focus();}, [shouldAutoFocus, busy, needsTerms, stage]);
@@ -67,6 +67,16 @@ export function EmailSheet({state, api, controller, onClose, draft}) {
         setBusy(true);
         try {await api.sendCode({email: email.trim(), ...(changeToken && {changeToken})}); setCode(''); setStage('code');}
         catch (failure) {setError(failure.message);} finally {setBusy(false);}
+    }
+    async function resend() {
+        if (busy || resending.current) return;
+        resending.current = true;
+        setError(''); setBusy(true);
+        try {
+            await api.sendCode({email: email.trim(), ...(changeToken && {changeToken})});
+            setCode('');
+        } catch (failure) {setError(failure.message);}
+        finally {resending.current = false; setBusy(false);}
     }
     async function verify(acceptTerms = false) {
         if (busy || verifying.current || code.length !== 6) return;
@@ -109,9 +119,10 @@ export function EmailSheet({state, api, controller, onClose, draft}) {
                 color: c.text, fontFamily: fonts.ui, fontSize: isCode ? 25 : 16, letterSpacing: isCode ? 7 : 0, textAlign: isCode ? 'center' : 'left'}} /></View>
         <ErrorMessage>{error}</ErrorMessage>
 
-        {stage === 'current' ? <Pressable accessibilityRole="button" disabled={busy} style={{minHeight: 44, justifyContent: 'center'}} onPress={() => {setError(''); setBusy(true); api.sendCode({email}).catch(failure => setError(failure.message)).finally(() => setBusy(false));}}><Body ui style={{fontSize: 14, color: c.accent}}>Resend code</Body></Pressable>
-            : isCode && <Pressable accessibilityRole="button" disabled={busy} onPress={() => {setStage(changing ? 'newEmail' : 'email'); setCode(''); setError('');}} style={{minHeight: 44, justifyContent: 'center'}}>
-                <Body ui style={{fontSize: 14, color: c.accent}}>Use a different email</Body></Pressable>}
+        {isCode && <Pressable testID="resend-email-code" accessibilityRole="button" accessibilityState={{disabled: busy}} disabled={busy}
+            style={{minHeight: 44, justifyContent: 'center'}} onPress={resend}>
+            <Body ui style={{fontSize: 14, color: c.accent}}>Resend code</Body>
+        </Pressable>}
     </Sheet>;
 }
 function SettingsPage({children, footer}) {
@@ -147,11 +158,9 @@ export function PlanScreen({state, api, onSignIn, browser, onRefresh, onClose = 
     </View></Sheet>;
     return <Sheet variant="subscription" title={planTitle} onClose={onClose} busy={busy} footer={<>
         <Button busy={busy} disabled={!paid} onPress={paid ? canManage ? manage : () => openExternal('mailto:goodlang.app@gmail.com?subject=GoodLang%20billing').catch(() => setError('Email goodlang.app@gmail.com for help.')) : undefined}>
-            {paid ? canManage ? 'Manage subscription' : 'Contact support' : 'Coming soon'}
+            {paid ? canManage ? 'Manage subscription' : 'Contact support' : 'Subscribe'}
         </Button>
-        {!paid && !state.account?.email && <Pressable accessibilityRole="button" disabled={busy} onPress={onSignIn} style={{minHeight: 44, alignItems: 'center', justifyContent: 'center'}}>
-            <Body weight="bold" style={{fontSize: 18, lineHeight: 26, color: c.accent, textAlign: 'center'}}>Already have an account? Sign in</Body>
-        </Pressable>}
+        {!paid && !state.account?.email && <Button secondary disabled={busy} onPress={onSignIn}>Sign in</Button>}
     </>}>
         {paid && <Body ui muted style={{fontSize: 15}}>{subscriptionLabel(state.account)}</Body>}
         <SubscriptionPlans heading={paid ? 'Available plans' : 'Choose your plan'} />

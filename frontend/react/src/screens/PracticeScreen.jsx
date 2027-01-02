@@ -82,9 +82,7 @@ export default function PracticeScreen({state, controller, rulePractice = false,
                                 <Icon name="chevron-down-outline" size={19} color={c.accent} /></Pressable>)}
                         </>}
                     </View>
-                    <TextInput testID="translation-input" accessibilityLabel="Your English translation" autoFocus={focusOnRetry} multiline scrollEnabled textAlignVertical="top"
-                        onContentSizeChange={({nativeEvent}) => setTextHeight(nativeEvent.contentSize.height)}
-                        onSelectionChange={keepAnswerVisible}
+                    <View testID="translation-field" style={[styles.answerFrame, keyboardOpen && [styles.compactAnswer, {height: compactHeight}], loading && styles.loadingAnswer]}
                         onLayout={({nativeEvent}) => {
                             const previous = inputFrame.current;
                             inputFrame.current = nativeEvent.layout;
@@ -98,15 +96,20 @@ export default function PracticeScreen({state, controller, rulePractice = false,
                             if (!previous || previous.height !== nativeEvent.layout.height
                                 || (previous.y !== nativeEvent.layout.y && !state.hintOpen)) keepAnswerVisible();
                         }}
+                    >
+                    <TextInput testID="translation-input" accessibilityLabel="Your English translation" autoFocus={focusOnRetry} multiline scrollEnabled textAlignVertical="top"
+                        onContentSizeChange={({nativeEvent}) => setTextHeight(nativeEvent.contentSize.height)}
+                        onSelectionChange={keepAnswerVisible}
                         value={state.answer} onChangeText={voice.edit} editable={!loading && !checking} maxLength={199}
                         placeholder="Translate into English..." placeholderTextColor={c.muted} autoCorrect={false} spellCheck={false} autoCapitalize="sentences"
                         onFocus={() => {setFocused(true); setFocusOnRetry(false); if (state.hintOpen) controller.revealHint(false);}} onBlur={() => setFocused(false)}
-                        style={[styles.answer, keyboardOpen && [styles.compactAnswer, {height: compactHeight}], loading && styles.loadingAnswer, focused && {borderColor: c.accent}]} />
+                        style={[styles.answer, voice.supported && !loading && styles.answerWithVoice, focused && {borderColor: c.accent}]} />
                     {voice.supported && !loading && <Pressable testID="voice-answer" accessibilityRole="button" accessibilityLabel={voice.busy ? 'Stop voice input' : 'Speak your answer in English'}
                         accessibilityState={{disabled:checking || limited || voice.phase==='stopping',selected:voice.busy}} disabled={checking || limited || voice.phase==='stopping'}
                         onPress={()=>{Keyboard.dismiss();setFocused(false);voice.toggle();}} style={[styles.voiceButton,voice.busy && {borderColor:c.accent}]}>
                         <Icon name={voice.busy?'stop-circle-outline':'mic-outline'} size={22} color={c.accent}/>
                     </Pressable>}
+                    </View>
                     <ErrorMessage>{voice.error}</ErrorMessage>
                     <ErrorMessage>{state.error}</ErrorMessage>
                     </ScrollView>
@@ -125,7 +128,7 @@ export default function PracticeScreen({state, controller, rulePractice = false,
                 </View>}
     </View>;
 }
-const styles = StyleSheet.create({voiceButton:{alignSelf:'flex-end',width:44,height:44,borderWidth:1,borderColor:'transparent',borderRadius:22,backgroundColor:c.accentSoft,alignItems:'center',justifyContent:'center'},screen: {flex: 1, width: '100%', maxWidth: 740, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16},
+const styles = StyleSheet.create({voiceButton:{position:'absolute',right:12,bottom:12,width:44,height:44,borderWidth:1,borderColor:'transparent',borderRadius:22,backgroundColor:c.accentSoft,alignItems:'center',justifyContent:'center'},screen: {flex: 1, width: '100%', maxWidth: 740, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16},
     compactSentence: {fontSize: 20, lineHeight: 28},
     compactScreen: {paddingTop: 8, paddingBottom: 8}, compactPrompt: {paddingTop: 0, paddingBottom: 4, gap: 12},
     content: {position: 'relative', flex: 1, minHeight: 0, gap: 12}, editor: {flex: 1, minHeight: 0}, editorContent: {flexGrow: 1, gap: 16, paddingBottom: 4},
@@ -134,7 +137,9 @@ const styles = StyleSheet.create({voiceButton:{alignSelf:'flex-end',width:44,hei
     footer: {flexShrink: 0, gap: 8}, prompt: {paddingTop: 8, paddingBottom: 8, gap: 18}, sentence: {fontSize: 25, lineHeight: 34},
     loadingAnswer: {flex: 0, height: 140, minHeight: 140, maxHeight: 140},
     compactAnswer: {flex: 0, minHeight: 72, maxHeight: undefined},
-    answer: {minHeight: 120, maxHeight: 260, flex: 1, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: 18,
+    answerFrame: {position: 'relative', minHeight: 120, maxHeight: 260, flex: 1},
+    answerWithVoice: {paddingRight: 72},
+    answer: {minHeight: 0, flex: 1, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: 18,
         padding: 16, fontFamily: fonts.medium, fontSize: 18, lineHeight: 28, color: c.text},
     instructionHint: {flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', maxWidth: '100%', gap: 8,
         backgroundColor: c.accentSoft, borderRadius: 24, minHeight: 40, paddingHorizontal: 14, paddingVertical: 8},

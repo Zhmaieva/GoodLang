@@ -76,26 +76,28 @@ export function CatalogueScreen({kind, state, onRule, onPractise, onPractiseRule
         renderItem={({item, index}) => {
             const expanded = grammar && expandedRule === item.rule;
             const variants = grammar ? getGrammarVariants(item.rule).map(part => ({...part, status: 'not defined', ...item.mastery?.variants?.find(saved => saved.id === part.id)})) : [];
-            return <View style={[styles.rowGroup, index === 0 && styles.firstRow, index === list.length - 1 && styles.lastRow]}>
+            return <View style={[styles.rowGroup, index === 0 && styles.firstRow, index === list.length - 1 && styles.lastRow, expanded && styles.expandedRule]}>
                 <Pressable accessibilityRole="button" accessibilityLabel={grammar ? `${item.ruleName}, ${item.level}` : `${item.word}, ${item.meaning}`}
                     accessibilityState={grammar ? {expanded} : undefined}
                     onPress={() => grammar ? setExpandedRule(expanded ? null : item.rule) : onWord(item)}
-                    style={({pressed}) => [styles.listRow, index === 0 && styles.firstRowContent, index === list.length - 1 && !expanded && styles.lastRowContent, !grammar && {minHeight: 54, paddingVertical: 14, gap: 12}, pressed && {backgroundColor: c.accentSoft}]}>
+                    style={({pressed}) => [styles.listRow, grammar && styles.grammarRow, index === 0 && styles.firstRowContent, index === list.length - 1 && !expanded && styles.lastRowContent, !grammar && {minHeight: 54, paddingVertical: 14, gap: 12}, pressed && {backgroundColor: c.accentSoft}]}>
                     <StatusDot status={item.status} />
-                    {grammar ? <Body weight="semibold" style={{flex: 1, fontSize: 18}}>{item.ruleName}</Body>
+                    {grammar ? <Body weight="bold" style={{flex: 1, fontSize: 18, lineHeight: 24}}>{item.ruleName}</Body>
                         : <View style={{flex: 1, flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 12, rowGap: 2}}>
                             <Body weight="medium" style={{fontSize: 18, flexShrink: 1}}>{item.word}</Body>
                             <Body ui muted style={{fontSize: 14, lineHeight: 23, flexShrink: 1}}>{item.meaning || item.definition}</Body>
                         </View>}
-                    <Icon name={grammar ? expanded ? 'chevron-up-outline' : 'chevron-down-outline' : 'chevron-forward-outline'} size={19} color={c.muted} />
+                    <Icon name={grammar ? expanded ? 'chevron-up-outline' : 'chevron-down-outline' : 'chevron-forward-outline'} size={19} color={grammar ? c.text : c.muted} />
                 </Pressable>
                 {expanded && <View style={styles.ruleParts} testID={`rule-parts-${item.rule}`}>
-                    {variants.map(part => <View key={part.id} style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
-                        <StatusDot status={part.status} /><Body ui style={{flex: 1, fontSize: 14, lineHeight: 22}}>{part.en}</Body>
-                    </View>)}
-                    <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 12}}>
-                        <Button secondary onPress={() => onRule(item.rule)} style={{flexGrow: 1, paddingHorizontal: 10}}>Read the rule</Button>
-                        {onPractiseRule && <Button onPress={() => onPractiseRule(item.rule)} style={{flexGrow: 1, paddingHorizontal: 10}}>Practise</Button>}
+                    <View style={styles.ruleVariants}>
+                        {variants.map(part => <View key={part.id} style={styles.ruleVariant}>
+                            <StatusDot status={part.status} /><Body style={styles.ruleVariantText}>{part.en}</Body>
+                        </View>)}
+                    </View>
+                    <View style={styles.ruleActions}>
+                        <Button secondary onPress={() => onRule(item.rule)} style={styles.ruleAction}><Body weight="bold" style={styles.ruleActionText}>Read the rule</Body></Button>
+                        {onPractiseRule && <Button onPress={() => onPractiseRule(item.rule)} style={styles.ruleAction}><Body weight="bold" style={[styles.ruleActionText, {color: c.surface}]}>Practise</Body></Button>}
                     </View>
                 </View>}
             </View>;
@@ -119,7 +121,15 @@ const styles = StyleSheet.create({catalogue: {padding: 20, paddingTop: 26, paddi
     chip: {minHeight: 43, borderWidth: 1, borderColor: c.border, borderRadius: 24, paddingHorizontal: 17, paddingVertical: 8,
         alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface, flexDirection: 'row', gap: 9}, activeChip: {backgroundColor: c.text, borderColor: c.text},
     rowGroup: {borderWidth: 1, borderTopWidth: 0, borderColor: c.border, backgroundColor: c.surface},
-    ruleParts: {paddingHorizontal: 20, paddingTop: 2, paddingBottom: 20, gap: 14},
+    expandedRule: {backgroundColor: '#f1f3ed'},
+    grammarRow: {minHeight: 66, paddingHorizontal: 16, paddingVertical: 18},
+    ruleParts: {marginHorizontal: 16, paddingTop: 14, paddingBottom: 16, borderTopWidth: 1, borderTopColor: c.border},
+    ruleVariants: {gap: 12, marginBottom: 20},
+    ruleVariant: {flexDirection: 'row', alignItems: 'center', gap: 8},
+    ruleVariantText: {flex: 1, fontSize: 16, lineHeight: 23},
+    ruleActions: {flexDirection: 'row', alignItems: 'stretch', gap: 8},
+    ruleAction: {flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 8, paddingVertical: 10, borderRadius: 12},
+    ruleActionText: {fontSize: 16, lineHeight: 22},
     listRow: {backgroundColor: 'transparent', paddingHorizontal: 17, paddingVertical: 20, minHeight: 76, flexDirection: 'row', gap: 12, alignItems: 'center'},
     firstRowContent: {borderTopLeftRadius: 18, borderTopRightRadius: 18}, lastRowContent: {borderBottomLeftRadius: 18, borderBottomRightRadius: 18},
     firstRow: {borderTopLeftRadius: 19, borderTopRightRadius: 19, borderTopWidth: 1}, lastRow: {borderBottomLeftRadius: 19, borderBottomRightRadius: 19}});
